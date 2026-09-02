@@ -1,0 +1,687 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance - Create Work Order</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        .select2-container .select2-selection--single { height: 44px !important; border: 1px solid #cbd5e1 !important; border-radius: 0.5rem !important; display: flex; align-items: center; background-color: #fff; }
+        .select2-container--default .select2-selection--single .select2-selection__arrow { height: 42px !important; }
+        .select2-container--default .select2-selection--single .select2-selection__rendered { color: #334155 !important; font-size: 0.875rem; font-weight: 600; padding-left: 1rem; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <% IF gv_message IS NOT INITIAL. %>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                var msg = '<%= gv_message %>';
+                var isError = msg.includes("FAILED");
+                Swal.fire({
+                    icon: isError ? 'error' : 'success',
+                    title: isError ? 'Oops..' : 'Success!',
+                    text: msg,
+                    confirmButtonColor: '#2563eb',
+                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg px-6 py-2' }
+                }).then((result) => {
+                    if (!isError) { window.location.href = 'admin_wo_list.htm'; }
+                });
+            });
+        </script>
+    <% ENDIF. %>
+
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-4 md:p-10 pb-24">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="h-1 w-full bg-blue-600"></div>
+
+                <div class="p-6 md:p-8">
+                    <div class="flex items-center gap-4 border-b border-slate-100 pb-5 mb-6">
+                        <div class="w-12 h-12 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center">
+                            <i class="fas fa-tools text-xl text-blue-600"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800">Maintenance Order Execution</h2>
+                            <p class="text-slate-500 text-sm mt-0.5">Complete the form below to generate official SAP Work Orders.</p>
+                        </div>
+                    </div>
+
+                    <form method="post" id="woForm">
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-5">
+                            <% IF gv_notif_url IS NOT INITIAL. %>
+                                <div>
+                                    <label class="block text-sm font-bold text-slate-700 mb-2">Reference Notification</label>
+                                    <input type="text" name="notif_no" value="<%= gv_notif_url %>" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-600 text-sm font-bold cursor-not-allowed" readonly>
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-sm font-bold text-slate-700 mb-2">Breakdown Title</label>
+                                    <textarea name="short_text" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-600 text-sm font-bold cursor-not-allowed resize-none overflow-hidden" readonly rows="2"
+style="min-height: 44px;"><%= gv_judul_kerusakan %></textarea>
+                                </div>
+                            <% ELSE. %>
+                                <div class="md:col-span-3">
+                                    <label class="block text-sm font-bold text-slate-700 mb-2">Breakdown / Job Title <span class="text-rose-500">*</span> <span class="text-xs font-normal text-slate-400">(Max 40 characters)</span></label>
+                                    <input type="text" name="short_text" maxlength="40" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-semibold focus:outline-none focus:border-blue-500 focus:ring-1
+focus:ring-blue-500 transition-all shadow-sm" placeholder="Example: Water Pump Machine Leak..." required>
+                                </div>
+                            <% ENDIF. %>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-5">
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Equipment Code <span class="text-rose-500">*</span></label>
+                                <% IF gv_notif_url IS NOT INITIAL. %>
+                                    <input type="text" name="equipment" value="<%= gv_equipment %>" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-600 text-sm font-bold cursor-not-allowed" readonly>
+                                <% ELSE. %>
+                                    <select name="equipment" id="eqSelect" class="w-full" required>
+                                        <option value="" disabled selected>-- Type Equipment Name or Code --</option>
+                                        <%= gv_equi_options %>
+                                    </select>
+                                <% ENDIF. %>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Order Type <span class="text-rose-500">*</span></label>
+                                <select name="order_type" id="orderTypeSelect" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-semibold focus:outline-none focus:border-blue-500 focus:ring-1
+focus:ring-blue-500 cursor-pointer shadow-sm" required>
+                                    <option value="Z001">Z001 - Corrective Maintenance</option>
+                                    <option value="Z002">Z002 - Preventive Maintenance</option>
+                                    <option value="Z004">Z004 - Relocation Work Order</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="prioritySection" class="hidden mb-5 p-5 bg-amber-50 border border-amber-200 rounded-xl">
+                            <label class="block text-sm font-bold text-amber-900 mb-2">
+                                <i class="fas fa-flag mr-1"></i> Execution Priority <span class="text-rose-500">*</span>
+                            </label>
+                            <select name="priority" id="prioritySelect" class="w-full px-4 py-2.5 rounded-lg border border-amber-300 bg-white text-slate-800 text-sm font-semibold focus:ring-1 focus:ring-amber-500">
+                                <option value="3" selected>3 - Normal Priority</option>
+                                <option value="1">1 - Urgent / Critical Execution</option>
+                                <option value="2">2 - High Priority</option>
+                                <option value="4">4 - Low / Schedule Permitting</option>
+                            </select>
+                        </div>
+
+                        <div id="procedureSection" class="hidden mb-5 p-5 bg-indigo-50 border border-indigo-100 rounded-xl">
+                            <label class="block text-sm font-bold text-indigo-900 mb-2">
+                                <i class="fas fa-clipboard-list mr-1"></i> Select Procedure Template <span class="text-rose-500">*</span>
+                            </label>
+                            <p class="text-xs text-indigo-600 mb-3">Specify the work checklist that mechanics must complete for this Preventive / Relocation action.</p>
+                            <select name="proc_id" id="procedureSelect" class="w-full">
+                                <option value="" disabled selected>-- Select Preventive Procedure --</option>
+                                <%= gv_proc_options %>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-5">
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Location (Functional Location)</label>
+                                <% IF gv_notif_url IS NOT INITIAL. %>
+                                    <input type="text" name="lokasi" value="<%= gv_lokasi %>" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-600 text-sm font-bold cursor-not-allowed" readonly>
+                                <% ELSE. %>
+                                    <select name="lokasi" id="lokasiSelect" class="w-full" required>
+                                        <option value="" disabled selected>-- Select Functional Location --</option>
+                                        <%= gv_floc_options %>
+                                    </select>
+                                <% ENDIF. %>
+                            </div>
+                            <div class="md:col-span-1">
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Start Date <span class="text-rose-500">*</span></label>
+                                <input type="date" name="start_date" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-semibold focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500
+transition-all shadow-sm cursor-pointer" value="<%= sy-datum(4) %>-<%= sy-datum+4(2) %>-<%= sy-datum+6(2) %>" required>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Plant <span class="text-rose-500">*</span></label>
+                                <input type="text" id="plantDisplay" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-500 text-sm font-bold focus:outline-none cursor-not-allowed shadow-sm" placeholder="<% IF
+gv_notif_url IS NOT INITIAL. %>Automatic...<% ELSE. %>Automatically when Equipment is selected...<% ENDIF. %>" readonly>
+                                <input type="hidden" name="plant" id="plantField" value="<%= gv_plant %>">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Work Center <span class="text-rose-500">*</span></label>
+                                <select name="work_center" id="workCenterField" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-semibold focus:outline-none focus:border-blue-500 focus:ring-1
+focus:ring-blue-500 transition-all shadow-sm cursor-pointer" required>
+                                    <option value="" disabled <% IF gv_work_center IS INITIAL. %>selected<% ENDIF. %>>-- Select Work Center --</option>
+                                    <%
+                                      DATA: lv_cookie_wc TYPE string,
+                                            lv_auth_wc   TYPE string,
+                                            lt_plants_wc TYPE TABLE OF string,
+                                            lv_werks_wc  TYPE werks_d.
+
+                                      request->get_cookie( EXPORTING name = 'ACTIVE_PLANT' IMPORTING value = lv_cookie_wc ).
+
+                                      IF lv_cookie_wc IS INITIAL.
+                                        DATA: lv_sess_wc TYPE string, lv_nik_wc TYPE string.
+                                        lv_sess_wc = runtime->session_id.
+                                        cl_bsp_server_side_cookie=>get_server_cookie(
+                                          EXPORTING name = 'AUTH_COOKIE' application_name = runtime->application_name application_namespace = runtime->application_namespace username = space session_id = lv_sess_wc data_name = 'USER_NIK'
+                                          CHANGING data_value = lv_nik_wc
+                                        ).
+                                        SELECT SINGLE auth_plant FROM zuser_maint INTO lv_auth_wc WHERE nik = lv_nik_wc.
+                                        IF sy-subrc = 0 AND lv_auth_wc IS NOT INITIAL.
+                                          REPLACE ALL OCCURRENCES OF ` ` IN lv_auth_wc WITH ``.
+                                          SPLIT lv_auth_wc AT ',' INTO TABLE lt_plants_wc.
+                                          READ TABLE lt_plants_wc INTO lv_cookie_wc INDEX 1.
+                                        ENDIF.
+                                      ENDIF.
+
+                                      lv_werks_wc = lv_cookie_wc.
+
+                                      TYPES: BEGIN OF ty_wc_drop,
+                                               arbpl TYPE crhd-arbpl,
+                                               ktext TYPE crtx-ktext,
+                                             END OF ty_wc_drop.
+                                      DATA: lt_wc_drop TYPE TABLE OF ty_wc_drop,
+                                            ls_wc_drop TYPE ty_wc_drop.
+
+                                      SELECT c~arbpl, t~ktext INTO TABLE @lt_wc_drop
+                                        FROM crhd AS c
+                                        LEFT JOIN crtx AS t ON t~objty = c~objty AND t~objid = c~objid AND t~spras = @sy-langu
+                                        WHERE c~objty = 'A' AND c~werks = @lv_werks_wc
+                                          AND c~arbpl LIKE 'PMKM%'.
+
+                                      SORT lt_wc_drop BY arbpl.
+
+                                      LOOP AT lt_wc_drop INTO ls_wc_drop.
+                                        DATA(lv_sel_txt) = ``.
+                                        IF gv_work_center = ls_wc_drop-arbpl.
+                                          lv_sel_txt = ` selected`.
+                                        ENDIF.
+                                        %>
+                                        <option value="<%= ls_wc_drop-arbpl %>"<%= lv_sel_txt %>><%= ls_wc_drop-arbpl %> - <%= ls_wc_drop-ktext %></option>
+                                        <%
+                                      ENDLOOP.
+                                    %>
+                                </select>
+
+                                <div id="wcMembersBox" class="hidden mt-2.5 p-3 bg-blue-50 border border-blue-100 rounded-lg transition-all">
+                                    <div class="text-xs font-bold text-blue-900 mb-1.5 flex items-center gap-1.5">
+                                        <i class="fas fa-users text-blue-600"></i>
+                                        <span>Personil Terdaftar di Work Center ini:</span>
+                                    </div>
+                                    <div id="wcMembersList" class="flex flex-wrap gap-1"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Planner Group <span class="text-rose-500">*</span></label>
+                                <input type="text" id="plannerGrpDisplay" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-500 text-sm font-bold focus:outline-none cursor-not-allowed shadow-sm" placeholder="<% IF
+gv_notif_url IS NOT INITIAL. %>Automatic...<% ELSE. %>Automatically when Equipment is selected...<% ENDIF. %>" readonly>
+                                <input type="hidden" name="planner_grp" id="plannerGrpField" value="<%= gv_planner_grp %>">
+                            </div>
+                        </div>
+
+
+                        <!-- ==================== RECURRENCE SECTION (Z002 Preventive Only) ==================== -->
+                        <div id="recurrenceSection" class="hidden mb-5 p-5 bg-emerald-50 border border-emerald-200 rounded-xl">
+                            <div class="flex items-center gap-2 mb-4">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center">
+                                    <i class="fas fa-sync-alt text-emerald-600 text-sm"></i>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-emerald-900">Recurrence Schedule</label>
+                                    <p class="text-xs text-emerald-600">Set automatic WO generation schedule after this WO is completed (TECO).</p>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">Recurrence Type</label>
+                                    <select name="recurrence_type" id="recurrenceTypeSelect"
+                                            class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-sm
+cursor-pointer">
+                                        <option value="Does not repeat" selected>Does not repeat</option>
+                                        <option value="Daily">Daily (setiap N hari)</option>
+                                        <option value="Weekly">Weekly (hari tertentu)</option>
+                                        <option value="Monthly by date">Monthly by date (tanggal tertentu)</option>
+                                        <option value="Monthly by weekday">Monthly by weekday (hari ke-N)</option>
+                                        <option value="Yearly">Yearly (tahunan)</option>
+                                    </select>
+                                </div>
+                                <div id="nextRunPreview" class="hidden flex items-end">
+                                    <div class="bg-white rounded-lg border border-emerald-200 p-3 w-full">
+                                        <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Next WO will be auto-created on</p>
+                                        <p id="nextRunDate" class="text-lg font-bold text-emerald-700">&mdash;</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- PANEL: Daily -->
+                            <div id="recPanelDaily" class="hidden mt-3 p-4 bg-white rounded-lg border border-slate-200">
+                                <label class="block text-xs font-bold text-slate-600 mb-2">Every __ days</label>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm text-slate-500">Every</span>
+                                    <input type="number" id="dailyInterval" min="1" max="365" value="1"
+                                           class="w-20 px-3 py-2 rounded-lg border border-slate-300 text-sm text-center font-bold focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                    <span class="text-sm text-slate-500">day(s)</span>
+                                </div>
+                            </div>
+
+                            <!-- PANEL: Weekly -->
+                            <div id="recPanelWeekly" class="hidden mt-3 p-4 bg-white rounded-lg border border-slate-200">
+                                <div class="mb-3">
+                                    <label class="block text-xs font-bold text-slate-600 mb-2">Every __ weeks on:</label>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-sm text-slate-500">Every</span>
+                                        <input type="number" id="weeklyInterval" min="1" max="52" value="1"
+                                               class="w-20 px-3 py-2 rounded-lg border border-slate-300 text-sm text-center font-bold focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                        <span class="text-sm text-slate-500">week(s)</span>
+                                    </div>
+                                </div>
+                                <label class="block text-xs font-bold text-slate-600 mb-2">On days:</label>
+                                <div class="flex flex-wrap gap-2">
+                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-emerald-50 hover:border-emerald-300 transition-colors">
+                                        <input type="checkbox" value="0" class="weekly-day rounded text-emerald-600 focus:ring-emerald-500"> <span class="text-sm font-medium">Sun</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-emerald-50 hover:border-emerald-300 transition-colors">
+                                        <input type="checkbox" value="1" class="weekly-day rounded text-emerald-600 focus:ring-emerald-500"> <span class="text-sm font-medium">Mon</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-emerald-50 hover:border-emerald-300 transition-colors">
+                                        <input type="checkbox" value="2" class="weekly-day rounded text-emerald-600 focus:ring-emerald-500"> <span class="text-sm font-medium">Tue</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-emerald-50 hover:border-emerald-300 transition-colors">
+                                        <input type="checkbox" value="3" class="weekly-day rounded text-emerald-600 focus:ring-emerald-500"> <span class="text-sm font-medium">Wed</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-emerald-50 hover:border-emerald-300 transition-colors">
+                                        <input type="checkbox" value="4" class="weekly-day rounded text-emerald-600 focus:ring-emerald-500"> <span class="text-sm font-medium">Thu</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-emerald-50 hover:border-emerald-300 transition-colors">
+                                        <input type="checkbox" value="5" class="weekly-day rounded text-emerald-600 focus:ring-emerald-500"> <span class="text-sm font-medium">Fri</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-emerald-50 hover:border-emerald-300 transition-colors">
+                                        <input type="checkbox" value="6" class="weekly-day rounded text-emerald-600 focus:ring-emerald-500"> <span class="text-sm font-medium">Sat</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- PANEL: Monthly by date -->
+                            <div id="recPanelMonthlyDate" class="hidden mt-3 p-4 bg-white rounded-lg border border-slate-200">
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <span class="text-sm text-slate-500">Every</span>
+                                    <input type="number" id="monthlyDateInterval" min="1" max="12" value="1"
+                                           class="w-20 px-3 py-2 rounded-lg border border-slate-300 text-sm text-center font-bold focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                    <span class="text-sm text-slate-500">month(s) on the</span>
+                                    <input type="number" id="monthlyDateDay" min="1" max="31" value="15"
+                                           class="w-20 px-3 py-2 rounded-lg border border-slate-300 text-sm text-center font-bold focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                    <span class="text-sm text-slate-500">th</span>
+                                </div>
+                                <label class="inline-flex items-center gap-2 mt-3 cursor-pointer">
+                                    <input type="checkbox" id="monthlyDateLast" class="rounded text-emerald-600 focus:ring-emerald-500">
+                                    <span class="text-sm font-medium text-slate-600">Use last day of month instead</span>
+                                </label>
+                            </div>
+
+                            <!-- PANEL: Monthly by weekday -->
+                            <div id="recPanelMonthlyWeekday" class="hidden mt-3 p-4 bg-white rounded-lg border border-slate-200">
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <span class="text-sm text-slate-500">Every</span>
+                                    <input type="number" id="monthlyWdInterval" min="1" max="12" value="1"
+                                           class="w-20 px-3 py-2 rounded-lg border border-slate-300 text-sm text-center font-bold focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                    <span class="text-sm text-slate-500">month(s) on the</span>
+                                    <select id="monthlyWdOrder" class="px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                        <option value="1st">1st</option>
+                                        <option value="2nd">2nd</option>
+                                        <option value="3rd">3rd</option>
+                                        <option value="4th">4th</option>
+                                        <option value="last">Last</option>
+                                    </select>
+                                    <select id="monthlyWdDay" class="px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                        <option value="Monday">Monday</option>
+                                        <option value="Tuesday">Tuesday</option>
+                                        <option value="Wednesday">Wednesday</option>
+                                        <option value="Thursday">Thursday</option>
+                                        <option value="Friday">Friday</option>
+                                        <option value="Saturday">Saturday</option>
+                                        <option value="Sunday">Sunday</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- PANEL: Yearly -->
+                            <div id="recPanelYearly" class="hidden mt-3 p-4 bg-white rounded-lg border border-slate-200">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm text-slate-500">Every</span>
+                                    <input type="number" id="yearlyInterval" min="1" max="10" value="1"
+                                           class="w-20 px-3 py-2 rounded-lg border border-slate-300 text-sm text-center font-bold focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                    <span class="text-sm text-slate-500">year(s)</span>
+                                </div>
+                            </div>
+
+                            <!-- Hidden inputs -->
+                            <input type="hidden" name="recurrence_type" id="recurrenceTypeHidden" value="">
+                            <input type="hidden" name="recurrence_config" id="recurrenceConfigHidden" value="">
+                        </div>
+                        <!-- ==================== END RECURRENCE SECTION ==================== -->
+
+<div class="mb-8 p-5 bg-slate-50 border border-slate-200 rounded-xl">
+                            <label class="block text-sm font-bold text-slate-700 mb-2">Assign Duty Technician (PIC) <span class="text-rose-500">*</span></label>
+                            <select name="mekanik" id="mekanikSelect" class="w-full" required>
+                                <option value="" disabled selected>-- Select Duty Technician --</option>
+                                <% LOOP AT gt_mekanik INTO gs_mekanik. %>
+                                    <option value="<%= gs_mekanik-nik %>"><%= gs_mekanik-nama_karyawan %> (<%= gs_mekanik-nik %>)</option>
+                                <% ENDLOOP. %>
+                            </select>
+                        </div>
+
+                        <div class="flex justify-end gap-3 pt-5 border-t border-slate-100">
+                            <a href="admin_wo_list.htm" class="px-6 py-2.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-lg hover:bg-slate-50 transition-colors text-center">Cancel</a>
+                            <button type="button" id="btnGenerate" onclick="confirmGenerate(event)" class="px-8 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2">
+                                <i class="fas fa-magic" id="iconGenerate"></i> <span id="textGenerate">Generate Work Order</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        var rawMechanicsData = <%= gv_mekanik_wc_js %>;
+
+        function renderWorkCenterMembers() {
+            var orderType  = $('#orderTypeSelect').val();
+            var selectedWc = $('#workCenterField').val();
+            var mekSelect  = $('#mekanikSelect');
+
+            // FIXED: SELALU TAMPILKAN DAFTAR ORANG APAPUN TIPE ORDERNYA!
+            if (selectedWc) {
+                $('#wcMembersBox').removeClass('hidden');
+                $('#wcMembersList').empty();
+
+                var members = rawMechanicsData.filter(function(m) {
+                    return m.wc === selectedWc;
+                });
+
+                if (members.length > 0) {
+                    members.forEach(function(person) {
+                        var badge = '<span class="px-2.5 py-1 bg-white border border-blue-200 text-blue-800 text-xs font-bold rounded shadow-2xs">' +
+                                        person.nama + ' (' + person.nik + ')' +
+                                    '</span>';
+                        $('#wcMembersList').append(badge);
+                    });
+                } else {
+                    $('#wcMembersList').html('<span class="text-slate-400 italic text-xs">Belum ada personil di Work Center ini</span>');
+                }
+            } else {
+                $('#wcMembersBox').addClass('hidden');
+                $('#wcMembersList').empty();
+            }
+
+            // Aturan Dropdown PIC Lapangan: Jika Z004 kunci ke anggota regunya, jika Z001/Z002 buka ke semua
+            if (orderType === 'Z004' && selectedWc) {
+                var members = rawMechanicsData.filter(function(m) { return m.wc === selectedWc; });
+                mekSelect.empty();
+                mekSelect.append('<option value="" disabled selected>-- Select Duty Technician (PIC) --</option>');
+                members.forEach(function(person) {
+                    mekSelect.append('<option value="' + person.nik + '">' + person.nama + ' (' + person.nik + ')</option>');
+                });
+            } else {
+                var currVal = mekSelect.val();
+                mekSelect.empty();
+                mekSelect.append('<option value="" disabled selected>-- Select Duty Technician --</option>');
+                <% LOOP AT gt_mekanik INTO gs_mekanik. %>
+                    mekSelect.append('<option value="<%= gs_mekanik-nik %>"><%= gs_mekanik-nama_karyawan %> (<%= gs_mekanik-nik %>)</option>');
+                <% ENDLOOP. %>
+                if(currVal) mekSelect.val(currVal);
+            }
+
+            if (mekSelect.hasClass("select2-hidden-accessible")) {
+                mekSelect.select2('destroy').select2({ placeholder: "-- Select Duty Technician --", width: '100%' });
+            }
+        }
+
+        function getPlantLabel(plant) {
+            if (plant === '1000') return '1000 - KMI 1';
+            if (plant === '2000') return '2000 - KMI 2';
+            if (plant === '3000') return '3000 - KMI 3';
+            return plant || '';
+        }
+
+        function getPlannerLabel(planner) {
+            if (planner === '10') return '10 - MAINTENANCE KMI 1';
+            if (planner === '20') return '20 - MAINTENANCE KMI 2';
+            if (planner === '30') return '30 - MAINTENANCE KMI 3';
+            return planner || '';
+        }
+
+        function syncPlantPlannerDisplay() {
+            $('#plantDisplay').val(getPlantLabel($('#plantField').val()));
+            $('#plannerGrpDisplay').val(getPlannerLabel($('#plannerGrpField').val()));
+        }
+
+        $(document).ready(function() {
+            if ($('#eqSelect').length) {
+                $('#eqSelect').select2({ placeholder: "-- Type Equipment Name or Code --", width: '100%', allowClear: true });
+                $('#eqSelect').on('select2:select', function (e) {
+                    autoFillMasterData();
+                    if ($('#orderTypeSelect').val() === 'Z002' || $('#orderTypeSelect').val() === 'Z004') { filterProcedureByEquipment(); }
+                });
+                $('#eqSelect').on('select2:clear', function (e) {
+                    if ($('#orderTypeSelect').val() !== 'Z004') { $('#lokasiSelect').val(null).trigger('change'); }
+                    $('#plantField').val(""); $('#plannerGrpField').val(""); $('#workCenterField').val("").trigger('change'); syncPlantPlannerDisplay();
+                });
+            }
+
+            if ($('#lokasiSelect').length) $('#lokasiSelect').select2({ placeholder: "-- Select Functional Location --", width: '100%', allowClear: true });
+            if ($('#mekanikSelect').length) $('#mekanikSelect').select2({ placeholder: "-- Type Technician Name or NIK --", width: '100%', allowClear: true });
+            if ($('#procedureSelect').length) $('#procedureSelect').select2({ placeholder: "-- Select Preventive Procedure --", width: '100%' });
+            if ($('#workCenterField').length) $('#workCenterField').select2({ placeholder: "-- Select Work Center --", width: '100%', allowClear: true });
+
+            $('#orderTypeSelect').on('change', function() {
+                var orderType = $(this).val();
+
+                if (orderType === 'Z002' || orderType === 'Z004') {
+                    $('#procedureSection').removeClass('hidden');
+                    $('#procedureSelect').prop('required', true);
+                    filterProcedureByEquipment();
+                } else {
+                    $('#procedureSection').addClass('hidden');
+                    $('#procedureSelect').prop('required', false);
+                    $('#procedureSelect').val(null).trigger('change');
+                }
+
+                // TAMPILKAN PRIORITY JIKA TIPE RELOCATION
+                if (orderType === 'Z004') {
+                    $('#prioritySection').removeClass('hidden');
+                    $('#lokasiSelect').prop('disabled', false);
+                    if (!$('#lokasiSelect').val()) $('#lokasiSelect').val(null).trigger('change');
+                } else {
+                    $('#prioritySection').addClass('hidden');
+                    $('#lokasiSelect').prop('disabled', true);
+                    if ($('#eqSelect').val() || '<%= gv_notif_url %>' !== '') autoFillMasterData();
+                }
+
+                // TAMPILKAN RECURRENCE JIKA TIPE Z002 (PREVENTIVE)
+                if (orderType === 'Z002') {
+                    $('#recurrenceSection').removeClass('hidden');
+                } else {
+                    $('#recurrenceSection').addClass('hidden');
+                    $('#recurrenceTypeSelect').val('Does not repeat').trigger('change');
+                }
+
+                renderWorkCenterMembers();
+            });
+
+            $('#workCenterField').on('change', function() { renderWorkCenterMembers(); });
+
+            $('#orderTypeSelect').trigger('change'); syncPlantPlannerDisplay();
+        });
+
+        function autoFillMasterData() {
+            var tplnr = ""; var plant = ""; var planner = ""; var wc = "";
+            if ('<%= gv_notif_url %>' !== '') return;
+            else {
+                var selectedOption = $('#eqSelect').find(':selected');
+                tplnr = selectedOption.attr('data-lokasi'); plant = selectedOption.attr('data-plant'); planner = selectedOption.attr('data-planner'); wc = selectedOption.attr('data-wc');
+            }
+
+            if (plant === '3000') planner = '30'; else if (plant === '2000') planner = '20'; else if (plant === '1000') planner = '10';
+
+            if ($('#orderTypeSelect').val() !== 'Z004') {
+                if(tplnr) {
+                    if ($('#lokasiSelect').find("option[value='" + tplnr + "']").length) $('#lokasiSelect').val(tplnr).trigger('change');
+                    else { var newOption = new Option(tplnr, tplnr, true, true); $('#lokasiSelect').append(newOption).trigger('change'); }
+                } else $('#lokasiSelect').val(null).trigger('change');
+            }
+
+            $('#plantField').val(plant ? plant : ""); $('#plannerGrpField').val(planner ? planner : "");
+            if (wc) $('#workCenterField').val(wc).trigger('change');
+            syncPlantPlannerDisplay();
+        }
+
+        function filterProcedureByEquipment() {
+            var selectedEqClean = ($('#eqSelect').val() || '<%= gv_equipment %>').replace(/^0+/, '');
+            var currentProcVal = $('#procedureSelect').val();
+
+            if ($('#procedureSelect').hasClass("select2-hidden-accessible")) $('#procedureSelect').select2('destroy');
+
+            $('#procedureSelect option').each(function() {
+                var targetAsset = ($(this).attr('data-asset') || "").replace(/^0+/, '');
+                if ($(this).val() === "" || !selectedEqClean || targetAsset === "" || targetAsset.toUpperCase() === "ALL" || targetAsset === selectedEqClean) {
+                    $(this).prop('disabled', false);
+                } else {
+                    $(this).prop('disabled', true);
+                    if ($(this).val() === currentProcVal) currentProcVal = "";
+                }
+            });
+
+            $('#procedureSelect').val(currentProcVal).select2({ placeholder: "-- Select Preventive Procedure --", width: '100%' });
+        }
+
+        var urlOrderType = '<%= request->get_form_field( 'order_type' ) %>';
+        var urlProcId    = '<%= request->get_form_field( 'proc_id' ) %>';
+
+        if (urlOrderType === 'Z002') {
+            $('#orderTypeSelect').val('Z002').trigger('change');
+            if (urlProcId !== '') setTimeout(() => { $('#procedureSelect').val(urlProcId.replace(/\s+/g, '')).trigger('change'); }, 300);
+        }
+
+
+        // ==================== RECURRENCE FUNCTIONS ====================
+
+        $('#recurrenceTypeSelect').on('change', function() {
+            var type = $(this).val();
+            $('#recPanelDaily, #recPanelWeekly, #recPanelMonthlyDate, #recPanelMonthlyWeekday, #recPanelYearly').addClass('hidden');
+            $('#nextRunPreview').addClass('hidden');
+
+            if (type === 'Daily') $('#recPanelDaily').removeClass('hidden');
+            else if (type === 'Weekly') $('#recPanelWeekly').removeClass('hidden');
+            else if (type === 'Monthly by date') $('#recPanelMonthlyDate').removeClass('hidden');
+            else if (type === 'Monthly by weekday') $('#recPanelMonthlyWeekday').removeClass('hidden');
+            else if (type === 'Yearly') $('#recPanelYearly').removeClass('hidden');
+
+            if (type !== 'Does not repeat') { $('#nextRunPreview').removeClass('hidden'); previewNextRun(); }
+        });
+
+        $(document).on('input change', '#dailyInterval, #weeklyInterval, .weekly-day, #monthlyDateInterval, #monthlyDateDay, #monthlyDateLast, #monthlyWdInterval, #monthlyWdOrder, #monthlyWdDay, #yearlyInterval', function() { previewNextRun(); });
+
+        function previewNextRun() {
+            var type = $('#recurrenceTypeSelect').val();
+            var base = new Date(); var next = null;
+
+            if (type === 'Daily') {
+                next = new Date(base); next.setDate(next.getDate() + (parseInt($('#dailyInterval').val())||1));
+            } else if (type === 'Weekly') {
+                var iv = parseInt($('#weeklyInterval').val())||1; var days = [];
+                $('.weekly-day:checked').each(function(){ days.push(parseInt($(this).val())); });
+                if (days.length===0) { next = new Date(base); next.setDate(next.getDate()+(iv*7)); }
+                else { days.sort(function(a,b){return a-b;}); next=new Date(base); next.setDate(next.getDate()+1);
+                for(var i=0;i<(iv*7+7);i++){var d=next.getDay();var diff=Math.ceil((next-base)/(86400000));
+                if(days.indexOf(d)!==-1&&diff>=((iv-1)*7+1))break;next.setDate(next.getDate()+1);} }
+            } else if (type === 'Monthly by date') {
+                next = new Date(base); next.setMonth(next.getMonth()+(parseInt($('#monthlyDateInterval').val())||1));
+                if($('#monthlyDateLast').is(':checked')){next=new Date(next.getFullYear(),next.getMonth()+1,0);}
+                else{var td=parseInt($('#monthlyDateDay').val())||1;var dm=new Date(next.getFullYear(),next.getMonth()+1,0).getDate();next.setDate(Math.min(td,dm));}
+            } else if (type === 'Monthly by weekday') {
+                var iv=parseInt($('#monthlyWdInterval').val())||1; var order=$('#monthlyWdOrder').val(); var dn=$('#monthlyWdDay').val();
+                var dm={'Sunday':0,'Monday':1,'Tuesday':2,'Wednesday':3,'Thursday':4,'Friday':5,'Saturday':6};
+                next=new Date(base);next.setMonth(next.getMonth()+iv);next.setDate(1);
+                while(next.getDay()!==dm[dn])next.setDate(next.getDate()+1);
+                if(order==='2nd')next.setDate(next.getDate()+7);else if(order==='3rd')next.setDate(next.getDate()+14);
+                else if(order==='4th')next.setDate(next.getDate()+21);
+                else if(order==='last'){var lm=new Date(next);var t=new Date(next);while(t.getMonth()===next.getMonth()){lm=new Date(t);t.setDate(t.getDate()+7);}next=lm;}
+            } else if (type === 'Yearly') {
+                next = new Date(base); next.setFullYear(next.getFullYear()+(parseInt($('#yearlyInterval').val())||1));
+            }
+
+            if(next){var dd=String(next.getDate()).padStart(2,'0');var mm=String(next.getMonth()+1).padStart(2,'0');var yy=next.getFullYear();
+            var dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];$('#nextRunDate').text(dd+'.'+mm+'.'+yy+' ('+dn[next.getDay()]+')');}
+        }
+
+        function buildRecurrenceConfig() {
+            var type = $('#recurrenceTypeSelect').val();
+            $('#recurrenceTypeHidden').val(type);
+            if (type === 'Does not repeat') { $('#recurrenceConfigHidden').val(''); return true; }
+            var config = {};
+            if (type === 'Daily') { config.interval = parseInt($('#dailyInterval').val())||1; }
+            else if (type === 'Weekly') {
+                config.interval = parseInt($('#weeklyInterval').val())||1; config.days = [];
+                $('.weekly-day:checked').each(function(){ config.days.push(String($(this).val())); });
+                if(config.days.length===0){Swal.fire({icon:'warning',title:'Attention',text:'Select at least one day.',confirmButtonColor:'#059669'});return false;}
+            } else if (type === 'Monthly by date') {
+                config.interval = parseInt($('#monthlyDateInterval').val())||1;
+                config.date = $('#monthlyDateLast').is(':checked') ? 'last' : (parseInt($('#monthlyDateDay').val())||1);
+            } else if (type === 'Monthly by weekday') {
+                config.interval = parseInt($('#monthlyWdInterval').val())||1; config.order=$('#monthlyWdOrder').val(); config.day=$('#monthlyWdDay').val();
+            } else if (type === 'Yearly') { config.interval = parseInt($('#yearlyInterval').val())||1; }
+            $('#recurrenceConfigHidden').val(JSON.stringify(config)); return true;
+        }
+
+        // ==================== END RECURRENCE FUNCTIONS ====================
+
+        function confirmGenerate(e) {
+            e.preventDefault(); var form = document.getElementById('woForm');
+            if ($('#lokasiSelect').length) $('#lokasiSelect').prop('disabled', false);
+            if (!form.checkValidity()) { form.reportValidity(); return; }
+
+            Swal.fire({
+                title: 'Generate Work Order?', text: "Ensure Equipment, Plant, and Mechanic Data are correct. The system will process this data into SAP.",
+                icon: 'question', showCancelButton: true, confirmButtonColor: '#2563eb', cancelButtonColor: '#94a3b8', confirmButtonText: 'Yes, Generate!',
+                customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold' }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    if (!buildRecurrenceConfig()) return;
+                    var btn = document.getElementById('btnGenerate');
+                    btn.disabled = true; btn.classList.replace('bg-blue-600', 'bg-blue-400'); btn.classList.add('cursor-not-allowed');
+                    document.getElementById('iconGenerate').className = 'fas fa-spinner fa-spin'; document.getElementById('textGenerate').innerText = 'Processing SAP...';
+
+                    Swal.fire({ title: 'Sending to SAP...', text: 'Please wait a moment, generating Work Order.', allowOutsideClick: false, showConfirmButton: false, didOpen: () => { Swal.showLoading(); } });
+
+                    var hiddenInput = document.createElement('input'); hiddenInput.type = 'hidden'; hiddenInput.name = 'OnInputProcessing'; hiddenInput.value = 'create_order';
+                    form.appendChild(hiddenInput); form.submit();
+                }
+            });
+        }
+    </script>
+</body>
+</html>

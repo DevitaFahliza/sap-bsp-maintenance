@@ -1,0 +1,465 @@
+<%@page language="abap"%>
+<%
+    TYPES: BEGIN OF ty_plant_data,
+             plant    TYPE string,
+             wo_count TYPE i,
+           END OF ty_plant_data.
+
+    DATA: lt_plant_data TYPE TABLE OF ty_plant_data,
+          ls_plant_data TYPE ty_plant_data.
+
+    DATA: lv_user_role    TYPE string,
+          lv_nik_side     TYPE string,
+          lv_session_side TYPE string,
+          lv_nama_user    TYPE string,
+          lv_inisial      TYPE string,
+          lv_auth_plant   TYPE string,
+          lv_active_plant TYPE string,
+          lv_active_desc  TYPE string.
+
+    DATA: lt_plants      TYPE TABLE OF string,
+          lv_plant       TYPE string,
+          lv_plant_count TYPE i,
+          lv_start_year  TYPE datum.
+
+    lv_session_side = runtime->session_id.
+    lv_start_year   = sy-datum(4) && '0101'.
+
+    cl_bsp_server_side_cookie=>get_server_cookie(
+      EXPORTING
+        name                  = 'AUTH_COOKIE'
+        application_name      = runtime->application_name
+        application_namespace = runtime->application_namespace
+        username              = space
+        session_id            = lv_session_side
+        data_name             = 'USER_NIK'
+      CHANGING
+        data_value            = lv_nik_side
+    ).
+
+    IF lv_nik_side IS NOT INITIAL.
+      SELECT SINGLE user_role nama_karyawan auth_plant
+        FROM zuser_maint
+        INTO (lv_user_role, lv_nama_user, lv_auth_plant)
+        WHERE nik = lv_nik_side.
+
+      IF lv_nama_user IS NOT INITIAL.
+        lv_inisial = lv_nama_user(1).
+        TRANSLATE lv_inisial TO UPPER CASE.
+      ELSE.
+        lv_inisial = 'U'.
+      ENDIF.
+
+      REPLACE ALL OCCURRENCES OF ` ` IN lv_auth_plant WITH ``.
+      SPLIT lv_auth_plant AT ',' INTO TABLE lt_plants.
+      DESCRIBE TABLE lt_plants LINES lv_plant_count.
+
+      " ================================================================
+      " HITUNG WO OUTSTANDING - LOGIKA IDENTIK DENGAN VIEWER DASHBOARD
+      " ================================================================
+      TYPES: BEGIN OF ty_sid_wo,
+               aufnr TYPE viaufks-aufnr,
+               ktext TYPE viaufks-ktext,
+               objnr TYPE viaufks-objnr,
+               idat2 TYPE viaufks-idat2,
+             END OF ty_sid_wo.
+      DATA: lt_sid_wo TYPE TABLE OF ty_sid_wo.
+      DATA: lv_sid_stat TYPE bsvx-sttxt,
+            lv_sid_ktxt TYPE string.
+
+      LOOP AT lt_plants INTO lv_plant.
+        ls_plant_data-plant     = lv_plant.
+        ls_plant_data-wo_count  = 0.
+        CLEAR lt_sid_wo.
+
+        SELECT a~aufnr, a~ktext, a~objnr, a~idat2
+          FROM viaufks AS a
+          WHERE ( a~auart = 'Z001' OR a~auart = 'Z002' )
+            AND a~equnr <> @space
+            AND a~werks = @lv_plant
+            AND a~erdat >= @lv_start_year
+            AND EXISTS ( SELECT 1 FROM afvc AS b
+                         WHERE b~aufpl = a~aufpl
+                           AND b~pernr <> @space
+                           AND b~pernr <> '00000000' )
+          INTO TABLE @lt_sid_wo.
+
+        LOOP AT lt_sid_wo ASSIGNING FIELD-SYMBOL(<fs_sid>).
+          CLEAR: lv_sid_stat, lv_sid_ktxt.
+
+          lv_sid_ktxt = <fs_sid>-ktext.
+          TRANSLATE lv_sid_ktxt TO UPPER CASE.
+
+          IF lv_sid_ktxt CS 'TEST' OR lv_sid_ktxt CS 'COBA' OR lv_sid_ktxt CS 'TES'.
+            CONTINUE.
+          ENDIF.
+
+          CALL FUNCTION 'STATUS_TEXT_EDIT'
+            EXPORTING
+              objnr       = <fs_sid>-objnr
+              only_active = 'X'
+              spras       = sy-langu
+            IMPORTING
+              line        = lv_sid_stat.
+
+          IF lv_sid_stat CS 'DLFL'.
+            CONTINUE.
+          ENDIF.
+
+          IF NOT lv_sid_stat CS 'TECO'
+             AND ( <fs_sid>-idat2 IS INITIAL OR <fs_sid>-idat2 = '00000000' ).
+            ls_plant_data-wo_count = ls_plant_data-wo_count + 1.
+          ENDIF.
+        ENDLOOP.
+
+        APPEND ls_plant_data TO lt_plant_data.
+      ENDLOOP.
+
+    ENDIF.
+
+    request->get_cookie(
+      EXPORTING
+        name  = 'ACTIVE_PLANT'
+      IMPORTING
+        value = lv_active_plant
+    ).
+
+    IF lv_active_plant IS NOT INITIAL AND lv_plant_count > 0.
+      READ TABLE lt_plants TRANSPORTING NO FIELDS WITH KEY table_line = lv_active_plant.
+      IF sy-subrc <> 0.
+        CLEAR lv_active_plant.
+      ENDIF.
+    ENDIF.
+
+    IF lv_active_plant IS INITIAL AND lv_plant_count > 0.
+      READ TABLE lt_plants INTO lv_active_plant INDEX 1.
+    ENDIF.
+
+    IF lv_active_plant = '1000'. lv_active_desc = 'KMI 1 - Sidoarjo'.
+    ELSEIF lv_active_plant = '2000'. lv_active_desc = 'KMI 2 - Sidoarjo'.
+    ELSEIF lv_active_plant = '3000'. lv_active_desc = 'KMI 3 - Semarang'.
+    ELSE. lv_active_desc = 'Plant ' && lv_active_plant. ENDIF.
+%>
+
+<style>
+    .sidebar { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .sidebar *:not(i) { font-family: 'Plus Jakarta Sans', sans-serif; }
+
+    .sidebar {
+        background-color: #ffffff; width: 260px; border-right: 1px solid #e2e8f0;
+        display: flex; flex-direction: column; transition: width 0.3s ease, left 0.3s ease;
+        position: relative; z-index: 100; height: 100vh; height: 100dvh; overflow-y: auto;
+    }
+    .sidebar.collapsed { width: 80px; }
+
+    .sidebar-header { padding: 24px 20px 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; transition: padding 0.3s ease; }
+    .logo-area { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 1.2rem; color: #0f172a; letter-spacing: -0.025em; }
+    .logo-img { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
+
+    .toggle-btn { background: none; border: 1px solid #e2e8f0; padding: 6px 12px; border-radius: 6px; cursor: pointer; color: #64748b; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center; }
+    .toggle-btn:hover { background: #f8fafc; color: #0f172a; }
+    .toggle-btn i { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+
+    .sidebar.collapsed .logo-text { display: none; }
+    .sidebar.collapsed .toggle-btn i { transform: rotate(180deg); }
+    .sidebar.collapsed .sidebar-header { flex-direction: column; gap: 15px; padding: 15px 10px; justify-content: center; }
+
+    .plant-switcher-container { padding: 0 12px; margin-bottom: 8px; border-bottom: 1px solid #f1f5f9; padding-bottom: 10px; }
+    .plant-switcher-label { font-size: 0.65rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; padding: 6px 4px; display: block; }
+    .plant-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; transition: all 0.2s; text-decoration: none; margin-bottom: 2px; border: 1px solid transparent; }
+    .plant-item:hover { background: #f1f5f9; }
+    .plant-item.active-plant { background: #eff6ff; border-color: #bfdbfe; }
+
+    .plant-item-icon { width: 30px; height: 30px; min-width: 30px; border-radius: 7px; background: #e2e8f0; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 800; color: #475569; }
+    .plant-item.active-plant .plant-item-icon { background: #3b82f6; color: white; }
+
+    .plant-item-info { flex: 1; overflow: hidden; line-height: 1.2; }
+    .plant-item-name { font-size: 0.8rem; font-weight: 700; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .plant-item.active-plant .plant-item-name { color: #1d4ed8; }
+    .plant-item-sub { font-size: 0.65rem; color: #94a3b8; }
+
+    .plant-badge { background: #3b82f6; color: white; padding: 2px 6px; border-radius: 6px; font-size: 0.65rem; font-weight: 800; min-width: 24px; text-align: center; flex-shrink: 0; }
+    .plant-item.active-plant .plant-badge { background: #1d4ed8; }
+    .sidebar.collapsed .plant-switcher-container { display: none; }
+
+    .sidebar-nav { flex: 1; padding: 10px 12px; overflow-y: auto; }
+    .nav-item { padding: 12px 16px; display: flex; align-items: center; gap: 15px; color: #64748b; transition: 0.2s; margin-bottom: 4px; cursor: pointer; font-size: 0.9rem; text-decoration: none; border-radius: 8px; font-weight: 600;}
+    .nav-item:hover { background-color: #f1f5f9; color: #0f172a; }
+    .nav-item.active { background-color: #ecfdf5; color: #10b981; }
+    .nav-item i { font-size: 1.1rem; width: 24px; text-align: center; transition: color 0.2s; }
+    .sidebar.collapsed .nav-item span { display: none; }
+    .sidebar.collapsed .nav-item { justify-content: center; padding: 12px; }
+
+    .nav-item:not(.active) i.fa-chart-pie { color: #3b82f6; }
+    .nav-item:not(.active) i.fa-inbox { color: #f43f5e; }
+    .nav-item:not(.active) i.fa-tasks { color: #10b981; }
+    .nav-item:not(.active) i.fa-calendar-check { color: #f59e0b; }
+    .nav-item:not(.active) i.fa-sitemap { color: #0284c7; } /* <-- WARNA ICON BARU BOS! */
+    .nav-item:not(.active) i.fa-chart-bar { color: #8b5cf6; }
+    .nav-item:not(.active) i.fa-users-cog { color: #475569; }
+    .nav-item:not(.active) i.fa-boxes { color: #6366f1; }
+    .nav-item:not(.active) i.fa-shopping-cart { color: #a855f7; }
+    .nav-item:not(.active) i.fa-clipboard-check { color: #0ea5e9; }
+    .nav-item:not(.active) i.fa-plus-square { color: #10b981; }
+    .nav-item:not(.active) i.fa-list-alt { color: #f59e0b; }
+
+    .sidebar-bottom { flex-shrink: 0; padding-bottom: 15px; border-top: 1px solid #f1f5f9; background: #fafafa; }
+    .sidebar-label { font-size: 0.65rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; padding: 8px 16px 0 16px; margin: 0; letter-spacing: 0.05em;}
+    .user-profile { padding: 10px 16px; display: flex; align-items: center; gap: 10px; transition: 0.3s; }
+    .avatar { width: 34px; height: 34px; min-width: 34px; border-radius: 8px; background: #e2e8f0; color: #475569; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.9rem; border: 1px solid #cbd5e1; }
+    .user-info { overflow: hidden; line-height: 1.2; }
+    .user-info p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .sidebar-footer { padding: 0 12px; margin-top: 0;}
+    .logout-btn { display: flex; align-items: center; justify-content: center; gap: 8px; color: #64748b; font-weight: 700; font-size: 0.8rem; cursor: pointer; transition: 0.2s; text-decoration: none; padding: 8px; border-radius: 8px; width: 100%;
+border: 1px solid #e2e8f0; background: #ffffff; }
+    .logout-btn:hover { color: #ef4444; background: #fef2f2; border-color: #fecaca;}
+
+    .sidebar.collapsed .sidebar-label { display: none; }
+    .sidebar.collapsed .user-info { display: none; }
+    .sidebar.collapsed .user-profile { justify-content: center; padding: 10px; }
+    .sidebar.collapsed .sidebar-footer { padding: 0 8px; }
+    .sidebar.collapsed .logout-btn span { display: none; }
+    .sidebar.collapsed .logout-btn { padding: 10px;}
+
+    .sidebar-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.6); z-index: 998; display: none; opacity: 0; transition: opacity 0.3s ease-in-out; backdrop-filter: blur(2px);}
+    .sidebar-overlay.show { display: block; opacity: 1; }
+
+    @media (max-width: 768px) {
+        .sidebar { position: fixed !important; left: -300px; top: 0; bottom: 0; height: auto !important; z-index: 999 !important; box-shadow: 10px 0 25px rgba(0,0,0,0.1); }
+        .sidebar.open { left: 0 !important; }
+        .sidebar-header .toggle-btn { display: none; }
+        .sidebar-bottom { display: block !important; }
+        .logout-btn span { display: inline-block; }
+    }
+</style>
+
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <div class="logo-area">
+            <img src="logo_pm.png" alt="Logo Maintenance" class="logo-img">
+            <div class="logo-text">Maintenance</div>
+        </div>
+        <button class="toggle-btn" id="toggle-btn"><i class="fas fa-chevron-left"></i></button>
+    </div>
+
+    <% IF lv_plant_count > 0. %>
+    <div class="plant-switcher-container">
+        <span class="plant-switcher-label">
+            <% IF lv_plant_count > 1. %>Organizations<% ELSE. %>Active Plant<% ENDIF. %>
+        </span>
+
+        <% LOOP AT lt_plant_data INTO ls_plant_data. %>
+            <%
+                DATA: lv_loop_desc TYPE string,
+                      lv_icon_text TYPE string,
+                      lv_badge_txt TYPE string,
+                      lv_is_active TYPE string.
+
+                IF ls_plant_data-plant = '1000'. lv_loop_desc = 'KMI 1 - Sidoarjo'. lv_icon_text = 'K1'.
+                ELSEIF ls_plant_data-plant = '2000'. lv_loop_desc = 'KMI 2 - Sidoarjo'. lv_icon_text = 'K2'.
+                ELSEIF ls_plant_data-plant = '3000'. lv_loop_desc = 'KMI 3 - Semarang'. lv_icon_text = 'K3'.
+                ELSE. lv_loop_desc = 'Plant ' && ls_plant_data-plant. lv_icon_text = ls_plant_data-plant(2). ENDIF.
+
+                IF ls_plant_data-wo_count > 99.
+                  lv_badge_txt = '99+'.
+                ELSE.
+                  lv_badge_txt = CONV string( ls_plant_data-wo_count ).
+                  CONDENSE lv_badge_txt.
+                ENDIF.
+
+                IF ls_plant_data-plant = lv_active_plant.
+                  lv_is_active = 'active-plant'.
+                ELSE.
+                  lv_is_active = ''.
+                ENDIF.
+            %>
+            <a href="#" class="plant-item <%= lv_is_active %>"
+               onclick="<% IF ls_plant_data-plant <> lv_active_plant. %>switchOrganization('<%= ls_plant_data-plant %>')<% ELSE. %>event.preventDefault()<% ENDIF. %>">
+                <div class="plant-item-icon"><%= lv_icon_text %></div>
+                <div class="plant-item-info">
+                    <div class="plant-item-name"><%= lv_loop_desc %></div>
+                    <div class="plant-item-sub">Plant <%= ls_plant_data-plant %></div>
+                </div>
+                <% IF lv_user_role = 'ADMINISTRATOR' OR lv_user_role = 'MEKANIK' OR lv_user_role = 'VIEWER' OR lv_user_role = 'Viewer'. %>
+                    <div class="plant-badge"><%= lv_badge_txt %></div>
+                <% ENDIF. %>
+            </a>
+        <% ENDLOOP. %>
+    </div>
+    <% ENDIF. %>
+
+    <nav class="sidebar-nav" id="dynamic-nav">
+        <% IF lv_user_role = 'ADMINISTRATOR'. %>
+            <a href="admin.htm" class="nav-item"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></a>
+            <a href="admin_req_list.htm" class="nav-item"><i class="fas fa-inbox"></i> <span>Incoming Requests</span></a>
+            <a href="admin_wo_list.htm" class="nav-item"><i class="fas fa-tasks"></i> <span>Work Orders</span></a>
+            <a href="admin_pm_master.htm" class="nav-item"><i class="fas fa-calendar-check"></i> <span>Procedure</span></a>
+
+            <a href="admin_wc_list.htm" class="nav-item"><i class="fas fa-sitemap"></i> <span>Work Center</span></a>
+
+            <a href="reporting.htm" class="nav-item"><i class="fas fa-chart-bar"></i> <span>Reporting</span></a>
+            <a href="admin_user_list.htm" class="nav-item"><i class="fas fa-users-cog"></i> <span>Users</span></a>
+
+        <% ELSEIF lv_user_role = 'VIEWER' OR lv_user_role = 'Viewer'. %>
+            <a href="viewer.htm" class="nav-item"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></a>
+            <a href="admin_req_list.htm" class="nav-item"><i class="fas fa-inbox"></i> <span>All Requests</span></a>
+            <a href="admin_wo_list.htm" class="nav-item"><i class="fas fa-tasks"></i> <span>All Work Orders</span></a>
+            <a href="purchasing_req_list.htm" class="nav-item"><i class="fas fa-boxes"></i> <span>Spare Part Requests</span></a>
+            <a href="admin_user_list.htm" class="nav-item"><i class="fas fa-users-cog"></i> <span>Users</span></a>
+
+        <% ELSEIF lv_user_role = 'MEKANIK'. %>
+            <a href="mekanik.htm" class="nav-item"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></a>
+            <a href="mekanik_task_list.htm" class="nav-item"><i class="fas fa-clipboard-check"></i> <span>Incoming Tasks</span></a>
+            <a href="reporting.htm" class="nav-item"><i class="fas fa-chart-bar"></i> <span>Reporting</span></a>
+
+        <% ELSEIF lv_user_role = 'REQUESTER'. %>
+            <a href="requester.htm" class="nav-item"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></a>
+            <a href="req_create.htm" class="nav-item"><i class="fas fa-plus-square"></i> <span>Create Request</span></a>
+            <a href="req_history.htm" class="nav-item"><i class="fas fa-list-alt"></i> <span>Request History</span></a>
+            <a href="req_wo_list.htm" class="nav-item"><i class="fas fa-tasks"></i> <span>Work Orders</span></a>
+
+        <% ELSEIF lv_user_role = 'PURCHASING' OR lv_user_role = 'Purchasing'. %>
+            <a href="purchasing_dashboard.htm" class="nav-item"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></a>
+            <a href="purchasing_req_list.htm" class="nav-item"><i class="fas fa-shopping-cart"></i> <span>Request List</span></a>
+        <% ENDIF. %>
+    </nav>
+
+    <div class="sidebar-bottom">
+        <div class="sidebar-label">My Account</div>
+        <div class="user-profile">
+            <div class="avatar"><%= lv_inisial %></div>
+            <div class="user-info">
+                <p style="font-weight: 800; font-size: 0.8rem; color: #0f172a; margin-bottom: 2px;"><%= lv_nama_user %></p>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="font-size: 0.7rem; color: #64748b; font-weight: 600;"><%= lv_nik_side %></span>
+                    <span style="font-size: 0.55rem; font-weight: 800; color: #3b82f6; background: #eff6ff; border: 1px solid #bfdbfe; padding: 1px 4px; border-radius: 4px; letter-spacing: 0.05em;">
+                        <% IF lv_user_role = 'MEKANIK'. %>TECHNICIAN<% ELSE. %><%= lv_user_role %><% ENDIF. %>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-footer">
+            <a href="#" onclick="confirmLogout(event)" class="logout-btn">
+                <i class="fas fa-sign-out-alt"></i> <span>Logout</span>
+            </a>
+        </div>
+    </div>
+</aside>
+
+<script>
+    function switchOrganization(plantId) {
+        document.cookie = "ACTIVE_PLANT=" + plantId + "; path=/; max-age=86400";
+        window.location.reload();
+    }
+
+    function initSidebar() {
+        var toggleBtn = document.getElementById('toggle-btn');
+        if (toggleBtn && !toggleBtn.dataset.bound) {
+            toggleBtn.dataset.bound = true;
+            toggleBtn.addEventListener('click', function() {
+                var sidebar = document.getElementById('sidebar');
+                sidebar.classList.toggle('collapsed');
+            });
+        }
+
+        var currentUrl = window.location.pathname.split('/').pop();
+        var cleanUrl = currentUrl.split('?')[0];
+
+        if (cleanUrl === 'admin_wo_create.htm' || cleanUrl === 'admin_wo_detail.htm') {
+            cleanUrl = 'admin_wo_list.htm';
+        } else if (cleanUrl === 'admin_req_detail.htm') {
+            cleanUrl = 'admin_req_list.htm';
+        } else if (cleanUrl === 'mekanik_wo_detail.htm') {
+            cleanUrl = 'mekanik_task_list.htm';
+        } else if (cleanUrl === 'purchasing_req_detail.htm') {
+            cleanUrl = 'purchasing_req_list.htm';
+        } else if (cleanUrl === 'reporting_detail.htm') {
+            cleanUrl = 'reporting.htm';
+        } else if (cleanUrl === 'admin_user_detail.htm') {
+            cleanUrl = 'admin_user_list.htm';
+        } else if (cleanUrl === 'admin_pm_create.htm' || cleanUrl === 'admin_pm_detail.htm') {
+            cleanUrl = 'admin_pm_master.htm';
+        } else if (cleanUrl === 'req_detail.htm' || cleanUrl === 'req_wo_detail.htm') {
+            cleanUrl = 'req_history.htm';
+        } else if (cleanUrl === 'admin_wc_edit.htm') { // <-- TRIGGER AGAR MENU WC TETAP HIJAU SAAT EDIT REGU
+            cleanUrl = 'admin_wc_list.htm';
+        }
+
+        var navItems = document.querySelectorAll('#dynamic-nav .nav-item');
+        navItems.forEach(function(item) {
+            var href = item.getAttribute('href').split('?')[0];
+            if (href && cleanUrl === href && href !== '#') {
+                item.classList.add('active');
+            } else {
+                item.classList.remove('active');
+            }
+        });
+
+        var activeCount = document.querySelectorAll('#dynamic-nav .nav-item.active').length;
+        if(activeCount === 0 && navItems.length > 0) {
+            navItems[0].classList.add('active');
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSidebar);
+    } else {
+        initSidebar();
+    }
+
+    function confirmLogout(e) {
+        e.preventDefault();
+        if(typeof Swal !== 'undefined') {
+            Swal.fire({
+                title: 'Logout?',
+                text: "Your session will be ended.",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'Yes, Logout',
+                cancelButtonText: 'Cancel',
+                reverseButtons: true,
+                customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg', cancelButton: 'rounded-lg' }
+            }).then((result) => {
+                if (result.isConfirmed) { window.location.href = 'login.htm'; }
+            });
+        } else {
+            if(confirm("Are you sure you want to logout?")) { window.location.href = 'login.htm'; }
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        var overlay = document.createElement("div");
+        overlay.className = "sidebar-overlay";
+        overlay.id = "sidebarOverlay";
+        document.body.appendChild(overlay);
+
+        var sidebarEl = document.getElementById('sidebar');
+
+        document.body.addEventListener('click', function(e) {
+            if (e.target.closest('.mobile-menu-btn') && window.innerWidth <= 768) {
+                e.preventDefault();
+                sidebarEl.classList.add('open');
+                overlay.classList.add('show');
+            }
+        });
+
+        overlay.addEventListener('click', function() {
+            sidebarEl.classList.remove('open');
+            overlay.classList.remove('show');
+        });
+
+        var navItems = document.querySelectorAll('#dynamic-nav .nav-item');
+        navItems.forEach(function(item) {
+            item.addEventListener('click', function() {
+                if (window.innerWidth <= 768) {
+                    sidebarEl.classList.remove('open');
+                    overlay.classList.remove('show');
+                }
+            });
+        });
+    });
+</script>

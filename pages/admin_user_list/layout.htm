@@ -1,0 +1,404 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance - User List</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .swal-custom-input { width: 100%; padding: 10px 15px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; font-family: 'Plus Jakarta Sans', sans-serif; outline: none; margin-top: 5px;}
+        .swal-custom-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
+
+        /* PREMIUM RESPONSIVE USER CARDS MOBILE VIEW TWEAKS */
+        @media screen and (max-width: 768px) {
+            table { display: block; width: 100%; box-sizing: border-box;}
+            thead { display: none; }
+            tbody { display: block; width: 100%; }
+
+            tr.user-row {
+                display: block; margin-bottom: 1.25rem; border: 1px solid #e2e8f0;
+                border-radius: 0.75rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+                padding: 1rem; background: white;
+            }
+            tr.user-row td {
+                display: flex !important; flex-direction: column !important; align-items: flex-start !important;
+                padding: 0.35rem 0 !important; border-bottom: none !important;
+                width: 100% !important; text-align: left !important;
+            }
+
+            tr.user-row td[data-label="No."] {
+                display: inline-block !important; width: auto !important; background: #f8fafc !important;
+                padding: 0.2rem 0.6rem !important; border-radius: 0.4rem !important; font-size: 0.7rem !important;
+                margin-bottom: 0.5rem !important; color: #64748b !important; font-weight: bold !important;
+            }
+            tr.user-row td[data-label="No."]:before { content: "No. "; display: inline !important; color: #94a3b8 !important; font-weight: 800; font-size: 0.65rem;}
+
+            tr.user-row td:not([data-label="No."]):before {
+                content: attr(data-label); font-size: 0.65rem; font-weight: 800; color: #94a3b8;
+                text-transform: uppercase; display: block; margin-bottom: 0.1rem;
+            }
+
+            tr.user-row td[data-label="Action"] {
+                border-top: 1px dashed #e2e8f0 !important; margin-top: 0.5rem; padding-top: 0.75rem !important; flex-direction: row !important; align-items: center !important; justify-content: flex-end !important;
+            }
+            tr.user-row td[data-label="Action"]:before { display: none; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <% IF gv_message IS NOT INITIAL. %>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                var msg = '<%= gv_message %>';
+                var isError = msg.includes("FAILED");
+                Swal.fire({
+                    icon: isError ? 'error' : 'success', title: isError ? 'Oops..' : 'Success!', text: msg,
+                    confirmButtonColor: '#059669', customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg px-6 py-2' }
+                }).then(() => {
+                    if (window.history.replaceState) { window.history.replaceState(null, null, window.location.href); }
+                });
+            });
+        </script>
+    <% ENDIF. %>
+
+    <%@include file="sidebar.htm" %>
+
+    <form id="deleteUserForm" method="post" action="" style="display:none;">
+        <input type="hidden" name="delete_nik" id="form_delete_nik" value="">
+        <input type="hidden" name="OnInputProcessing" value="delete_user">
+    </form>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-4 md:p-10 pb-24">
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6 flex flex-col lg:flex-row justify-between items-center gap-4">
+                <div class="w-full lg:w-auto">
+                    <% IF lv_user_role <> 'VIEWER' AND lv_user_role <> 'Viewer'. %>
+                    <button type="button" onclick="showAddUserModal()" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white px-4 py-2.5 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2">
+                        <i class="fas fa-plus-circle"></i> Add New User
+                    </button>
+                    <% ENDIF. %>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
+                    <select id="filterRole" class="w-full sm:w-48 bg-slate-50 border border-slate-300 text-slate-700 text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5 outline-none cursor-pointer transition-all">
+                        <option value="ALL">All Roles</option>
+                        <option value="ADMIN">Administrator</option>
+                        <option value="MEKANIK">Technician</option> <option value="PURCHASING">Purchasing</option>
+                        <option value="REQUESTER">Requester</option>
+                        <option value="VIEWER">Viewer</option>
+                    </select>
+
+                    <div class="relative w-full sm:w-64">
+                        <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                            <i class="fas fa-search text-slate-400"></i>
+                        </div>
+                        <input type="text" id="searchUser" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block w-full pl-10 p-2.5 outline-none transition-all" placeholder="Search
+NIK / Name...">
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                <div class="w-full p-4 md:p-5 overflow-x-auto">
+                    <table class="w-full text-left border-collapse whitespace-nowrap md:whitespace-normal">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                                <th style="width: 50px;" class="px-4 py-4 text-center">No.</th>
+                                <th class="px-6 py-4">NIK (User ID)</th>
+                                <th class="px-6 py-4">Employee Name</th>
+                                <th class="px-6 py-4">Role / Access</th>
+                                <th class="px-6 py-4">Status</th>
+                                <th class="px-6 py-4 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userTableBody" class="divide-y divide-slate-100 text-sm font-medium">
+                            <% LOOP AT gt_users INTO gs_user. %>
+                            <tr class="user-row hover:bg-slate-50 transition-colors"
+                                data-nik="<%= gs_user-nik %>"
+                                data-nama="<%= gs_user-nama_karyawan %>"
+                                data-role="<%= gs_user-user_role %>">
+
+                                <td data-label="No." class="px-4 py-4 text-center font-extrabold text-slate-500 col-no"></td>
+                                <td data-label="NIK (User ID)" class="px-6 py-4 font-bold text-slate-800"><%= gs_user-nik %></td>
+                                <td data-label="Employee Name" class="px-6 py-4 text-slate-600"><%= gs_user-nama_karyawan %></td>
+                                <td data-label="Access Role" class="px-6 py-4">
+                                    <% IF gs_user-user_role = 'ADMINISTRATOR' OR gs_user-user_role = 'Admin'. %>
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200"><i class="fas fa-shield-alt"></i> Admin</span>
+                                    <% ELSEIF gs_user-user_role = 'MEKANIK' OR gs_user-user_role = 'Mekanik'. %>
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold bg-blue-50 text-blue-600 border border-blue-200"><i class="fas fa-wrench"></i> Technician</span>
+                                    <% ELSEIF gs_user-user_role = 'PURCHASING' OR gs_user-user_role = 'Purchasing'. %>
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold bg-purple-50 text-purple-600 border border-purple-200"><i class="fas fa-shopping-cart"></i> Purchasing</span>
+                                    <% ELSEIF gs_user-user_role = 'VIEWER' OR gs_user-user_role = 'Viewer'. %>
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold bg-slate-100 text-slate-600 border border-slate-300"><i class="fas fa-eye"></i> Viewer</span>
+                                    <% ELSE. %>
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold bg-emerald-50 text-emerald-600 border border-emerald-200"><i class="fas fa-user-circle"></i> Requester</span>
+                                    <% ENDIF. %>
+                                </td>
+                                <td data-label="Account Status" class="px-6 py-4"><span class="text-emerald-600 font-bold flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active</span></td>
+                                <td data-label="Action" class="px-6 py-4 text-center whitespace-nowrap">
+                                    <a href="admin_user_detail.htm?nik=<%= gs_user-nik %>&mode=view" class="text-slate-400 hover:text-slate-600 mx-1.5 transition-colors" title="View Details"><i class="fas fa-eye text-lg"></i></a>
+
+                                    <% IF lv_user_role <> 'VIEWER' AND lv_user_role <> 'Viewer'. %>
+                                    <a href="admin_user_detail.htm?nik=<%= gs_user-nik %>&mode=edit" class="text-blue-500 hover:text-blue-700 mx-1.5 transition-colors" title="Edit User"><i class="fas fa-edit text-lg"></i></a>
+                                    <button type="button" onclick="hapusUser('<%= gs_user-nik %>', '<%= gs_user-nama_karyawan %>')" class="text-rose-500 hover:text-rose-700 mx-1.5 transition-colors" title="Delete User"><i class="fas fa-trash-alt
+text-lg"></i></button>
+                                    <% ENDIF. %>
+                                </td>
+                            </tr>
+                            <% ENDLOOP. %>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="px-6 py-4 border-t border-slate-200 bg-white flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <span class="text-sm text-slate-600" id="paginationInfo">Loading data...</span>
+                    <div class="inline-flex rounded-md shadow-sm" role="group">
+                        <button type="button" id="btnPrev" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-l-lg hover:bg-slate-100 hover:text-brand-600 focus:z-10 focus:ring-2 focus:ring-brand-500
+transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i class="fas fa-chevron-left mr-1"></i> Prev
+                        </button>
+                        <div id="pageNumbers" class="flex items-center bg-white border-y border-slate-200 overflow-x-auto"></div>
+                        <button type="button" id="btnNext" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-r-lg hover:bg-slate-100 hover:text-brand-600 focus:z-10 focus:ring-2 focus:ring-brand-500
+transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                            Next <i class="fas fa-chevron-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('searchUser');
+            const roleFilter = document.getElementById('filterRole');
+            const tableBody = document.getElementById('userTableBody');
+            const allRows = Array.from(tableBody.querySelectorAll('.user-row'));
+            const paginationInfo = document.getElementById('paginationInfo');
+            const btnPrev = document.getElementById('btnPrev');
+            const btnNext = document.getElementById('btnNext');
+            const pageNumbersContainer = document.getElementById('pageNumbers');
+
+            let currentPage = 1;
+            const rowsPerPage = 10;
+            let filteredRows = [...allRows];
+
+            function filterAndSearch() {
+                const searchTerm = searchInput.value.toLowerCase();
+                const selectedRole = roleFilter.value;
+
+                filteredRows = allRows.filter(row => {
+                    const nik = row.getAttribute('data-nik').toLowerCase();
+                    const nama = row.getAttribute('data-nama').toLowerCase();
+                    const role = row.getAttribute('data-role').toUpperCase();
+
+                    const matchSearch = nik.includes(searchTerm) || nama.includes(searchTerm);
+                    let normalizedRole = role;
+                    if(role.includes('ADMIN')) normalizedRole = 'ADMIN';
+                    if(role.includes('MEKANIK')) normalizedRole = 'MEKANIK';
+                    if(role.includes('PURCHASING')) normalizedRole = 'PURCHASING';
+                    if(role.includes('REQUESTER')) normalizedRole = 'REQUESTER';
+                    if(role.includes('VIEWER')) normalizedRole = 'VIEWER';
+
+                    const matchRole = selectedRole === 'ALL' || normalizedRole === selectedRole;
+                    return matchSearch && matchRole;
+                });
+
+                currentPage = 1;
+                renderTable();
+            }
+
+            function renderTable() {
+                allRows.forEach(row => row.style.display = 'none');
+                const startIndex = (currentPage - 1) * rowsPerPage;
+                const endIndex = startIndex + rowsPerPage;
+                const rowsToShow = filteredRows.slice(startIndex, endIndex);
+
+                rowsToShow.forEach((row, index) => {
+                    row.style.display = '';
+                    row.querySelector('.col-no').textContent = startIndex + index + 1;
+                });
+
+                updatePaginationUI(startIndex, rowsToShow.length);
+            }
+
+            function updatePaginationUI(startIndex, visibleCount) {
+                const totalFiltered = filteredRows.length;
+                const totalPages = Math.ceil(totalFiltered / rowsPerPage) || 1;
+
+                if (totalFiltered === 0) {
+                    paginationInfo.innerHTML = `Data not found`;
+                } else {
+                    paginationInfo.innerHTML = `Showing <span class="font-bold text-slate-800">${startIndex + 1}</span> to <span class="font-bold text-slate-800">${startIndex + visibleCount}</span> of <span class="font-bold
+text-slate-800">${totalFiltered}</span> entries`;
+                }
+
+                btnPrev.disabled = currentPage === 1;
+                btnNext.disabled = currentPage === totalPages || totalFiltered === 0;
+                pageNumbersContainer.innerHTML = '';
+
+                function createPageButton(pageNum) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    if (pageNum === '...') {
+                        btn.className = 'px-3.5 py-2 text-sm font-medium border-x border-slate-200 text-slate-400 bg-white cursor-default';
+                        btn.textContent = '...';
+                        btn.disabled = true;
+                    } else {
+                        const isActive = pageNum === currentPage;
+                        btn.className = `px-3.5 py-2 text-sm font-medium border-x border-slate-200 transition-colors ${isActive ? 'bg-brand-50 text-brand-600 font-bold' : 'text-slate-600 hover:bg-slate-50 bg-white'}`;
+                        btn.textContent = pageNum;
+                        btn.onclick = () => { currentPage = pageNum; renderTable(); };
+                    }
+                    return btn;
+                }
+
+                let pagesToDisplay = [];
+                if (totalPages <= 7) {
+                    for (let i = 1; i <= totalPages; i++) { pagesToDisplay.push(i); }
+                } else {
+                    if (currentPage <= 4) { pagesToDisplay = [1, 2, 3, 4, 5, '...', totalPages]; }
+                    else if (currentPage >= totalPages - 3) { pagesToDisplay = [1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages]; }
+                    else { pagesToDisplay = [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages]; }
+                }
+
+                pagesToDisplay.forEach(p => { pageNumbersContainer.appendChild(createPageButton(p)); });
+            }
+
+            searchInput.addEventListener('input', filterAndSearch);
+            roleFilter.addEventListener('change', filterAndSearch);
+            btnPrev.addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderTable(); } });
+            btnNext.addEventListener('click', () => { const maxPage = Math.ceil(filteredRows.length / rowsPerPage); if (currentPage < maxPage) { currentPage++; renderTable(); } });
+
+            renderTable();
+        });
+
+        <%
+          DATA: lv_cookie_modal TYPE string,
+                lv_lokasi_ui    TYPE string,
+                lv_nik_modal    TYPE string,
+                lv_sess_modal   TYPE string,
+                lv_auth_modal   TYPE string,
+                lt_plants_modal TYPE TABLE OF string.
+
+          request->get_cookie( EXPORTING name = 'ACTIVE_PLANT' IMPORTING value = lv_cookie_modal ).
+
+          IF lv_cookie_modal IS INITIAL.
+            lv_sess_modal = runtime->session_id.
+            cl_bsp_server_side_cookie=>get_server_cookie(
+              EXPORTING name = 'AUTH_COOKIE' application_name = runtime->application_name application_namespace = runtime->application_namespace username = space session_id = lv_sess_modal data_name = 'USER_NIK'
+              CHANGING data_value = lv_nik_modal
+            ).
+            IF lv_nik_modal IS NOT INITIAL.
+              SELECT SINGLE auth_plant FROM zuser_maint INTO lv_auth_modal WHERE nik = lv_nik_modal.
+              IF sy-subrc = 0 AND lv_auth_modal IS NOT INITIAL.
+                REPLACE ALL OCCURRENCES OF ` ` IN lv_auth_modal WITH ``.
+                SPLIT lv_auth_modal AT ',' INTO TABLE lt_plants_modal.
+                READ TABLE lt_plants_modal INTO lv_cookie_modal INDEX 1.
+              ENDIF.
+            ENDIF.
+          ENDIF.
+
+          IF lv_cookie_modal = '1000' OR lv_cookie_modal = '2000'.
+            lv_lokasi_ui = 'KMI 1 & KMI 2 (Sidoarjo)'.
+          ELSEIF lv_cookie_modal = '3000'.
+            lv_lokasi_ui = 'KMI 3 (Semarang)'.
+          ELSE.
+            lv_lokasi_ui = 'Plant ' && lv_cookie_modal.
+          ENDIF.
+        %>
+
+        function showAddUserModal() {
+            Swal.fire({
+                title: 'Add New User',
+                html: `<form id="addUserForm" method="post" action="" class="text-left mt-2">
+                    <input type="hidden" name="OnInputProcessing" value="add_user">
+                    <div class="mb-4">
+                        <label class="block text-sm font-bold text-slate-700">Assignment Area</label>
+                        <input type="text" value="<%= lv_lokasi_ui %>" class="swal-custom-input bg-slate-100 text-slate-500 font-extrabold cursor-not-allowed border-slate-200" disabled>
+                        <p class="text-[10px] text-slate-400 mt-1.5 font-semibold"><i class="fas fa-info-circle text-blue-500"></i> Automatically bound to the current Admin's work area.</p>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-bold text-slate-700">Employee NIK <span class="text-rose-500">*</span></label>
+                        <input type="text" name="new_nik" class="swal-custom-input" placeholder="Example: 10000123" required>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-bold text-slate-700">Full Name <span class="text-rose-500">*</span></label>
+                        <input type="text" name="new_nama" class="swal-custom-input" placeholder="Enter full name..." required>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-bold text-slate-700">Role / Access Right <span class="text-rose-500">*</span></label>
+                        <select name="new_role" class="swal-custom-input bg-white cursor-pointer" required>
+                          <option value="" disabled selected>-- Select Role --</option>
+                          <option value="ADMINISTRATOR">Administrator (Admin)</option>
+                          <option value="MEKANIK">Technician (Executor)</option> <option value="PURCHASING">Purchasing</option>
+                          <option value="REQUESTER">Requester (Operator)</option>
+                          <option value="VIEWER">Viewer (Read-Only)</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="block text-sm font-bold text-slate-700">Initial Password <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <input type="password" id="new_password_input" name="new_password" class="swal-custom-input pr-10" placeholder="Create default password..." required>
+                            <button type="button" onclick="togglePassword()" class="absolute inset-y-0 right-0 pr-3 mt-1.5 flex items-center text-slate-400 hover:text-blue-500 transition-colors focus:outline-none">
+                                <i class="fas fa-eye" id="togglePasswordIcon"></i>
+                            </button>
+                        </div>
+                    </div>
+                </form>`,
+                showCancelButton: true, confirmButtonText: '<i class="fas fa-save mr-1"></i> Save', cancelButtonText: 'Cancel',
+                confirmButtonColor: '#2563eb', cancelButtonColor: '#94a3b8',
+                customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-lg px-5 py-2 font-bold', cancelButton: 'rounded-lg px-5 py-2 font-bold' },
+                preConfirm: () => {
+                    const form = document.getElementById('addUserForm');
+                    if (!form.checkValidity()) { Swal.showValidationMessage('Please fill in all mandatory fields!'); return false; }
+                    form.submit();
+                }
+            });
+        }
+
+        function togglePassword() {
+            const pwdInput = document.getElementById('new_password_input');
+            const pwdIcon = document.getElementById('togglePasswordIcon');
+            if (pwdInput.type === 'password') {
+                pwdInput.type = 'text'; pwdIcon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                pwdInput.type = 'password'; pwdIcon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        function hapusUser(nik, nama) {
+            Swal.fire({
+                title: 'Delete User?', html: `Are you sure you want to permanently delete user <b>${nama}</b> (${nik}) from the SAP database?`,
+                icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', cancelButtonColor: '#94a3b8', confirmButtonText: 'Yes, Delete!', cancelButtonText: 'Cancel',
+                customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-lg font-bold px-5 py-2', cancelButton: 'rounded-lg font-bold px-5 py-2' }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    document.getElementById('form_delete_nik').value = nik;
+                    document.getElementById('deleteUserForm').submit();
+                }
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,508 @@
+<%@page language="abap"%>
+<% IF gv_is_ajax IS INITIAL. %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance - Work Orders</title>
+    <link class="no-label" rel="icon" type="image/png" href="logo_pm.png">
+    <link class="no-label" rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = { theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; height: 8px;} ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dataTables_wrapper .dataTables_filter, .dataTables_wrapper .dataTables_length { display: none; }
+
+        table.dataTable { border-bottom: none !important; margin-top: 0 !important; width: 100% !important; border-collapse: collapse; margin-bottom: 0 !important;}
+        table.dataTable.no-footer { border-bottom: none !important; }
+        table.dataTable thead th { border-bottom: 1px solid #e2e8f0 !important; background: #f8fafc; color: #475569; font-size: 0.75rem; text-transform: uppercase; padding: 1rem 1.25rem; text-align: left; font-weight: 700; letter-spacing: 0.05em;
+white-space: nowrap;}
+        table.dataTable tbody td { padding: 1rem 1.25rem; border-bottom: 1px solid #f1f5f9; font-size: 0.875rem; color: #334155; font-weight: 500; vertical-align: middle;}
+        table.dataTable tbody tr:hover { background-color: #f8fafc; }
+
+        .dataTables_wrapper .dataTables_info { padding-top: 0 !important; font-size: 0.875rem; color: #475569 !important; font-weight: 400; }
+        .dataTables_wrapper .dataTables_paginate { display: inline-flex; border-radius: 0.5rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); padding-top: 0 !important; margin: 0 !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button { padding: 0.5rem 0.875rem !important; margin: 0 !important; margin-left: -1px !important; border: 1px solid #e2e8f0 !important; background: white !important; color: #475569 !important;
+font-size: 0.875rem; font-weight: 500; border-radius: 0 !important; transition: all 0.2s; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.previous { border-top-left-radius: 0.5rem !important; border-bottom-left-radius: 0.5rem !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.next { border-top-right-radius: 0.5rem !important; border-bottom-right-radius: 0.5rem !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button:not(.current):not(.disabled):hover { background: #f8fafc !important; color: #059669 !important; border-color: #e2e8f0 !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current, .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover { background: #ecfdf5 !important; color: #059669 !important; font-weight: 700; border-color: #e2e8f0
+!important; z-index: 10; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.disabled, .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover, .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:active { opacity: 0.5; cursor:
+not-allowed !important; background: white !important; color: #475569 !important; box-shadow: none; border-color: #e2e8f0 !important; }
+
+        .badge-open { background: #f1f5f9; color: #475569; }
+        .badge-progress { background: #eff6ff; color: #3b82f6; }
+        .badge-hold { background: #fef2f2; color: #ef4444; }
+        .badge-wait-teco { background: #fef3c7; color: #d97706; }
+        .badge-done { background: #ecfdf5; color: #10b981; }
+
+        #table_shimmer { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 5rem 0; gap: 1rem; font-weight: 600; color: #64748b; }
+        .spinner { width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #059669; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        @media screen and (max-width: 768px) {
+            .dataTables_wrapper .dataTables_info { text-align: center; margin-bottom: 0.75rem; }
+            .dataTables_wrapper .dataTables_paginate { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.25rem; }
+            table.dataTable, table.dataTable tbody, table.dataTable tr, table.dataTable td, table.dataTable th { display: block !important; width: 100% !important; box-sizing: border-box !important; }
+            table.dataTable thead { display: none !important; }
+            table.dataTable tbody tr { margin-bottom: 1.25rem !important; border: 1px solid #e2e8f0 !important; border-radius: 0.75rem !important; box-shadow: 0 2px 4px rgba(0,0,0,0.05) !important; padding: 1rem !important; background: white !important; }
+            table.dataTable tbody td { padding: 0.4rem 0 !important; border-bottom: none !important; text-align: left !important; display: flex !important; flex-direction: column !important;}
+            table.dataTable tbody td[data-label="No."] { display: inline-block !important; width: auto !important; background: #f8fafc !important; padding: 0.2rem 0.6rem !important; border-radius: 0.4rem !important; font-size: 0.7rem !important;
+margin-bottom: 0.5rem !important; color: #64748b !important; font-weight: bold !important; }
+            table.dataTable tbody td[data-label="No."]:before { content: "No. "; display: inline !important; color: #94a3b8 !important; font-weight: 800; font-size: 0.65rem;}
+            table.dataTable tbody td:not([data-label="No."]):before { content: attr(data-label); display: block !important; font-size: 0.65rem !important; font-weight: 800 !important; color: #94a3b8 !important; text-transform: uppercase !important;
+margin-bottom: 0.15rem !important; }
+            table.dataTable tbody td.no-label:before { display: none !important; }
+            table.dataTable tbody td[data-label="Work Order"] { border-bottom: 1px solid #f1f5f9 !important; padding-bottom: 0.75rem !important; margin-bottom: 0.5rem !important; }
+            table.dataTable tbody td[data-label="Status Action"] { display: inline-block !important; width: auto !important; margin-top: 0.5rem !important; }
+            table.dataTable tbody td[data-label="Management"] { display: inline-block !important; width: auto !important; float: right; margin-top: 0.25rem !important; }
+            table.dataTable tbody tr:after { content: ""; display: table; clear: both; }
+            .dropdown-menu { right: 0 !important; left: auto !important; top: auto !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <% IF gv_message IS NOT INITIAL. %>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                var msg = '<%= gv_message %>';
+                var isError = msg.includes("FAILED");
+                Swal.fire({
+                    icon: isError ? 'error' : 'success',
+                    title: isError ? 'Oops..' : 'Awesome!',
+                    text: msg,
+                    confirmButtonColor: '#3b82f6',
+                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                }).then((result) => {
+                    if (!result.isConfirmed) return;
+                    if (!isError) {
+                        window.location.href = 'admin_wo_list.htm';
+                    }
+                });
+            });
+        </script>
+    <% ENDIF. %>
+
+    <%@include file="sidebar.htm" %>
+
+    <form id="adminActionForm" method="post" action="" style="display:none;">
+        <input type="hidden" name="aufnr" id="form_aufnr" value="">
+        <input type="hidden" name="OnInputProcessing" id="form_action" value="">
+    </form>
+
+    <form id="searchForm" method="post" action="admin_wo_list.htm" style="display:none;">
+        <input type="hidden" name="server_search" id="server_search_input">
+        <input type="hidden" name="filter_start" id="s_start" value="<%= lv_start_val %>">
+        <input type="hidden" name="filter_end" id="s_end" value="<%= lv_end_val %>">
+    </form>
+
+    <form id="plantForm" method="post" action="admin_wo_list.htm" style="display:none;">
+        <input type="hidden" name="filter_start" value="<%= lv_start_val %>">
+        <input type="hidden" name="filter_end" value="<%= lv_end_val %>">
+    </form>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-4 md:p-10 pb-6">
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 mb-6">
+                <div class="flex flex-col sm:flex-row justify-between items-end gap-4 mb-5">
+                    <form method="post" action="admin_wo_list.htm" class="flex flex-col sm:flex-row items-start sm:items-end gap-3 m-0 w-full sm:w-auto">
+                        <div class="flex flex-col gap-1.5 w-full sm:w-auto">
+                            <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Created Period</label>
+                            <div class="flex items-center bg-slate-50 border border-slate-300 rounded-lg overflow-hidden focus-within:ring-2 ring-brand-500 px-3 w-full sm:w-auto h-[42px]">
+                                <span class="text-slate-400 mr-2"><i class="far fa-calendar-alt"></i></span>
+                                <input type="date" id="filter_start" name="filter_start" value="<%= lv_start_val %>" class="text-xs sm:text-sm font-semibold text-slate-700 outline-none bg-transparent w-full sm:w-32 text-center" required>
+                                <span class="text-slate-400 mx-2">-</span>
+                                <input type="date" id="filter_end" name="filter_end" value="<%= lv_end_val %>" class="text-xs sm:text-sm font-semibold text-slate-700 outline-none bg-transparent w-full sm:w-32 text-center" required>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 w-full sm:w-auto mt-2 sm:mt-0">
+                            <button type="submit" class="h-[42px] bg-brand-600 hover:bg-brand-700 text-white font-bold px-5 rounded-lg text-sm transition-colors shadow-sm flex-1 sm:flex-none flex justify-center items-center">
+                                <i class="fas fa-filter mr-1.5"></i> Filter Date
+                            </button>
+                            <% IF lv_start_val IS NOT INITIAL. %>
+                                <a href="admin_wo_list.htm" class="h-[42px] bg-white hover:bg-slate-100 text-slate-600 font-bold px-4 rounded-lg border border-slate-300 text-sm transition-colors shadow-sm flex-1 sm:flex-none flex justify-center
+items-center">Reset</a>
+                            <% ENDIF. %>
+                        </div>
+                    </form>
+
+                    <% IF lv_user_role = 'ADMINISTRATOR'. %>
+                        <a href="admin_wo_create.htm" class="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2 h-[42px] w-full sm:w-auto">
+                            <i class="fas fa-plus-circle"></i> Create Work Order
+                        </a>
+                    <% ENDIF. %>
+                </div>
+
+                <hr class="border-slate-100 mb-5">
+
+                <div class="flex flex-col sm:flex-row flex-wrap items-start sm:items-end gap-3">
+                    <div class="flex flex-col gap-1.5 flex-1 sm:flex-none w-full sm:w-auto">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Live Search</label>
+                        <div class="relative m-0">
+                            <i class="fas fa-search absolute left-3.5 top-3 text-slate-400 text-sm"></i>
+                            <input type="text" id="customSearchBox" placeholder="Search WO No., Equipment..." class="w-full sm:w-48 h-[42px] pl-9 pr-4 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500
+focus:ring-1 focus:ring-brand-500 transition-all shadow-sm">
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-1.5 flex-1 sm:flex-none w-full sm:w-48">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Status Filter</label>
+                        <select id="statusFilter" class="w-full sm:w-48 h-[42px] pl-3 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-sm text-slate-600 font-medium
+cursor-pointer">
+                            <option value="ALL">All Statuses</option>
+                            <option value="OUTSTANDING" selected>🟠 Outstanding Only</option>
+                            <option value="RELEASED">⚪ Released</option>
+                            <option value="PROGRESS">🔵 In Progress</option>
+                            <option value="HOLD">🔴 On Hold</option>
+                            <option value="MENUNGGU_TECO">🟡 Waiting for TECO</option>
+                            <option value="TECO">🟢 TECO (Completed)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-col gap-1.5 flex-1 sm:flex-none w-full sm:w-48">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Category Filter</label>
+                        <select id="katFilter" class="w-full h-[42px] pl-3 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-sm text-slate-600 font-medium
+cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
+                            <option value="ALL">All Categories</option>
+                            <option value="Airmatic Breakdown">Airmatic Breakdown</option>
+                            <option value="Electrical Breakdown">Electrical Breakdown</option>
+                            <option value="Mechanic Breakdown">Mechanic Breakdown</option>
+                            <option value="Electronic Breakdown">Electronic Breakdown</option>
+                            <option value="Electrometer Breakdown">Electrometer Breakdown</option>
+                            <option value="Others">Others</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-col gap-1.5 flex-1 sm:flex-none w-full sm:w-48">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Tipe Pekerjaan</label>
+                        <select id="tipeFilter" class="w-full h-[42px] pl-3 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-sm text-slate-600 font-medium
+cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
+                            <option value="ALL">All Types</option>
+                            <option value="Preventive">Preventive (Z002)</option>
+                            <option value="Breakdown">Breakdown (Z001)</option>
+                            <option value="Relocation">Relocation (Z004)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-col gap-1.5 flex-1 sm:flex-none w-full sm:w-48">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Technician Filter</label>
+                        <select id="mekanikFilter" class="w-full h-[42px] pl-3 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-sm text-slate-600 font-medium
+cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
+                            <option value="ALL">All Technicians</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-col gap-1.5 flex-none w-full sm:w-20">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Show</label>
+                        <select id="customPageLength" class="w-full h-[42px] pl-3 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-sm text-slate-600 font-medium
+cursor-pointer">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="-1">All</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                <div id="table_shimmer">
+                    <div class="spinner"></div>
+                    <div>Memuat database Work Orders SAP...</div>
+                </div>
+
+                <div id="table_container" class="p-4 md:p-5 w-full overflow-x-auto" style="display: none;">
+                    <table id="woTable" class="display w-full whitespace-nowrap md:whitespace-normal" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;" class="text-center">No.</th>
+                                <th class="w-[15%]">Work Order</th>
+                                <th class="w-[12%]">Date Created</th>
+                                <th class="w-[10%]">Tipe</th>
+                                <th class="w-[12%]">Notification Ref.</th>
+                                <th class="w-[19%]">Equipment Asset</th>
+                                <th class="w-[10%]">Frontend Status</th>
+                                <th class="text-center w-[12%]">Status Action</th>
+                                <th class="text-center w-[10%]">Management</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        var userRole = '<%= lv_user_role %>'.toUpperCase();
+
+        function getCookie(name) {
+            var value = "; " + document.cookie;
+            var parts = value.split("; " + name + "=");
+            if (parts.length == 2) return parts.pop().split(";").shift();
+            return "";
+        }
+
+        $(document).ready(function() {
+            var startVal = $('#filter_start').val() || '';
+            var endVal = $('#filter_end').val() || '';
+            var plantVal = getCookie('ACTIVE_PLANT') || '';
+            var dataUrl = `admin_wo_list.htm?action=get_data&plant=${plantVal}&filter_start=${startVal}&filter_end=${endVal}`;
+
+            fetch(dataUrl)
+                .then(response => response.json())
+                .then(payload => {
+                    $('#table_shimmer').hide();
+                    $('#table_container').show();
+
+                    var mekSelect = $('#mekanikFilter');
+                    mekSelect.html('<option value="ALL">All Technicians</option>');
+                    payload.technicians.forEach(function(tech) {
+                        mekSelect.append(`<option value="${tech.id}">${tech.name}</option>`);
+                    });
+
+                    var table = $('#woTable').DataTable({
+                        "data": payload.data,
+                        "dom": 'rt<"pt-4 border-t border-slate-200 bg-white flex flex-col sm:flex-row items-center justify-between gap-4"ip>',
+                        "pageLength": 10,
+                        "ordering": true,
+                        "order": [],
+                        "info": true,
+                        "lengthChange": false,
+                        "responsive": false,
+                        "language": {
+                            "emptyTable": "No Work Orders found.",
+                            "zeroRecords": "No data matches the search.",
+                            "info": "Showing <span class='font-bold text-slate-800'>_START_</span> to <span class='font-bold text-slate-800'>_END_</span> of <span class='font-bold text-slate-800'>_TOTAL_</span> entries",
+                            "infoEmpty": "Showing 0 entries",
+                            "paginate": { "first": "First", "last": "Last", "next": "Next <i class='fas fa-chevron-right ml-1'></i>", "previous": "<i class='fas fa-chevron-left mr-1'></i> Prev" }
+                        },
+                        "drawCallback": function(settings) {
+                            var api = this.api();
+                            var startIndex = api.context[0]._iDisplayStart;
+                            api.column(0, {page:'current'}).nodes().each(function(cell, i) {
+                                cell.innerHTML = startIndex + i + 1;
+                            });
+                        },
+                        "columns": [
+                            { "data": null, "className": "text-center font-extrabold text-slate-500", "orderable": false, "render": function() { return ""; } },
+                            {
+                                "data": "ktext",
+                                "render": function(data, type, row) {
+                                    return `<a href="admin_wo_detail.htm?aufnr=${row.aufnr_clean}&mode=view" class="text-blue-600 hover:text-blue-800 hover:underline font-extrabold text-[15px] block mb-2 transition-colors">${data}</a>
+                                            <span class="bg-slate-100 text-slate-500 px-2.5 py-1 rounded-md border border-slate-200 text-xs font-extrabold shadow-sm tracking-wide inline-block cursor-default">#${row.aufnr}</span>`;
+                                }
+                            },
+                            {
+                                "data": "erdat_disp",
+                                "render": function(data, type, row) {
+                                    return `<div class="flex flex-col items-start whitespace-nowrap">
+                                                <span class="flex items-center gap-1.5 text-slate-600 font-semibold text-sm"><i class="far fa-calendar-alt text-slate-400"></i> ${data}</span>
+                                                <span class="flex items-center gap-1.5 text-xs text-slate-500 mt-1"><i class="far fa-clock text-slate-400"></i> ${row.erfzeit_disp}</span>
+                                            </div>`;
+                                }
+                            },
+                            {
+                                "data": "tipe_teks",
+                                "render": function(data, type, row) {
+                                    return `<span class="px-2.5 py-1 rounded-md text-[11px] font-extrabold border shadow-sm inline-flex items-center gap-1 ${row.tipe_color}">
+                                                <i class="fas ${row.tipe_icon}"></i> ${data}
+                                            </span>`;
+                                }
+                            },
+                            {
+                                "data": "qmnum_clean",
+                                "render": function(data, type, row) {
+                                    if (data) {
+                                        return `<a href="admin_req_list.htm?search=${data}&autoFilter=ALL" class="bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-800 border border-indigo-200 px-2.5 py-1.5 rounded-lg text-xs font-bold
+transition-colors inline-flex items-center gap-1.5 shadow-sm">
+                                                    <i class="fas fa-external-link-alt"></i> ${data}
+                                                </a>`;
+                                    }
+                                    return `<span class="text-slate-400 text-xs italic">-</span>`;
+                                }
+                            },
+                            {
+                                "data": "invnr",
+                                "render": function(data, type, row) {
+                                    if (data) {
+                                        return `<div class="flex flex-col">
+                                                    <span class="font-extrabold text-slate-800 text-[13px] whitespace-normal">${row.eqktx}</span>
+                                                    <div class="flex items-center gap-1 mt-1 text-slate-500"><i class="fas fa-barcode text-xs"></i><span class="font-bold uppercase text-[11px] tracking-wider">${data}</span></div>
+                                                </div>`;
+                                    } else if (row.equnr_clean) {
+                                        return `<div class="flex flex-col">
+                                                    <span class="font-extrabold text-slate-800 text-[13px] whitespace-normal">${row.eqktx}</span>
+                                                    <div class="flex items-center gap-1 mt-1 text-slate-500"><i class="fas fa-cog text-xs"></i><span class="font-bold uppercase text-[11px] tracking-wider">${row.equnr_clean}</span></div>
+                                                </div>`;
+                                    }
+                                    return `<span class="text-slate-400">-</span>`;
+                                }
+                            },
+                            {
+                                "data": "frontend_state",
+                                "render": function(data, type, row) {
+                                    var badgeClass = 'badge-open'; var statusText = 'Released';
+                                    if (data === 'TECO') { badgeClass = 'badge-done'; statusText = 'TECO (Completed)'; }
+                                    else if (data === 'MENUNGGU_TECO') { badgeClass = 'badge-wait-teco'; statusText = 'Waiting for TECO'; }
+                                    else if (data === 'HOLD') { badgeClass = 'badge-hold'; statusText = 'On Hold'; }
+                                    else if (data === 'PROGRESS') { badgeClass = 'badge-progress'; statusText = 'In Progress'; }
+
+                                    return `<span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 w-max ${badgeClass}">
+                                                <i class="fas fa-circle text-[8px]"></i> <span class="status-text">${statusText}</span>
+                                            </span>`;
+                                }
+                            },
+                            {
+                                "data": "frontend_state",
+                                "className": "text-center",
+                                "render": function(data, type, row) {
+                                    if (data === 'TECO') {
+                                        return `<span class="text-xs font-bold text-slate-400 flex items-center justify-center md:justify-start gap-1"><i class="fas fa-check-circle"></i> Clear</span>`;
+                                    } else if (data === 'MENUNGGU_TECO') {
+                                        if (userRole !== 'VIEWER') {
+                                            return `<button class="w-full md:w-auto bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-colors flex justify-center items-center gap-1.5 mx-auto"
+                                                    onclick="submitAdminAction('${row.aufnr_clean}', 'teco_wo', 'Technical Completion (TECO)', 'WO will be 100% completed')">
+                                                        <i class="fas fa-check-double"></i> Complete (TECO)
+                                                    </button>`;
+                                        }
+                                    }
+                                    return `<span class="text-xs font-bold text-slate-400">-</span>`;
+                                }
+                            },
+                            {
+                                "data": null,
+                                "className": "text-center",
+                                "render": function(data, type, row) {
+                                    var dropdownHTML = `
+                                        <div class="relative inline-block text-left dropdown-container w-full md:w-auto">
+                                            <button type="button" onclick="toggleDropdown('dropdown_${row.aufnr_clean}')" class="text-slate-400 hover:text-slate-700 w-8 h-8 rounded-full hover:bg-slate-100 transition-colors focus:outline-none flex
+justify-center items-center mx-auto md:mx-0 md:ml-auto">
+                                                <i class="fas fa-ellipsis-v"></i>
+                                            </button>
+                                            <div id="dropdown_${row.aufnr_clean}" class="dropdown-menu hidden absolute right-0 mt-1 w-40 bg-white rounded-xl shadow-[0_5px_15px_rgba(0,0,0,0.1)] border border-slate-100 z-50 overflow-hidden text-left">
+                                                <a href="admin_wo_detail.htm?aufnr=${row.aufnr_clean}&mode=view" class="block px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors"><i class="fas fa-eye
+w-5 text-center mr-1 text-slate-400"></i> View Details</a>`;
+
+                                    if (userRole !== 'VIEWER') {
+                                        dropdownHTML += `
+                                                <a href="admin_wo_detail.htm?aufnr=${row.aufnr_clean}&mode=edit" class="block px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors"><i class="fas
+fa-edit w-5 text-center mr-1 text-slate-400"></i> Edit WO</a>
+                                                <div class="border-t border-slate-50"></div>
+                                                <button type="button" onclick="submitAdminAction('${row.aufnr_clean}', 'delete_wo', 'Cancel Work Order?', 'WO will be permanently set to Do Not Execute in SAP')" class="w-full text-left px-4 py-2.5 text-sm
+text-rose-600 hover:bg-rose-50 font-bold transition-colors"><i class="fas fa-trash-alt w-5 text-center mr-1"></i> Cancel</button>`;
+                                    }
+
+                                    dropdownHTML += `</div></div>`;
+                                    return dropdownHTML;
+                                }
+                            }
+                        ]
+                    });
+
+                    $('#customSearchBox').on('input', function() { table.search(this.value).draw(); });
+                    $('#customPageLength').on('change', function() { table.page.len(this.value).draw(); });
+
+                    $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+                        var statusFilter = $('#statusFilter').val();
+                        var mekanikFilter = $('#mekanikFilter').val();
+                        var katFilter = $('#katFilter').val();
+                        var tipeFilter = $('#tipeFilter').val();
+
+                        var rowData = table.row(dataIndex).data();
+                        var state = rowData.frontend_state;
+                        var rowMekanik = rowData.mekanik_list || "";
+                        var rowKategori = rowData.kategori || "";
+                        var tipe = rowData.tipe_teks || "";
+
+                        var matchStatus = true;
+                        if (statusFilter === 'OUTSTANDING') {
+                            matchStatus = (state !== 'TECO');
+                        } else if (statusFilter !== 'ALL') {
+                            matchStatus = (state === statusFilter);
+                        }
+
+                        var matchMekanik = (!mekanikFilter || mekanikFilter === 'ALL' || rowMekanik.includes(mekanikFilter));
+                        var matchKategori = (!katFilter || katFilter === 'ALL' || rowKategori === katFilter);
+                        var matchTipe = (!tipeFilter || tipeFilter === 'ALL' || tipe === tipeFilter);
+
+                        return matchStatus && matchMekanik && matchKategori && matchTipe;
+                    });
+
+                    $('#statusFilter, #mekanikFilter, #katFilter, #tipeFilter').on('change', function() { table.draw(); });
+
+                    const urlParams = new URLSearchParams(window.location.search);
+                    const searchKeyword = urlParams.get('search');
+                    const autoFilter = urlParams.get('autoFilter');
+                    const katFilterParam = urlParams.get('katFilter');
+
+                    if (searchKeyword) {
+                        $('#customSearchBox').val(searchKeyword);
+                        table.search(searchKeyword);
+                    }
+                    if (autoFilter) { $('#statusFilter').val(autoFilter); }
+                    if (katFilterParam) { $('#katFilter').val(decodeURIComponent(katFilterParam)); }
+
+                    setTimeout(function() { table.draw(); }, 200);
+                })
+                .catch(error => {
+                    console.error("Gagal melakukan client-side fetch data:", error);
+                    document.getElementById('table_shimmer').innerHTML =
+                        `<div class="text-rose-600 font-bold p-6 text-center">❌ Gagal memuat data Work Orders dari SAP (Server Error). Cek inspect console browser.</div>`;
+                });
+        });
+
+        function toggleDropdown(id) {
+            $('.dropdown-menu').not('#' + id).addClass('hidden');
+            $('#' + id).toggleClass('hidden');
+        }
+
+        $(document).on('click', function(e) {
+            if (!$(e.target).closest('.dropdown-container').length) {
+                $('.dropdown-menu').addClass('hidden');
+            }
+        });
+
+        function submitAdminAction(woNumber, actionType, titleMsg, textMsg) {
+            Swal.fire({
+                title: titleMsg, text: textMsg, icon: 'question', showCancelButton: true,
+                confirmButtonColor: '#3b82f6', cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'Yes, Execute!', cancelButtonText: 'Cancel',
+                customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold' }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    document.getElementById('form_aufnr').value = woNumber;
+                    document.getElementById('form_action').value = actionType;
+                    document.getElementById('adminActionForm').submit();
+                }
+            })
+        }
+    </script>
+</body>
+</html>
+<% ENDIF. %>

@@ -1,0 +1,762 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= gv_mode %> Work Order - Maintenance</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+
+    <script>
+        tailwind.config = { theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+
+    <style>
+        [x-cloak] { display: none !important; }
+        .ans-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.25rem 0.75rem;
+            border-radius: 0.375rem;
+            font-weight: 700;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border: 1px solid transparent;
+        }
+        .ans-badge.pass   { background-color: #d1fae5; color: #047857; border-color: #6ee7b7; }
+        .ans-badge.flag   { background-color: #fef3c7; color: #b45309; border-color: #fcd34d; }
+        .ans-badge.fail   { background-color: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
+        .ans-badge.yes    { background-color: #dbeafe; color: #1d4ed8; border-color: #93c5fd; }
+        .ans-badge.no     { background-color: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
+        .ans-badge.na     { background-color: #f3f4f6; color: #4b5563; border-color: #d1d5db; }
+        .ans-badge.empty  { background-color: #f3f4f6; color: #9ca3af; border-color: #e5e7eb; font-style: italic; text-transform: none; letter-spacing: normal; font-weight: 600; }
+        .ans-value-box {
+            border: 1px solid #bfdbfe;
+            background: #ffffff;
+            color: #111827;
+            font-weight: 500;
+            font-size: 0.875rem;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        .ans-value-empty {
+            border: 1px solid #e5e7eb;
+            background: #ffffff;
+            color: #9ca3af;
+            font-style: italic;
+            font-size: 0.875rem;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        .check-pill {
+            flex: 1;
+            text-align: center;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.375rem;
+            padding: 0.375rem 0;
+            font-size: 11px;
+            font-weight: 700;
+            color: #9ca3af;
+            background: #ffffff;
+        }
+        .check-pill.active-pass { background-color: #ecfdf5; border-color: #34d399; color: #059669; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04); }
+        .check-pill.active-flag { background-color: #fffbeb; border-color: #fbbf24; color: #d97706; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04); }
+        .check-pill.active-fail { background-color: #fef2f2; border-color: #f87171; color: #dc2626; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04); }
+        .check-pill.active-yes  { background-color: #eff6ff; border-color: #60a5fa; color: #1d4ed8; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04); }
+        .check-pill.active-no   { background-color: #fef2f2; border-color: #f87171; color: #dc2626; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04); }
+        .check-pill.active-na   { background-color: #f3f4f6; border-color: #9ca3af; color: #4b5563; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <% IF gv_message IS NOT INITIAL. %>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                var msg = '<%= gv_message %>';
+                var isError = msg.includes("FAILED");
+                Swal.fire({
+                    icon: isError ? 'error' : 'success', title: isError ? 'Oops..' : 'Success!', text: msg,
+                    confirmButtonColor: '#3b82f6', customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                }).then((result) => {
+                    if (!isError && msg.includes("updated")) { window.location.href = 'admin_wo_list.htm'; }
+                });
+            });
+        </script>
+    <% ENDIF. %>
+
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <%
+          DATA: lv_invnr        TYPE equi-invnr,
+                lv_eqktx        TYPE eqkt-eqktx,
+                lv_mekanik_name TYPE string,
+                lv_equnr_sap    TYPE equnr.
+
+          CLEAR: lv_invnr, lv_eqktx, lv_mekanik_name.
+
+          IF gv_equnr IS NOT INITIAL.
+            lv_equnr_sap = gv_equnr.
+            CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_equnr_sap IMPORTING output = lv_equnr_sap.
+            SELECT SINGLE invnr FROM equi INTO lv_invnr WHERE equnr = lv_equnr_sap.
+            SELECT SINGLE eqktx FROM eqkt INTO lv_eqktx WHERE equnr = lv_equnr_sap AND spras = sy-langu.
+          ENDIF.
+
+          IF gv_pernr IS NOT INITIAL.
+            SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_mekanik_name WHERE nik = gv_pernr.
+          ENDIF.
+        %>
+
+        <div class="p-6 md:p-10 pb-24">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative max-w-5xl mx-auto">
+                <div class="h-1 w-full <%= COND string( WHEN gv_mode = 'edit' THEN 'bg-amber-500' ELSE 'bg-blue-500' ) %>"></div>
+
+                <div class="p-6 md:p-8">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-5 mb-6 flex-wrap gap-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl <%= COND string( WHEN gv_mode = 'edit' THEN 'bg-amber-50 border-amber-100 text-amber-600' ELSE 'bg-blue-50 border-blue-100 text-blue-600' ) %> border flex items-center justify-center">
+                                <i class="fas <%= COND string( WHEN gv_mode = 'edit' THEN 'fa-edit' ELSE 'fa-eye' ) %> text-xl"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-800 capitalize"><%= gv_mode %> Work Order</h2>
+                                <p class="text-slate-500 text-sm mt-0.5">Work Order details in the SAP system.</p>
+                            </div>
+                        </div>
+                        <span class="bg-slate-100 text-slate-700 border border-slate-300 px-4 py-1.5 rounded-full text-sm font-bold tracking-wide">#<%= gv_aufnr %></span>
+                    </div>
+
+                    <form method="post" action="" onsubmit="return handleMainFormSubmit(event, this);">
+                        <input type="hidden" name="aufnr" value="<%= gv_aufnr %>">
+                        <input type="hidden" name="mode" value="<%= gv_mode %>">
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                            <% IF gv_qmnum IS NOT INITIAL. %>
+                            <div class="md:col-span-2 bg-indigo-50 border border-indigo-100 p-4 rounded-xl flex items-center gap-3">
+                                <i class="fas fa-bell text-indigo-500 text-xl"></i>
+                                <div>
+                                    <p class="text-xs font-bold text-indigo-500 uppercase">Linked to Notification</p>
+                                    <p class="text-sm font-bold text-indigo-900"><%= gv_qmnum %></p>
+                                </div>
+                            </div>
+                            <% ENDIF. %>
+
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Breakdown / Job Title <span class="text-red-500">*</span></label>
+                                <input type="text" name="ktext" value="<%= gv_ktext %>"
+                                    class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold"
+                                    <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %> required>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Equipment Asset</label>
+                                <% IF gv_mode = 'view'. %>
+                                    <div class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 flex flex-col justify-center min-h-[46px] shadow-sm">
+                                        <% IF lv_invnr IS NOT INITIAL. %>
+                                            <span class="font-extrabold text-slate-900 text-[13px] whitespace-normal leading-tight"><%= lv_eqktx %></span>
+                                            <div class="flex items-center gap-1.5 mt-1 text-slate-500">
+                                                <i class="fas fa-barcode text-[10px]"></i>
+                                                <span class="font-bold uppercase text-[11px] tracking-wider"><%= lv_invnr %></span>
+                                            </div>
+                                        <% ELSEIF gv_equnr IS NOT INITIAL. %>
+                                            <span class="font-extrabold text-slate-900 text-[13px] whitespace-normal leading-tight"><%= lv_eqktx %></span>
+                                            <div class="flex items-center gap-1.5 mt-1 text-slate-500">
+                                                <i class="fas fa-cog text-[10px]"></i>
+                                                <span class="font-bold uppercase text-[11px] tracking-wider"><%= gv_equnr %></span>
+                                            </div>
+                                        <% ELSE. %>
+                                            <span class="text-slate-400 text-sm font-bold">-</span>
+                                        <% ENDIF. %>
+                                    </div>
+                                <% ELSE. %>
+                                    <input type="text" name="equnr" value="<%= gv_equnr %>" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-brand-500">
+                                    <% IF lv_invnr IS NOT INITIAL OR lv_eqktx IS NOT INITIAL. %>
+                                        <%
+                                           DATA: lv_aktual_text TYPE string.
+                                           IF lv_invnr IS NOT INITIAL.
+                                             lv_aktual_text = lv_invnr && ' - ' && lv_eqktx.
+                                           ELSE.
+                                             lv_aktual_text = gv_equnr && ' - ' && lv_eqktx.
+                                           ENDIF.
+                                        %>
+                                        <p class="text-xs text-slate-500 font-semibold mt-1.5"><i class="fas fa-info-circle text-blue-500"></i> Actual: <%= lv_aktual_text %></p>
+                                    <% ENDIF. %>
+                                <% ENDIF. %>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Location (Functional Location)</label>
+                                <input type="text" name="tplnr" value="<%= gv_tplnr %>" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-brand-500
+disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Start Date</label>
+                                <input type="date" name="gstrs" value="<%= gv_gstrs_html %>" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-brand-500
+disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Assign Mechanic</label>
+                                <% IF gv_mode = 'view'. %>
+                                    <div class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 flex flex-col justify-center min-h-[46px] shadow-sm">
+                                        <% IF gv_pernr IS NOT INITIAL. %>
+                                            <span class="font-extrabold text-slate-900 text-[13px] whitespace-normal leading-tight"><%= lv_mekanik_name %></span>
+                                            <div class="flex items-center gap-1.5 mt-1 text-slate-500">
+                                                <i class="fas fa-id-badge text-[10px]"></i>
+                                                <span class="font-bold uppercase text-[11px] tracking-wider"><%= gv_pernr %></span>
+                                            </div>
+                                        <% ELSE. %>
+                                            <span class="text-slate-400 text-sm font-bold">No mechanic assigned</span>
+                                        <% ENDIF. %>
+                                    </div>
+                                <% ELSE. %>
+                                    <input type="text" name="pernr" value="<%= gv_pernr %>" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-brand-500">
+                                    <% IF lv_mekanik_name IS NOT INITIAL. %>
+                                        <p class="text-xs text-slate-500 font-semibold mt-1.5"><i class="fas fa-info-circle text-blue-500"></i> Actual: <%= lv_mekanik_name %></p>
+                                    <% ENDIF. %>
+                                <% ENDIF. %>
+                            </div>
+
+                            <div class="md:col-span-2 mt-2 p-4 bg-blue-50/50 border border-blue-100 rounded-xl">
+                                <div class="text-xs font-extrabold text-blue-950 mb-2.5 flex items-center justify-between flex-wrap gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fas fa-users text-blue-600"></i>
+                                        <span>ASSIGNED WORK CENTER CREW (<%= COND string( WHEN gv_arbpl IS NOT INITIAL THEN gv_arbpl ELSE '-' ) %>)</span>
+                                    </div>
+                                    <span class="text-[10px] text-blue-600 font-bold font-mono">Duty PIC highlighted in green</span>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <%= gv_wc_members_html %>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-4 md:col-span-2">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Plant</label>
+                                    <input type="text" name="werks" value="<%= gv_werks %>" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium disabled:bg-slate-100 disabled:text-slate-900
+disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Work Center</label>
+                                    <input type="text" name="arbpl" value="<%= gv_arbpl %>" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium disabled:bg-slate-100 disabled:text-slate-900
+disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Planner Grp</label>
+                                    <input type="text" name="ingpr" value="<%= gv_ingpr %>" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium disabled:bg-slate-100 disabled:text-slate-900
+disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
+                                </div>
+                            </div>
+                        </div>
+
+                        <%-- ============== RECURRENCE CONFIGURATION INFO ============== --%>
+                        <% IF gv_has_rec = 'X'. %>
+                        <div class="mt-8 border-t border-slate-100 pt-6">
+                            <div class="bg-emerald-50/40 border border-emerald-100 rounded-xl p-5 shadow-2xs">
+                                <div class="flex items-center gap-3 mb-4">
+                                    <div class="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center shadow-xs">
+                                        <i class="fas fa-redo text-emerald-600 text-base"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-slate-800 text-base">Active Preventive Recurrence</h3>
+                                        <p class="text-xs text-slate-500 mt-0.5">Work Order ini berjalan dalam siklus penjadwalan otomatisasi maintenance.</p>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                                    <div class="bg-white p-3 rounded-lg border border-slate-200/60 shadow-3xs">
+                                        <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tipe Repetisi</span>
+                                        <span class="text-sm font-bold text-slate-800 flex items-center gap-1.5 mt-1.5">
+                                            <i class="fas fa-calendar-day text-emerald-500 text-xs"></i> <%= gs_wo_rec-rec_type %>
+                                        </span>
+                                    </div>
+                                    <div class="bg-white p-3 rounded-lg border border-slate-200/60 shadow-3xs">
+                                        <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Aturan Aturan Siklus</span>
+                                        <span class="text-sm font-bold text-slate-700 flex items-center gap-1.5 mt-1.5">
+                                            <i class="fas fa-clock text-emerald-500 text-xs"></i> <%= gv_rec_details %>
+                                        </span>
+                                    </div>
+                                    <% IF gs_wo_rec-parent_aufnr IS NOT INITIAL. %>
+                                    <div class="bg-white p-3 rounded-lg border border-slate-200/60 shadow-3xs">
+                                        <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Dibuat Otomatis Dari (Parent)</span>
+                                        <%
+                                          DATA: lv_parent_clean TYPE string.
+                                          lv_parent_clean = gs_wo_rec-parent_aufnr.
+                                          CONDENSE lv_parent_clean NO-GAPS.
+                                        %>
+                                        <a href="admin_wo_detail.htm?aufnr=<%= lv_parent_clean %>&mode=view" class="text-sm font-extrabold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1.5 mt-1.5 transition-colors">
+                                            <i class="fas fa-link text-blue-500 text-xs"></i> #<%= lv_parent_clean %>
+                                        </a>
+                                    </div>
+                                    <% ELSE. %>
+                                    <div class="bg-white p-3 rounded-lg border border-slate-200/60 shadow-3xs">
+                                        <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Peran Siklus</span>
+                                        <span class="text-sm font-bold text-amber-700 flex items-center gap-1.5 mt-1.5">
+                                            <i class="fas fa-crown text-amber-500 text-xs"></i> Master Root Order (Induk Utama)
+                                        </span>
+                                    </div>
+                                    <% ENDIF. %>
+                                </div>
+                            </div>
+                        </div>
+                        <% ENDIF. %>
+                        <%-- ============== END RECURRENCE CONFIGURATION INFO ============== --%>
+
+                        <%-- ============== PREVENTIVE CHECK RESULTS ============== --%>
+                        <% IF gv_proc_name IS NOT INITIAL. %>
+                        <div class="mt-10 border-t border-slate-100 pt-8">
+                            <div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center">
+                                        <i class="fas fa-clipboard-check text-lg text-emerald-500"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-lg text-slate-800">Preventive Check Results</h3>
+                                        <p class="text-xs text-slate-500 mt-0.5">Based on procedure: <span class="font-bold text-emerald-600"><%= gv_proc_name %></span></p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="space-y-4">
+                                <% DATA: ls_res TYPE ty_proc_result. %>
+                                <% LOOP AT gt_proc_results INTO ls_res. %>
+
+                                    <% IF ls_res-is_first_in_section = abap_true. %>
+                                        <% IF sy-tabix > 1. %>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <% ENDIF. %>
+                                        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm" x-data="{ open: true }">
+                                            <button type="button"
+                                                @click="open = !open"
+                                                class="w-full flex items-center justify-between gap-3 px-4 py-3.5 bg-slate-50 hover:bg-slate-100 transition-colors border-b border-slate-200 text-left cursor-pointer outline-none">
+                                                <div class="flex items-center gap-2.5">
+                                                    <i class="fa-solid fa-folder-open text-emerald-500 text-sm"></i>
+                                                    <div class="flex flex-col">
+                                                        <span class="font-bold text-slate-800 text-[13px] uppercase tracking-wide"><%= ls_res-section_nm %></span>
+                                                        <span class="text-[11px] text-slate-400 mt-0.5" x-show="!open" x-cloak><%= ls_res-section_count %> steps hidden</span>
+                                                    </div>
+                                                </div>
+                                                <div class="w-6 h-6 rounded-full bg-white border border-slate-200 flex items-center justify-center shrink-0 shadow-sm">
+                                                    <i class="fas fa-chevron-down text-slate-600 text-[10px] transition-transform duration-300" :class="open ? 'rotate-180' : ''"></i>
+                                                </div>
+                                            </button>
+                                            <div x-show="open" x-collapse>
+                                                <div class="p-4 space-y-3">
+                                    <% ENDIF. %>
+
+                                    <%-- ============== SINGLE TASK CARD ============== --%>
+                                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 shadow-sm">
+                                        <div class="flex items-start justify-between gap-3 mb-1">
+                                            <div class="font-bold text-slate-900 text-[14px] leading-snug"><%= ls_res-task_label %></div>
+                                            <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider bg-white border border-slate-200 px-2 py-1 rounded-md shrink-0 whitespace-nowrap">
+                                                <%= replace( val = ls_res-task_type sub = '_' with = ' ' occ = 0 ) %>
+                                            </span>
+                                        </div>
+
+                                        <%-- ===== INSPECTION CHECK (Pass / Flag / Fail) ===== --%>
+                                        <% IF ls_res-task_type = 'inspection_check'. %>
+                                            <div class="flex gap-2 mt-3">
+                                                <div class="check-pill <%= COND string( WHEN ls_res-answer = 'Pass' THEN 'active-pass' ELSE '' ) %>">Pass</div>
+                                                <div class="check-pill <%= COND string( WHEN ls_res-answer = 'Flag' THEN 'active-flag' ELSE '' ) %>">Flag</div>
+                                                <div class="check-pill <%= COND string( WHEN ls_res-answer = 'Fail' THEN 'active-fail' ELSE '' ) %>">Fail</div>
+                                            </div>
+                                            <% IF ls_res-answer = '-' OR ls_res-answer IS INITIAL. %>
+                                                <div class="mt-2">
+                                                    <span class="ans-badge empty"><i class="far fa-circle"></i> Not answered</span>
+                                                </div>
+                                            <% ENDIF. %>
+
+                                        <%-- ===== YES / NO / N-A ===== --%>
+                                        <% ELSEIF ls_res-task_type = 'yes_no_na'. %>
+                                            <div class="flex gap-2 mt-3">
+                                                <div class="check-pill <%= COND string( WHEN ls_res-answer = 'Yes' THEN 'active-yes' ELSE '' ) %>">Yes</div>
+                                                <div class="check-pill <%= COND string( WHEN ls_res-answer = 'No'  THEN 'active-no'  ELSE '' ) %>">No</div>
+                                                <div class="check-pill <%= COND string( WHEN ls_res-answer = 'N/A' THEN 'active-na'  ELSE '' ) %>">N/A</div>
+                                            </div>
+                                            <% IF ls_res-answer = '-' OR ls_res-answer IS INITIAL. %>
+                                                <div class="mt-2">
+                                                    <span class="ans-badge empty"><i class="far fa-circle"></i> Not answered</span>
+                                                </div>
+                                            <% ENDIF. %>
+
+                                        <%-- ===== CHECKBOX (Mark as Completed) ===== --%>
+                                        <% ELSEIF ls_res-task_type = 'checkbox'. %>
+                                            <div class="mt-3">
+                                                <% IF ls_res-answer = 'Checked' OR ls_res-answer = 'Yes'. %>
+                                                    <span class="ans-badge pass"><i class="fas fa-check"></i> Marked as Done</span>
+                                                <% ELSE. %>
+                                                    <span class="ans-badge empty"><i class="far fa-square"></i> Not marked</span>
+                                                <% ENDIF. %>
+                                            </div>
+
+                                        <%-- ===== MULTIPLE CHOICE / CHECKLIST ===== --%>
+                                        <% ELSEIF ls_res-task_type = 'multiple_choice' OR ls_res-task_type = 'checklist'. %>
+                                            <% IF ls_res-options IS NOT INITIAL. %>
+                                                <%
+                                                  DATA: lt_opt_split TYPE TABLE OF string,
+                                                        lt_ans_split TYPE TABLE OF string,
+                                                        lv_opt_line  TYPE string,
+                                                        lv_ans_line  TYPE string,
+                                                        lv_is_checked TYPE abap_bool.
+
+                                                  CLEAR: lt_opt_split, lt_ans_split.
+                                                  SPLIT ls_res-options AT ',' INTO TABLE lt_opt_split.
+
+                                                  IF ls_res-answer <> '-' AND ls_res-answer IS NOT INITIAL.
+                                                    SPLIT ls_res-answer AT ',' INTO TABLE lt_ans_split.
+                                                  ENDIF.
+                                                %>
+                                                <div class="flex flex-col gap-2 mt-3">
+                                                    <% LOOP AT lt_opt_split INTO lv_opt_line. %>
+                                                        <%
+                                                          SHIFT lv_opt_line LEFT DELETING LEADING space.
+                                                          CONDENSE lv_opt_line.
+                                                          lv_is_checked = abap_false.
+                                                          LOOP AT lt_ans_split INTO lv_ans_line.
+                                                            SHIFT lv_ans_line LEFT DELETING LEADING space.
+                                                            CONDENSE lv_ans_line.
+                                                            IF lv_ans_line = lv_opt_line.
+                                                              lv_is_checked = abap_true.
+                                                            ENDIF.
+                                                          ENDLOOP.
+                                                        %>
+                                                        <% IF ls_res-task_type = 'checklist'. %>
+                                                            <div class="flex items-start gap-2 text-sm">
+                                                                <div class="w-[18px] h-[18px] border-2 rounded flex items-center justify-center <%= COND string( WHEN lv_is_checked = abap_true THEN 'bg-green-500 border-green-500 text-white' ELSE
+'border-gray-300 bg-white' ) %>">
+                                                                    <% IF lv_is_checked = abap_true. %><i class="fas fa-check text-[9px]"></i><% ENDIF. %>
+                                                                </div>
+                                                                <span class="<%= COND string( WHEN lv_is_checked = abap_true THEN 'text-gray-900 font-semibold' ELSE 'text-gray-500' ) %>"><%= lv_opt_line %></span>
+                                                            </div>
+                                                        <% ELSE. %>
+                                                            <div class="flex items-start gap-2 text-sm">
+                                                                <div class="w-[18px] h-[18px] rounded-full border-2 flex items-center justify-center <%= COND string( WHEN lv_is_checked = abap_true THEN 'border-blue-500 bg-blue-50' ELSE
+                                                                'border-gray-300 bg-white' ) %>">
+                                                                    <% IF lv_is_checked = abap_true. %><div class="w-[8px] h-[8px] rounded-full bg-blue-500"></div><% ENDIF. %>
+                                                                </div>
+                                                                <span class="<%= COND string( WHEN lv_is_checked = abap_true THEN 'text-gray-900 font-semibold' ELSE 'text-gray-500' ) %>"><%= lv_opt_line %></span>
+                                                            </div>
+                                                        <% ENDIF. %>
+                                                    <% ENDLOOP. %>
+                                                </div>
+                                            <% ELSE. %>
+                                                <% IF ls_res-answer = '-' OR ls_res-answer IS INITIAL. %>
+                                                    <div class="mt-2"><span class="ans-badge empty"><i class="far fa-circle"></i> Not answered</span></div>
+                                                <% ELSE. %>
+                                                    <div class="flex flex-wrap gap-2 mt-3">
+                                                        <span class="ans-badge pass"><i class="fas fa-check"></i> <%= ls_res-answer %></span>
+                                                    </div>
+                                                <% ENDIF. %>
+                                            <% ENDIF. %>
+
+                                        <%-- ===== AMOUNT ===== --%>
+                                        <% ELSEIF ls_res-task_type = 'amount'. %>
+                                            <% IF ls_res-answer = '-' OR ls_res-answer IS INITIAL. %>
+                                                <div class="ans-value-empty">Not filled</div>
+                                            <% ELSE. %>
+                                                <div class="ans-value-box">Rp <%= ls_res-answer %></div>
+                                            <% ENDIF. %>
+
+                                        <%-- ===== PICTURE / SIGNATURE ===== --%>
+                                        <% ELSEIF ls_res-task_type = 'picture_file' OR ls_res-task_type = 'signature'. %>
+                                            <% IF ls_res-answer = '-' OR ls_res-answer IS INITIAL. %>
+                                                <div class="ans-value-empty">No attachments</div>
+                                            <% ELSE. %>
+                                                <div class="mt-2">
+                                                    <img src="data:image/jpeg;base64,<%= ls_res-answer %>" class="h-20 rounded border border-slate-200 object-cover cursor-pointer hover:opacity-80 transition-opacity" onclick="openImagePreview(this.src)"
+onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
+                                                    <span class="ans-badge pass" style="display:none;"><i class="fas fa-paperclip"></i> File / Signature Attached</span>
+                                                </div>
+                                            <% ENDIF. %>
+
+                                        <%-- ===== DEFAULT: TEXT / NUMBER / DATE / METER READING ===== --%>
+                                        <% ELSE. %>
+                                            <% IF ls_res-answer = '-' OR ls_res-answer IS INITIAL. %>
+                                                <div class="ans-value-empty">Not filled</div>
+                                            <% ELSE. %>
+                                                <div class="ans-value-box"><%= ls_res-answer %></div>
+                                            <% ENDIF. %>
+                                        <% ENDIF. %>
+
+                                        <%-- ===== RENDER EXTRA NOTES & PHOTOS IF ANY ===== --%>
+                                        <% IF ( ls_res-note IS NOT INITIAL OR ls_res-photo_b64 IS NOT INITIAL OR ls_res-is_followup IS NOT INITIAL ) AND ls_res-answer_raw IS NOT INITIAL. %>
+                                            <div class="mt-3 bg-amber-50/60 border border-amber-100 rounded-lg p-3 space-y-2">
+                                                <% IF ls_res-note IS NOT INITIAL. %>
+                                                    <div class="text-xs text-amber-900 font-medium">
+                                                        <i class="fas fa-pen text-amber-500 mr-1"></i> <b>Note:</b> <%= ls_res-note %>
+                                                    </div>
+                                                <% ENDIF. %>
+
+                                                <% IF ls_res-photo_b64 IS NOT INITIAL. %>
+                                                    <%
+                                                      DATA: lv_final_src TYPE string.
+                                                      IF ls_res-photo_b64 CS 'data:image'.
+                                                        lv_final_src = ls_res-photo_b64.
+                                                      ELSE.
+                                                        lv_final_src = 'data:image/jpeg;base64,' && ls_res-photo_b64.
+                                                      ENDIF.
+                                                    %>
+                                                    <div class="mt-3">
+                                                        <p class="text-[10px] font-bold text-amber-900 mb-1"><i class="fas fa-camera mr-1"></i> Execution Attachment:</p>
+                                                        <img src="<%= lv_final_src %>"
+                                                             class="max-h-32 rounded-lg border border-amber-200 shadow-sm cursor-zoom-in hover:opacity-80 transition-opacity"
+                                                             onclick="openImagePreview(this.src)"
+                                                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+                                                             alt="Mechanic Attachment">
+                                                        <span style="display:none;" class="text-[10px] text-rose-600 font-bold bg-rose-50 px-2 py-1 rounded border border-rose-200">
+                                                            <i class="fas fa-exclamation-triangle mr-1"></i> Image failed to load (Base64 data corrupted/truncated)
+                                                        </span>
+                                                    </div>
+                                                <% ENDIF. %>
+
+                                                <% IF ls_res-is_followup = 'X'. %>
+                                                    <div class="mt-2">
+                                                        <span class="text-[10px] font-bold text-rose-700 bg-rose-100 px-2 py-1 rounded">
+                                                            <i class="fas fa-exclamation-triangle mr-1"></i> Marked for Follow-up
+                                                        </span>
+                                                    </div>
+                                                <% ENDIF. %>
+                                            </div>
+                                        <% ENDIF. %>
+
+                                        <%-- ===== UPLOADER INFO & TIMESTAMP ===== --%>
+                                        <% IF ls_res-answer_raw IS NOT INITIAL. %>
+                                            <%
+                                              DATA: lv_ts_fmt TYPE string.
+                                              CLEAR lv_ts_fmt.
+                                              IF strlen( ls_res-timestamp ) >= 14.
+                                                lv_ts_fmt = |{ ls_res-timestamp(2) }.{ ls_res-timestamp+2(2) }.{ ls_res-timestamp+4(4) } { ls_res-timestamp+8(2) }:{ ls_res-timestamp+10(2) }|.
+                                              ENDIF.
+                                            %>
+                                            <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400 font-bold">
+                                                <span><i class="fas fa-user-circle mr-1"></i> <%= ls_res-uploader %></span>
+                                                <% IF lv_ts_fmt IS NOT INITIAL. %>
+                                                    <span><i class="far fa-clock mr-1"></i> <%= lv_ts_fmt %></span>
+                                                <% ENDIF. %>
+                                            </div>
+                                        <% ENDIF. %>
+                                    </div>
+                                    <%-- ============== END SINGLE TASK CARD ============== --%>
+
+                                <% ENDLOOP. %>
+
+                                <%-- Close the last section wrapper --%>
+                                <% IF gt_proc_results IS NOT INITIAL. %>
+                                                </div>
+                                            </div>
+                                        </div>
+                                <% ENDIF. %>
+
+                                <% IF gt_proc_results IS INITIAL. %>
+                                    <div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-slate-400 text-sm italic">
+                                        No procedure data yet for this Work Order.
+                                    </div>
+                                <% ENDIF. %>
+                            </div>
+                        </div>
+                        <% ENDIF. %>
+                        <%-- ============== END PREVENTIVE CHECK RESULTS ============== --%>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-10 border-t border-slate-100 pt-8">
+                            <div>
+                                <% IF gt_history[] IS NOT INITIAL. %>
+                                    <h3 class="font-bold text-lg text-slate-800 mb-6 flex items-center gap-2">
+                                        <i class="fas fa-history text-emerald-500"></i> Status History
+                                    </h3>
+
+                                    <div class="relative pl-5 sm:pl-7 border-l-2 border-slate-200 space-y-6 ml-3 mt-4">
+                                        <% DATA: ls_hist TYPE ty_history. %>
+                                        <% LOOP AT gt_history INTO ls_hist. %>
+                                        <div class="relative">
+                                            <div class="absolute -left-[37px] sm:-left-[45px] bg-white w-8 h-8 rounded-full border border-slate-200 shadow-sm flex items-center justify-center <%= ls_hist-icon_class %>">
+                                                <i class="fas <%= ls_hist-icon %> text-[13px]"></i>
+                                            </div>
+
+                                            <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm hover:shadow-md transition-shadow relative">
+                                                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                                    <div class="flex items-center gap-2.5">
+                                                        <h4 class="font-bold text-slate-800 text-sm"><%= ls_hist-title %></h4>
+                                                        <span class="text-[10px] font-bold px-2.5 py-0.5 rounded uppercase tracking-wide border <%= ls_hist-badge_class %>">
+                                                            <%= ls_hist-status %>
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                <p class="text-[13px] text-slate-600 leading-relaxed mb-4 break-words" style="word-break: break-word;"><%= ls_hist-note %></p>
+
+                                                <div class="flex items-center justify-between pt-3 border-t border-slate-100/80">
+                                                    <div class="flex items-center gap-2 text-[11px] text-slate-500 font-bold">
+                                                        <i class="fas fa-user-circle text-slate-300 text-sm"></i> By: <span class="text-slate-700"><%= ls_hist-actor %></span>
+                                                    </div>
+                                                    <div class="flex items-center gap-3">
+                                                        <% IF ls_hist-duration IS NOT INITIAL. %>
+                                                            <span class="inline-flex items-center gap-1 bg-slate-50 text-slate-500 text-[10px] font-bold px-2 py-1 rounded border border-slate-200">
+                                                                <i class="fas fa-stopwatch"></i> <%= ls_hist-duration %>
+                                                            </span>
+                                                        <% ENDIF. %>
+                                                        <span class="text-[11px] font-bold text-slate-400">
+                                                            <i class="far fa-clock mr-1"></i> <%= ls_hist-datetime %>
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <% ENDLOOP. %>
+                                    </div>
+                                <% ENDIF. %>
+                            </div>
+
+                            <div>
+                                <h3 class="font-bold text-lg text-slate-800 mb-6 flex items-center gap-2">
+                                    <i class="fas fa-comments text-blue-500"></i> Discussion Room
+                                </h3>
+                                <div class="bg-slate-100 border border-slate-200 rounded-2xl flex flex-col h-[500px] overflow-hidden shadow-inner">
+
+                                    <div class="flex-1 overflow-y-auto p-4 space-y-4" id="chatContainer">
+                                      <% IF gt_chat[] IS INITIAL. %>
+                                          <div class="h-full flex flex-col items-center justify-center text-slate-400">
+                                              <i class="far fa-comments text-4xl mb-2"></i>
+                                              <p class="text-sm font-semibold">No discussion yet for this WO.</p>
+                                          </div>
+                                      <% ELSE. %>
+                                          <% DATA: ls_chat TYPE ty_chat. %>
+                                          <% LOOP AT gt_chat INTO ls_chat. %>
+                                              <% IF ls_chat-is_mine = 'X'. %>
+                                                  <div class="flex justify-end">
+                                                      <div class="bg-blue-600 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 max-w-[85%] shadow-sm">
+                                                          <p class="text-[10px] text-blue-200 mb-1 font-bold"><%= ls_chat-sender %> • <%= ls_chat-time_fmt %></p>
+                                                          <p class="text-sm leading-relaxed break-words" style="word-break: break-word;"><%= ls_chat-message %></p>
+                                                      </div>
+                                                  </div>
+                                              <% ELSE. %>
+                                                  <div class="flex justify-start">
+                                                      <div class="bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-sm px-4 py-2.5 max-w-[85%] shadow-sm">
+                                                          <p class="text-[10px] text-slate-400 mb-1 font-bold flex flex-wrap items-center gap-1">
+                                                              <%= ls_chat-sender %>
+                                                              <% IF ls_chat-role = 'PURCHASING' OR ls_chat-role = 'Purchasing'. %>
+                                                                  <span class="text-purple-500 font-extrabold ml-0.5"><i class="fas fa-shopping-cart"></i> Purchasing</span>
+                                                              <% ELSEIF ls_chat-role = 'MEKANIK' OR ls_chat-role = 'Mekanik'. %>
+                                                                  <span class="text-amber-500 font-extrabold ml-0.5"><i class="fas fa-wrench"></i> Mechanic</span>
+                                                              <% ELSEIF ls_chat-role = 'ADMINISTRATOR' OR ls_chat-role = 'Administrator'. %>
+                                                                  <span class="text-blue-500 font-extrabold ml-0.5"><i class="fas fa-user-shield"></i> Admin</span>
+                                                              <% ELSE. %>
+                                                                  <span class="text-slate-500 font-extrabold ml-0.5">(<%= ls_chat-role %>)</span>
+                                                              <% ENDIF. %>
+                                                              <span class="font-normal text-slate-400 ml-1">• <%= ls_chat-time_fmt %></span>
+                                                          </p>
+                                                          <p class="text-sm leading-relaxed break-words" style="word-break: break-word;"><%= ls_chat-message %></p>
+                                                      </div>
+                                                  </div>
+                                              <% ENDIF. %>
+                                          <% ENDLOOP. %>
+                                      <% ENDIF. %>
+                                  </div>
+
+                                    <div class="bg-white border-t border-slate-200 p-3">
+                                        <div class="flex items-center gap-2">
+                                            <input type="text" name="chat_msg" placeholder="Ask mechanic or admin..." class="flex-1 px-4 py-2.5 rounded-full border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-blue-500
+focus:bg-white transition-colors" autocomplete="off" required>
+                                            <button type="submit" name="OnInputProcessing" value="send_chat" class="bg-blue-600 hover:bg-blue-700 text-white w-11 h-11 rounded-full flex items-center justify-center transition-transform hover:scale-105
+shrink-0 shadow-sm">
+                                                <i class="fas fa-paper-plane -ml-1"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end gap-3 pt-5 border-t border-slate-100 mt-6">
+                            <a href="admin_wo_list.htm" class="px-6 py-2.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-lg hover:bg-slate-50 transition-colors">Back</a>
+                            <% IF gv_mode = 'edit'. %>
+                            <button type="submit" name="OnInputProcessing" value="update_wo" class="bg-brand-600 hover:bg-brand-700 text-white px-8 py-2.5 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center gap-2">
+                                <i class="fas fa-save"></i> Save Changes
+                            </button>
+                            <% ENDIF. %>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div id="imagePreviewModal" class="fixed inset-0 z-[10000] bg-slate-900/95 backdrop-blur-sm hidden items-center justify-center p-4" onclick="closeImagePreview()">
+            <button type="button" class="absolute top-6 right-6 text-white hover:text-rose-500 text-3xl transition-colors bg-black/30 hover:bg-black/60 w-12 h-12 rounded-full flex items-center justify-center" onclick="closeImagePreview()">
+                <i class="fas fa-times"></i>
+            </button>
+            <img id="fullPreviewImage" src="" class="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl animate-fade-in" onclick="event.stopPropagation()">
+        </div>
+
+    </main>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            var chatBox = document.getElementById("chatContainer");
+            if (chatBox) { chatBox.scrollTop = chatBox.scrollHeight; }
+
+            if (window.history.replaceState) { window.history.replaceState(null, null, window.location.href); }
+        });
+
+        window.openImagePreview = function(src) {
+            if(src && src.length > 500 && !src.startsWith('data:image')) {
+                src = "data:image/jpeg;base64," + src;
+            }
+            document.getElementById('fullPreviewImage').src = src;
+            document.getElementById('imagePreviewModal').style.display = 'flex';
+        };
+
+        window.closeImagePreview = function() {
+            document.getElementById('imagePreviewModal').style.display = 'none';
+            setTimeout(() => { document.getElementById('fullPreviewImage').src = ''; }, 300);
+        };
+
+        window.handleMainFormSubmit = function(event, form) {
+            const submitter = event.submitter;
+
+            if (submitter && submitter.value === 'send_chat') {
+                const input = form.querySelector('input[name="chat_msg"]');
+                const icon = submitter.querySelector('i');
+
+                if (input.value.trim() === '') {
+                    event.preventDefault();
+                    return false;
+                }
+
+                icon.className = 'fas fa-spinner fa-spin';
+                submitter.classList.remove('hover:scale-105', 'hover:bg-blue-700');
+                submitter.classList.add('opacity-70', 'cursor-not-allowed', 'pointer-events-none');
+                input.setAttribute('readonly', true);
+                input.classList.add('bg-slate-100', 'text-slate-400');
+                return true;
+            }
+            else if (submitter && submitter.value === 'update_wo') {
+                const icon = submitter.querySelector('i');
+                icon.className = 'fas fa-spinner fa-spin';
+                submitter.classList.remove('hover:bg-brand-700');
+                submitter.classList.add('opacity-70', 'cursor-not-allowed', 'pointer-events-none');
+                submitter.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+                return true;
+            }
+
+            return true;
+        };
+    </script>
+</body>
+</html>

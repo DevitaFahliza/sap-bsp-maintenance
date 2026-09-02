@@ -1,0 +1,260 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master Procedure</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = { theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; height: 8px;} ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dataTables_wrapper .dataTables_filter, .dataTables_wrapper .dataTables_length { display: none; }
+
+        /* OVERRIDE DATATABLES BASE STYLE */
+        table.dataTable { border-bottom: none !important; margin-top: 0 !important; width: 100% !important; border-collapse: collapse; margin-bottom: 0 !important;}
+        table.dataTable.no-footer { border-bottom: none !important; }
+        table.dataTable thead th { border-bottom: 1px solid #e2e8f0 !important; background: #f8fafc; color: #475569; font-size: 0.75rem; text-transform: uppercase; padding: 1rem 1.5rem; text-align: left; font-weight: 700; letter-spacing: 0.05em;
+white-space: nowrap;}
+        table.dataTable tbody td { padding: 1.25rem 1.5rem; border-bottom: 1px solid #f1f5f9; font-size: 0.875rem; color: #334155; font-weight: 500; vertical-align: middle;}
+        table.dataTable tbody tr:hover { background-color: #f8fafc; }
+
+        /* FIX DATATABLES PAGINATION TAILWIND THEME */
+        .dataTables_wrapper .dataTables_info { padding-top: 0 !important; font-size: 0.875rem; color: #475569 !important; font-weight: 400; }
+        .dataTables_wrapper .dataTables_paginate { display: inline-flex; border-radius: 0.5rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); padding-top: 0 !important; margin: 0 !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button { padding: 0.5rem 0.875rem !important; margin: 0 !important; margin-left: -1px !important; border: 1px solid #e2e8f0 !important; background: white !important; color: #475569 !important;
+font-size: 0.875rem; font-weight: 500; border-radius: 0 !important; transition: all 0.2s; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.previous { border-top-left-radius: 0.5rem !important; border-bottom-left-radius: 0.5rem !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.next { border-top-right-radius: 0.5rem !important; border-bottom-right-radius: 0.5rem !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button:not(.current):not(.disabled):hover { background: #f8fafc !important; color: #059669 !important; border-color: #e2e8f0 !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current, .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover { background: #ecfdf5 !important; color: #059669 !important; font-weight: 700; border-color: #e2e8f0
+!important; z-index: 10; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.disabled, .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover, .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:active { opacity: 0.5; cursor:
+not-allowed !important; background: white !important; color: #475569 !important; box-shadow: none; border-color: #e2e8f0 !important; }
+        .dataTables_wrapper .dataTables_paginate .ellipsis { padding: 0.5rem 0.875rem !important; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; margin-left: -1px; background: white; color: #94a3b8; font-weight: 500; font-size:
+0.875rem; }
+
+        /* MOBILE VIEW (RESPONSIVE CARDS) */
+        @media screen and (max-width: 768px) {
+            .dataTables_wrapper .dataTables_info { text-align: center; margin-bottom: 0.75rem; }
+            .dataTables_wrapper .dataTables_paginate { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.25rem; }
+            table.dataTable thead { display: none; }
+            table.dataTable tbody td { display: flex; flex-direction: column; padding: 0.75rem 1rem; border-bottom: none; white-space: normal !important; }
+            table.dataTable tbody tr { display: flex; flex-direction: column; margin-bottom: 1rem; border: 1px solid #e2e8f0; border-radius: 0.75rem; box-shadow: 0 1px 2px rgba(0,0,0,0.05); padding: 0.5rem 0; position: relative; }
+            table.dataTable tbody td:before { content: attr(data-label); font-size: 0.65rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.25rem; }
+            table.dataTable tbody td:last-child { border-top: 1px dashed #e2e8f0; margin-top: 0.5rem; padding-top: 1rem; align-items: flex-start; flex-direction: row; gap: 0.5rem;}
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <% IF gv_message IS NOT INITIAL. %>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                var msg = '<%= gv_message %>';
+                var isError = msg.includes("FAILED");
+                Swal.fire({
+                    icon: isError ? 'error' : 'success',
+                    title: isError ? 'Oops..' : 'Success!',
+                    text: msg,
+                    confirmButtonColor: '#3b82f6',
+                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                });
+            });
+        </script>
+    <% ENDIF. %>
+
+    <%@include file="sidebar.htm" %>
+
+    <form id="actionForm" method="POST" action="" style="display:none;">
+        <input type="hidden" name="OnInputProcessing" value="delete_proc">
+        <input type="hidden" name="delete_proc_id" id="delete_proc_id" value="">
+    </form>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-4 md:p-10 pb-6">
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 mb-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-5">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800">Master Procedures</h2>
+                        <p class="text-slate-500 text-sm mt-1">List of preventive procedure and checklist templates.</p>
+                    </div>
+
+                    <a href="admin_pm_create.htm" class="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2 h-[42px] w-full sm:w-auto">
+                        <i class="fas fa-plus-circle"></i> Create Procedure
+                    </a>
+                </div>
+
+                <hr class="border-slate-100 mb-5">
+
+                <div class="flex flex-col sm:flex-row flex-wrap items-start sm:items-end justify-between gap-3">
+                    <div class="flex flex-col gap-1.5 flex-1 sm:flex-none w-full sm:w-auto">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Live Search</label>
+                        <div class="relative m-0">
+                            <i class="fas fa-search absolute left-3.5 top-3 text-slate-400 text-sm"></i>
+                            <input type="text" id="customSearchBox" placeholder="Search ID, Procedure Name..." class="w-full sm:w-64 h-[42px] pl-9 pr-4 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500
+focus:ring-1 focus:ring-brand-500 transition-all shadow-sm">
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-1.5 flex-none w-full sm:w-28 mt-2 sm:mt-0">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Show</label>
+                        <select id="customPageLength" class="w-full h-[42px] pl-3 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-sm text-slate-600 font-medium
+cursor-pointer">
+                            <option value="10">10 Rows</option>
+                            <option value="25">25 Rows</option>
+                            <option value="50">50 Rows</option>
+                            <option value="-1">All</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200">
+                <div class="w-full min-h-[400px] overflow-x-auto pt-2 px-2 pb-4">
+                    <table id="procTable" class="display w-full relative" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th class="w-[30%]">ID / Procedure Name</th>
+                                <th class="w-[15%]">Type</th>
+                                <th class="w-[15%]">Frequency</th>
+                                <th class="w-[10%]">Status</th>
+                                <th class="w-[15%]">Date Created</th>
+                                <th class="text-center w-[15%]">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% LOOP AT gt_proc INTO gs_proc. %>
+                            <tr>
+                                <td data-label="ID / Procedure Name" class="whitespace-normal break-words pr-4">
+                                    <a href="admin_pm_detail.htm?proc_id=<%= gs_proc-proc_id %>" class="text-blue-600 hover:text-blue-800 hover:underline font-extrabold text-[15px] leading-snug block mb-2 transition-colors">
+                                        <%= gs_proc-proc_name %>
+                                    </a>
+                                    <span class="bg-slate-100 text-slate-500 px-2.5 py-1 rounded-md border border-slate-200 text-xs font-extrabold shadow-sm tracking-wide inline-block cursor-default">
+                                        #<%= gs_proc-proc_id %>
+                                    </span>
+                                </td>
+
+                                <td data-label="Type" class="text-slate-600 font-medium">
+                                    <%= gs_proc-proc_type %>
+                                </td>
+
+                                <td data-label="Frequency" class="text-slate-600 font-medium">
+                                    <div class="flex items-center gap-1.5">
+                                        <i class="fas fa-sync-alt text-slate-400"></i> <%= gs_proc-frequency %>
+                                    </div>
+                                </td>
+
+                                <td data-label="Status" class="whitespace-nowrap">
+                                    <% IF gs_proc-status = 'published'. %>
+                                        <span class="bg-emerald-50 text-emerald-600 border border-emerald-200 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1">
+                                            <i class="fas fa-check-circle"></i> Published
+                                        </span>
+                                    <% ELSE. %>
+                                        <span class="bg-amber-50 text-amber-600 border border-amber-200 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1">
+                                            <i class="fas fa-file-alt"></i> Draft
+                                        </span>
+                                    <% ENDIF. %>
+                                </td>
+
+                                <td data-label="Date Created" class="text-slate-600 font-medium whitespace-nowrap">
+                                    <div class="flex items-center gap-1.5">
+                                        <i class="far fa-calendar-alt text-slate-400"></i>
+                                        <%= gs_proc-created_on+6(2) %>.<%= gs_proc-created_on+4(2) %>.<%= gs_proc-created_on(4) %>
+                                    </div>
+                                </td>
+
+                                <td data-label="Action" class="md:text-center whitespace-nowrap">
+                                    <div class="flex justify-start md:justify-center items-center gap-2">
+                                        <% IF gs_proc-status = 'published'. %>
+                                            <a href="admin_wo_create.htm?order_type=Z002&proc_id=<%= gs_proc-proc_id %>" class="bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 w-9 h-9
+flex justify-center items-center rounded-lg text-sm shadow-sm transition-all" title="Use Template">
+                                                <i class="fas fa-magic"></i>
+                                            </a>
+                                        <% ENDIF. %>
+                                        <button type="button" onclick="deleteProcedure('<%= gs_proc-proc_id %>', '<%= gs_proc-proc_name %>')" class="bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 hover:border-rose-600
+w-9 h-9 flex justify-center items-center rounded-lg text-sm shadow-sm transition-all" title="Delete Procedure">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <% ENDLOOP. %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        var table;
+
+        $(document).ready(function() {
+            // INITIALIZE DATATABLES WITH TAILWIND DOM THEME
+            table = $('#procTable').DataTable({
+                "dom": 'rt<"px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4"ip>',
+                "pageLength": 10,
+                "ordering": false,
+                "info": true,
+                "lengthChange": false,
+                "responsive": false,
+                "language": {
+                    "emptyTable": "No Procedures found.",
+                    "zeroRecords": "No data matches the search.",
+                    "info": "Showing <span class='font-bold text-slate-800'>_START_</span> - <span class='font-bold text-slate-800'>_END_</span> of <span class='font-bold text-slate-800'>_TOTAL_</span> entries",
+                    "infoEmpty": "Showing 0 entries",
+                    "paginate": { "first": "First", "last": "Last", "next": "Next <i class='fas fa-chevron-right ml-1'></i>", "previous": "<i class='fas fa-chevron-left mr-1'></i> Prev" }
+                }
+            });
+
+            // LIVE SEARCH LOGIC
+            $('#customSearchBox').on('input', function() {
+                table.search(this.value).draw();
+            });
+
+            // CHANGE ROW DISPLAY LOGIC
+            $('#customPageLength').on('change', function() {
+                table.page.len(this.value).draw();
+            });
+        });
+
+        // CONFIRM DELETE TO BACKEND FUNCTION
+        function deleteProcedure(id, name) {
+            Swal.fire({
+                title: 'Delete Procedure?',
+                text: "Procedure '" + name + "' will be permanently deleted along with all its checklists!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'Yes, Delete!',
+                cancelButtonText: 'Cancel',
+                customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold' }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    document.getElementById('delete_proc_id').value = id;
+                    document.getElementById('actionForm').submit();
+                }
+            });
+        }
+    </script>
+</body>
+</html>

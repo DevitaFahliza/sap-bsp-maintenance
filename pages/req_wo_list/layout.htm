@@ -1,0 +1,347 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar Work Order - Requester</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = { theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; height: 8px;} ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dataTables_wrapper .dataTables_filter, .dataTables_wrapper .dataTables_length { display: none; }
+
+        /* OVERRIDE DATATABLES BASE STYLE */
+        table.dataTable { border-bottom: none !important; margin-top: 0 !important; width: 100% !important; border-collapse: collapse; margin-bottom: 0 !important;}
+        table.dataTable.no-footer { border-bottom: none !important; }
+        table.dataTable thead th { border-bottom: 1px solid #e2e8f0 !important; background: #f8fafc; color: #475569; font-size: 0.75rem; text-transform: uppercase; padding: 1rem 1.5rem; text-align: left; font-weight: 700; letter-spacing: 0.05em;
+white-space: nowrap;}
+        table.dataTable tbody td { padding: 1.25rem 1.5rem; border-bottom: 1px solid #f1f5f9; font-size: 0.875rem; color: #334155; font-weight: 500; vertical-align: middle;}
+        table.dataTable tbody tr:hover { background-color: #f8fafc; }
+
+        /* FIX DATATABLES PAGINATION TEMA TAILWIND */
+        .dataTables_wrapper .dataTables_info { padding-top: 0 !important; font-size: 0.875rem; color: #475569 !important; font-weight: 400; }
+        .dataTables_wrapper .dataTables_paginate { display: inline-flex; border-radius: 0.5rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); padding-top: 0 !important; margin: 0 !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button { padding: 0.5rem 0.875rem !important; margin: 0 !important; margin-left: -1px !important; border: 1px solid #e2e8f0 !important; background: white !important; color: #475569 !important;
+font-size: 0.875rem; font-weight: 500; border-radius: 0 !important; transition: all 0.2s; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.previous { border-top-left-radius: 0.5rem !important; border-bottom-left-radius: 0.5rem !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.next { border-top-right-radius: 0.5rem !important; border-bottom-right-radius: 0.5rem !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button:not(.current):not(.disabled):hover { background: #f8fafc !important; color: #059669 !important; border-color: #e2e8f0 !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current, .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover { background: #ecfdf5 !important; color: #059669 !important; font-weight: 700; border-color: #e2e8f0
+!important; z-index: 10; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.disabled, .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover, .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:active { opacity: 0.5; cursor:
+not-allowed !important; background: white !important; color: #475569 !important; box-shadow: none; border-color: #e2e8f0 !important; }
+        .dataTables_wrapper .dataTables_paginate .ellipsis { padding: 0.5rem 0.875rem !important; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; margin-left: -1px; background: white; color: #94a3b8; font-weight: 500; font-size:
+0.875rem; }
+
+        .badge-open { background: #f1f5f9; color: #475569; }
+        .badge-progress { background: #eff6ff; color: #3b82f6; }
+        .badge-wait-teco { background: #fef3c7; color: #d97706; }
+        .badge-done { background: #ecfdf5; color: #10b981; }
+
+        @media screen and (max-width: 768px) {
+            .dataTables_wrapper .dataTables_info { text-align: center; font-size: 0.75rem; margin-bottom: 0.75rem; padding-top: 0 !important;}
+            .dataTables_wrapper .dataTables_paginate { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.25rem; }
+            .dataTables_wrapper .dataTables_paginate .paginate_button { margin-left: 0 !important; padding: 0.25rem 0.5rem !important; font-size: 0.75rem !important; }
+
+            table.dataTable thead { display: none; }
+            table.dataTable tbody td { display: flex; flex-direction: column; padding: 0.75rem 1rem; border-bottom: none; white-space: normal !important; }
+            table.dataTable tbody tr { display: flex; flex-direction: column; margin-bottom: 1rem; border: 1px solid #e2e8f0; border-radius: 0.75rem; box-shadow: 0 1px 2px rgba(0,0,0,0.05); padding: 0.5rem 0; position: relative; }
+            table.dataTable tbody td:before { content: attr(data-label); font-size: 0.65rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.25rem; }
+            table.dataTable tbody td:last-child { border-top: 1px dashed #e2e8f0; margin-top: 0.5rem; padding-top: 1rem; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <% IF gv_message IS NOT INITIAL. %>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                var msg = '<%= gv_message %>';
+                var isError = msg.includes("GAGAL");
+                Swal.fire({
+                    icon: isError ? 'error' : 'success', title: isError ? 'Oops..' : 'Mantap!', text: msg,
+                    confirmButtonColor: '#10b981', customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                });
+            });
+        </script>
+    <% ENDIF. %>
+
+    <%@include file="sidebar.htm" %>
+
+    <form id="reqActionForm" method="post" action="" style="display:none;">
+        <input type="hidden" name="aufnr" id="form_req_aufnr" value="">
+        <input type="hidden" name="OnInputProcessing" id="form_req_action" value="">
+    </form>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-4 md:p-10 pb-32">
+
+            <%
+                " =========================================================
+                " TANGKAP INPUT FILTER TANGGAL DARI FORM
+                " =========================================================
+                DATA: lv_start_val TYPE string,
+                      lv_end_val   TYPE string,
+                      lv_sap_start TYPE datum,
+                      lv_sap_end   TYPE datum.
+
+                lv_start_val = request->get_form_field( 'filter_start' ).
+                lv_end_val   = request->get_form_field( 'filter_end' ).
+
+                " Konversi ke format ABAP YYYYMMDD
+                IF lv_start_val IS NOT INITIAL AND lv_end_val IS NOT INITIAL.
+                  lv_sap_start = lv_start_val. REPLACE ALL OCCURRENCES OF '-' IN lv_sap_start WITH ''.
+                  lv_sap_end   = lv_end_val.   REPLACE ALL OCCURRENCES OF '-' IN lv_sap_end WITH ''.
+                ENDIF.
+            %>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 mb-6">
+
+                <div class="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-5 border-slate-100">
+
+                    <form method="POST" action="req_wo_list.htm" class="w-full xl:w-auto flex flex-col sm:flex-row items-end gap-3">
+                        <div class="flex flex-col gap-1.5 w-full sm:w-auto">
+                            <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Periode Work Order</label>
+                            <div class="flex items-center bg-slate-50 border border-slate-300 rounded-lg overflow-hidden focus-within:ring-2 ring-brand-500 px-3 w-full sm:w-auto h-[42px]">
+                                <span class="text-slate-400 mr-2"><i class="far fa-calendar-alt"></i></span>
+                                <input type="date" name="filter_start" value="<%= lv_start_val %>" class="text-xs sm:text-sm font-semibold text-slate-700 outline-none bg-transparent w-full sm:w-32 text-center" required>
+                                <span class="text-slate-400 mx-2">-</span>
+                                <input type="date" name="filter_end" value="<%= lv_end_val %>" class="text-xs sm:text-sm font-semibold text-slate-700 outline-none bg-transparent w-full sm:w-32 text-center" required>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 w-full sm:w-auto">
+                            <button type="submit" class="h-[42px] bg-brand-600 hover:bg-brand-700 text-white font-bold px-5 rounded-lg text-sm transition-colors shadow-sm flex-1 sm:flex-none flex justify-center items-center">
+                                <i class="fas fa-filter mr-1.5"></i> Filter
+                            </button>
+                            <% IF lv_start_val IS NOT INITIAL. %>
+                                <a href="req_wo_list.htm" class="h-[42px] bg-white hover:bg-slate-100 text-slate-600 font-bold px-4 rounded-lg border border-slate-300 text-sm transition-colors shadow-sm flex-1 sm:flex-none flex justify-center
+items-center">
+                                    Reset
+                                </a>
+                            <% ENDIF. %>
+                        </div>
+                    </form>
+
+                    <div class="w-full xl:w-auto flex flex-col sm:flex-row gap-3">
+                        <div class="flex flex-col gap-1.5 flex-1 sm:flex-none">
+                            <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Pencarian</label>
+                            <div class="relative m-0">
+                                <i class="fas fa-search absolute left-3.5 top-3 text-slate-400 text-sm"></i>
+                                <input type="text" id="customSearchBox" onkeydown="if(event.keyCode==13){event.preventDefault();}" placeholder="Cari WO, Notif, Mesin..." class="w-full sm:w-64 h-[42px] pl-9 pr-4 rounded-lg border border-slate-300
+bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all shadow-sm">
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-1.5 flex-1 sm:flex-none">
+                            <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Filter Status</label>
+                            <select id="statusFilter" class="w-full sm:w-56 h-[42px] px-3 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 shadow-sm text-slate-600 font-medium cursor-pointer">
+                                <option value="ALL">⚪ Tampilkan Semua Status</option>
+                                <option value="RELEASED">🔵 Released (Baru)</option>
+                                <option value="PROGRESS">🟡 In Progress (Dikerjakan)</option>
+                                <option value="MENUNGGU_TECO">🟠 Menunggu TECO</option>
+                                <option value="TECO">🟢 TECO (Selesai)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="w-full overflow-x-auto pt-2 px-2">
+                    <table id="woTable" class="display w-full">
+                        <thead>
+                            <tr>
+                                <th>Work Order</th>
+                                <th>Ref. Notifikasi</th>
+                                <th>Equipment Asset</th>
+                                <th>Status</th>
+                                <th class="text-center">Aksi (TECO)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% LOOP AT gt_wo INTO gs_wo. %>
+                            <%
+                              DATA: lv_qmnum_clean TYPE string,
+                                    lv_qmtxt       TYPE qmtxt,
+                                    lv_equnr_clean TYPE string,
+                                    lv_eqktx       TYPE eqkt-eqktx,
+                                    lv_aufnr_clean TYPE string,
+                                    lv_objnr       TYPE j_objnr,
+                                    lv_sys_status  TYPE bsvx-sttxt,
+                                    lv_frontend_state TYPE string.
+
+                              lv_aufnr_clean = gs_wo-aufnr.
+                              CONDENSE lv_aufnr_clean NO-GAPS.
+
+                              lv_qmnum_clean = gs_wo-qmnum.
+                              SHIFT lv_qmnum_clean LEFT DELETING LEADING '0'.
+
+                              " BACA TEKS NOTIFIKASI
+                              CLEAR lv_qmtxt.
+                              IF gs_wo-qmnum IS NOT INITIAL.
+                                SELECT SINGLE qmtxt FROM qmel INTO lv_qmtxt WHERE qmnum = gs_wo-qmnum.
+                              ENDIF.
+
+                              lv_equnr_clean = gs_wo-equnr.
+                              SHIFT lv_equnr_clean LEFT DELETING LEADING '0'.
+
+                              CLEAR lv_eqktx.
+                              IF gs_wo-equnr IS NOT INITIAL.
+                                SELECT SINGLE eqktx FROM eqkt INTO lv_eqktx WHERE equnr = gs_wo-equnr AND spras = sy-langu.
+                              ENDIF.
+
+                              lv_objnr = gs_wo-objnr.
+                              CALL FUNCTION 'STATUS_TEXT_EDIT'
+                                EXPORTING objnr = lv_objnr only_active = 'X' spras = sy-langu
+                                IMPORTING line = lv_sys_status.
+
+                              IF gs_wo-idat2 IS NOT INITIAL AND gs_wo-idat2 <> '00000000' OR lv_sys_status CS 'TECO'.
+                                lv_frontend_state = 'TECO'.
+                              ELSEIF lv_sys_status CS 'CNF' AND NOT lv_sys_status CS 'PCNF'.
+                                lv_frontend_state = 'MENUNGGU_TECO'.
+                              ELSEIF lv_sys_status CS 'PCNF'.
+                                lv_frontend_state = 'PROGRESS'.
+                              ELSE.
+                                lv_frontend_state = 'RELEASED'.
+                              ENDIF.
+                            %>
+                            <tr>
+                                <td data-label="Work Order" class="whitespace-normal break-words max-w-[250px]">
+                                    <a href="req_wo_detail.htm?aufnr=<%= lv_aufnr_clean %>" class="text-blue-600 hover:text-blue-800 hover:underline font-extrabold text-[15px] block mb-1.5 transition-colors leading-tight">
+                                        <%= gs_wo-ktext %>
+                                    </a>
+                                    <span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded text-xs font-bold border border-slate-200 cursor-default inline-block">#<%= gs_wo-aufnr %></span>
+                                </td>
+
+                                <td data-label="Ref. Notifikasi" class="whitespace-nowrap">
+                                    <% IF lv_qmnum_clean IS NOT INITIAL. %>
+                                        <a href="req_history.htm?highlight=<%= lv_qmnum_clean %>"
+                                           class="bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-800 border border-indigo-200 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-sm">
+                                            <i class="fas fa-external-link-alt"></i> #<%= lv_qmnum_clean %>
+                                        </a>
+                                    <% ELSE. %>
+                                        <span class="text-slate-400 text-xs italic">-</span>
+                                    <% ENDIF. %>
+                                </td>
+
+                                <td data-label="Equipment Asset" class="whitespace-normal break-words max-w-[250px]">
+                                    <% IF lv_eqktx IS NOT INITIAL. %>
+                                        <span class="font-bold text-slate-800 text-[13px] block leading-tight mb-0.5"><%= lv_eqktx %></span>
+                                        <span class="text-xs text-slate-500 uppercase"><%= lv_equnr_clean %></span>
+                                    <% ELSE. %>
+                                        <span class="text-slate-400 text-xs italic">-</span>
+                                    <% ENDIF. %>
+                                </td>
+
+                                <td data-label="Status" data-state="<%= lv_frontend_state %>" class="whitespace-nowrap">
+                                    <% IF lv_frontend_state = 'TECO'. %>
+                                        <span class="badge-done px-3 py-1 rounded-full text-xs font-bold uppercase w-max flex items-center"><i class="fas fa-check-circle mr-1"></i> TECO (Selesai)</span>
+                                    <% ELSEIF lv_frontend_state = 'MENUNGGU_TECO'. %>
+                                        <span class="badge-wait-teco px-3 py-1 rounded-full text-xs font-bold uppercase w-max flex items-center"><i class="fas fa-clock mr-1"></i> Menunggu TECO</span>
+                                    <% ELSEIF lv_frontend_state = 'PROGRESS'. %>
+                                        <span class="badge-progress px-3 py-1 rounded-full text-xs font-bold uppercase w-max flex items-center"><i class="fas fa-tools mr-1"></i> In Progress</span>
+                                    <% ELSE. %>
+                                        <span class="badge-open px-3 py-1 rounded-full text-xs font-bold uppercase w-max flex items-center"><i class="fas fa-file-alt mr-1"></i> Released</span>
+                                    <% ENDIF. %>
+                                </td>
+
+                                <td data-label="Aksi (TECO)" class="text-center">
+                                    <% IF lv_frontend_state = 'MENUNGGU_TECO'. %>
+                                        <button class="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors shadow-sm mx-auto flex items-center gap-1"
+                                                onclick="submitReqTeco('<%= lv_aufnr_clean %>')">
+                                            <i class="fas fa-check-double"></i> TECO Sekarang
+                                        </button>
+                                    <% ELSEIF lv_frontend_state = 'TECO'. %>
+                                        <span class="text-xs font-bold text-slate-400">Selesai</span>
+                                    <% ELSE. %>
+                                        <span class="text-xs font-bold text-slate-400">-</span>
+                                    <% ENDIF. %>
+                                </td>
+                            </tr>
+                            <% ENDLOOP. %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        var table;
+
+        $(document).ready(function() {
+            table = $('#woTable').DataTable({
+                "dom": 'rt<"px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4"ip>',
+                "pageLength": 10,
+                "ordering": false,
+                "lengthChange": false,
+                "language": {
+                    "emptyTable": "Tidak ada Work Order ditemukan.",
+                    "info": "Menampilkan <span class='font-bold text-slate-800'>_START_</span> - <span class='font-bold text-slate-800'>_END_</span> dari <span class='font-bold text-slate-800'>_TOTAL_</span> data",
+                    "infoEmpty": "Menampilkan 0 data",
+                    "paginate": { "first": "Awal", "last": "Akhir", "next": "Next <i class='fas fa-chevron-right ml-1'></i>", "previous": "<i class='fas fa-chevron-left mr-1'></i> Prev" }
+                }
+            });
+
+            // LOGIKA PENCARIAN (Cari di semua teks kolom tabel termasuk judul notifikasi)
+            $('#customSearchBox').on('keyup', function() {
+                table.search(this.value).draw();
+            });
+
+            // LOGIKA FILTER STATUS CUSTOM DATATABLES
+            $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+                var filterVal = $('#statusFilter').val();
+                if (!filterVal || filterVal === 'ALL') return true;
+
+                var state = $(table.row(dataIndex).node()).find('td[data-state]').attr('data-state');
+                return state === filterVal;
+            });
+
+            $('#statusFilter').on('change', function() {
+                table.draw();
+            });
+        });
+
+        function submitReqTeco(woNumber) {
+            Swal.fire({
+                title: 'Selesaikan Pekerjaan?',
+                text: 'Apakah kamu yakin ingin melakukan TECO untuk Work Order ini? Laporan akan ditutup.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#10b981', cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'Ya, Selesaikan (TECO)!',
+                customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold' }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Memproses ke SAP...', text: 'Mohon tunggu sebentar',
+                        allowOutsideClick: false, showConfirmButton: false,
+                        didOpen: () => { Swal.showLoading(); }
+                    });
+                    document.getElementById('form_req_aufnr').value = woNumber;
+                    document.getElementById('form_req_action').value = 'teco_wo_req';
+                    document.getElementById('reqActionForm').submit();
+                }
+            });
+        }
+    </script>
+</body>
+</html>

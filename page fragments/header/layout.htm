@@ -1,0 +1,146 @@
+<%@page language="abap"%>
+<%
+  DATA: lv_title   TYPE string,
+        lv_sub     TYPE string,
+        lv_uri_hdr TYPE string.
+
+  lv_uri_hdr = request->get_header_field( '~path' ).
+
+  " ==========================================
+  " HEADER FOR ADMIN & VIEWER DASHBOARD
+  " ==========================================
+  IF lv_uri_hdr CS 'admin.htm' OR lv_uri_hdr CS 'viewer.htm'.
+    lv_title = 'Dashboard System'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Overview of maintenance operations and assets</p>'.
+
+  " ==========================================
+  " HEADER FOR USER MANAGEMENT MODULE
+  " ==========================================
+  ELSEIF lv_uri_hdr CS 'admin_user_list.htm'.
+    lv_title = '<i class="fas fa-users text-blue-600 mr-2"></i> User Management'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Manage access rights and employee roles</p>'.
+
+  ELSEIF lv_uri_hdr CS 'admin_user_detail.htm'.
+    lv_title = '<i class="fas fa-user-edit text-blue-600 mr-2"></i> User Details'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Profile information and work area authorization</p>'.
+
+  " ==========================================
+  " HEADER FOR WORK CENTER MODULE (ADMIN) - NEW!
+  " ==========================================
+  ELSEIF lv_uri_hdr CS 'admin_wc_list.htm'.
+    lv_title = '<i class="fas fa-network-wired text-blue-600 mr-2"></i> Work Center Cockpit'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Manage technician personnel assignments for each PMKM team</p>'.
+
+  ELSEIF lv_uri_hdr CS 'admin_wc_edit.htm'.
+    lv_title = '<i class="fas fa-users-cog text-blue-600 mr-2"></i> Assign Team Members'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Add or detach technician personnel for this specific Work Center</p>'.
+
+  " ==========================================
+  " HEADER FOR WORK ORDER MODULE (ADMIN)
+  " ==========================================
+  ELSEIF lv_uri_hdr CS 'admin_wo_list.htm'.
+    lv_title = '<i class="fas fa-clipboard-list text-emerald-600 mr-2"></i> Work Orders'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Monitor all maintenance work orders</p>'.
+
+  ELSEIF lv_uri_hdr CS 'admin_wo_create.htm'.
+    lv_title = '<i class="fas fa-magic text-blue-600 mr-2"></i> Create Work Order'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Execute the creation of a new work order</p>'.
+
+  ELSEIF lv_uri_hdr CS 'admin_wo_detail.htm'.
+    lv_title = '<i class="fas fa-edit text-emerald-600 mr-2"></i> Work Order Details'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Operational data details and work order history</p>'.
+
+  " ==========================================
+  " HEADER FOR NOTIFICATION MODULE (ADMIN)
+  " ==========================================
+  ELSEIF lv_uri_hdr CS 'admin_req_list.htm'.
+    lv_title = '<i class="fas fa-ticket-alt text-amber-500 mr-2"></i> Incoming Requests'.
+    lv_sub   = '<p class="text-slate-500 text-sm">List of notifications waiting to be processed</p>'.
+
+  ELSEIF lv_uri_hdr CS 'admin_req_detail.htm'.
+    lv_title = '<i class="fas fa-file-invoice text-amber-500 mr-2"></i> Request Details'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Complete information and damage report status</p>'.
+
+  " ==========================================
+  " HEADER FOR REPORTING
+  " ==========================================
+  ELSEIF lv_uri_hdr CS 'reporting.htm'.
+    lv_title = '<i class="fas fa-chart-pie text-blue-600 mr-2"></i> Performance Reporting'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Completion statistics and work order duration</p>'.
+
+  " ==========================================
+  " HEADER FOR MECHANIC MODULE
+  " ==========================================
+  ELSEIF lv_uri_hdr CS 'mekanik.htm' OR lv_uri_hdr CS 'mekanik_task_list.htm' OR lv_uri_hdr CS 'mekanik_wo_detail.htm' OR lv_uri_hdr CS 'mekanik_wo_process.htm'.
+    lv_title = 'Mechanic Area'.
+    lv_sub   = '<span class="text-[10px] px-2.5 py-0.5 bg-amber-50 text-amber-600 border border-amber-200 rounded font-bold uppercase tracking-wider">FIELD EXECUTOR</span>'.
+
+  " ==========================================
+  " HEADER FOR REQUESTER MODULE
+  " ==========================================
+  ELSEIF lv_uri_hdr CS 'requester.htm'.
+    lv_title = 'Requester Dashboard'.
+    lv_sub   = '<span class="text-[10px] px-2.5 py-0.5 bg-blue-50 text-blue-600 border border-blue-200 rounded font-bold uppercase tracking-wider">OPERATOR AREA</span>'.
+
+  ELSEIF lv_uri_hdr CS 'req_create.htm'.
+    lv_title = '<i class="fas fa-plus-square text-blue-600 mr-2"></i> Create Request'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Send machine breakdown notification to the mechanic team</p>'.
+
+  ELSEIF lv_uri_hdr CS 'req_history.htm' OR lv_uri_hdr CS 'req_wo_list.htm'.
+    lv_title = '<i class="fas fa-list-alt text-blue-600 mr-2"></i> Monitor Requests'.
+    lv_sub   = '<p class="text-slate-500 text-sm">History of your notifications and work orders</p>'.
+
+  ELSEIF lv_uri_hdr CS 'req_detail.htm' OR lv_uri_hdr CS 'req_wo_detail.htm'.
+    lv_title = '<i class="fas fa-file-alt text-blue-600 mr-2"></i> Request Details'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Detailed information of your submitted damage report</p>'.
+
+  " ==========================================
+  " HEADER FOR PURCHASING MODULE
+  " ==========================================
+  ELSEIF lv_uri_hdr CS 'purchasing_dashboard.htm'.
+    lv_title = 'Purchasing Dashboard'.
+    lv_sub   = '<span class="text-[10px] px-2.5 py-0.5 bg-purple-50 text-purple-600 border border-purple-200 rounded font-bold uppercase tracking-wider">PROCUREMENT</span>'.
+
+  ELSEIF lv_uri_hdr CS 'purchasing_req_list.htm'.
+    lv_title = '<i class="fas fa-shopping-cart text-purple-600 mr-2"></i> Spare Part Requests'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Monitor Non-Stock component needs from work orders</p>'.
+
+  ELSEIF lv_uri_hdr CS 'purchasing_req_detail.htm'.
+    lv_title = '<i class="fas fa-search text-purple-600 mr-2"></i> Request Details'.
+    lv_sub   = '<p class="text-slate-500 text-sm">Spare part details and component specifications</p>'.
+
+  " ==========================================
+  " FALLBACK / SAFETY NET
+  " ==========================================
+  ELSE.
+    lv_title = '<i class="fas fa-cube text-slate-400 mr-2"></i> Maintenance System'.
+    lv_sub   = '<p class="text-slate-500 text-sm">KMI - Maintenance Information System</p>'.
+  ENDIF.
+%>
+
+<style>
+    .mobile-menu-btn { display: none; background: none; border: none; color: #334155; font-size: 1.1rem; cursor: pointer; padding: 5px; margin-right: 12px; }
+    @media (max-width: 768px) {
+        .mobile-menu-btn { display: block; }
+        .header-container { flex-direction: column !important; align-items: flex-start !important; gap: 0.75rem; }
+        .header-actions { width: 100%; flex-wrap: wrap; }
+        .header-actions button { flex: 1; justify-content: center; }
+    }
+</style>
+
+<div class="header-container flex justify-between items-center px-6 md:px-8 py-4 bg-white border-b border-slate-200">
+    <div class="flex items-center w-full md:w-auto">
+        <button class="mobile-menu-btn"><i class="fas fa-bars"></i></button>
+        <div>
+            <h1 class="text-lg font-semibold text-slate-700 leading-tight"><%= lv_title %></h1>
+            <%= lv_sub %>
+        </div>
+    </div>
+    <div class="header-actions flex items-center gap-3">
+        <% IF lv_uri_hdr CS 'admin_req_list.htm' OR lv_uri_hdr CS 'admin_wo_list.htm' OR lv_uri_hdr CS 'purchasing_dashboard.htm' OR lv_uri_hdr CS 'purchasing_req_list.htm' OR lv_uri_hdr CS 'admin_wc_list.htm'. %>
+            <span class="text-slate-500 text-xs font-medium bg-slate-50 px-3 py-1.5 rounded border border-slate-200 flex items-center gap-2">
+                <i class="far fa-calendar-alt"></i> <%= sy-datum+6(2) %>-<%= sy-datum+4(2) %>-<%= sy-datum(4) %>
+            </span>
+        <% ENDIF. %>
+    </div>
+</div>

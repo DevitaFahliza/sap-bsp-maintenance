@@ -1,0 +1,445 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Procedure</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script>
+        tailwind.config = { theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        ::-webkit-scrollbar { width: 8px; height: 8px;} ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        /* Custom CSS Select2 to match Tailwind */
+        .select2-container .select2-selection--single { height: 42px !important; border: 1px solid #cbd5e1 !important; border-radius: 0.5rem !important; display: flex; align-items: center; background-color: #f8fafc; transition: all 0.2s; }
+        .select2-container--default .select2-selection--single:focus, .select2-container--open .select2-selection--single { border-color: #10b981 !important; box-shadow: 0 0 0 1px #10b981 !important; outline: none; }
+        .select2-container--default .select2-selection--single .select2-selection__arrow { height: 40px !important; }
+        .select2-container--default .select2-selection--single .select2-selection__rendered { color: #334155 !important; font-size: 0.875rem; padding-left: 1rem; }
+
+        /* Custom CSS for "Required" Toggle Switch styled like Tailwind/iOS with brand color */
+        .toggle-checkbox:checked { right: 0; border-color: #059669; transform: translateX(100%); }
+        .toggle-checkbox:checked + .toggle-label { background-color: #059669; }
+        .toggle-checkbox { transition: transform 0.2s ease-in-out, border-color 0.2s ease-in-out; right: auto; left: 0;}
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <% IF gv_message IS NOT INITIAL. %>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Awesome!',
+                    text: '<%= gv_message %>',
+                    confirmButtonColor: '#3b82f6',
+                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                }).then(() => { window.location.href = 'admin_pm_master.htm'; });
+            });
+        </script>
+    <% ENDIF. %>
+
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-4 md:p-10 pb-6 max-w-5xl mx-auto w-full">
+
+            <div class="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-800">Create Procedure</h2>
+                    <p class="text-slate-500 text-sm mt-1">Create new procedure & checklist templates.</p>
+                </div>
+                <a href="admin_pm_master.htm" class="h-[42px] bg-white hover:bg-slate-100 text-slate-600 font-bold px-4 rounded-lg border border-slate-300 text-sm transition-colors shadow-sm flex items-center justify-center gap-2">
+                    <i class="fas fa-arrow-left"></i> Back
+                </a>
+            </div>
+
+            <form id="proc-form" method="POST" action="">
+                <input type="hidden" name="OnInputProcessing" value="submit_proc">
+                <input type="hidden" name="plant" value="<%= gv_plant %>">
+                <input type="hidden" name="json_payload" id="json_payload">
+
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="md:col-span-2">
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-2">Procedure Title <span class="text-rose-500">*</span></label>
+                        <input type="text" name="name" required class="w-full h-[42px] border border-slate-300 bg-slate-50 rounded-lg px-4 text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none transition-all shadow-sm">
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-2">Target Asset</label>
+                        <select name="asset_id" id="assetSelect" class="w-full">
+                            <option value="" disabled selected>Type or select asset...</option>
+                            <option value="ALL">All Assets (Universal)</option>
+                            <%= gt_equi %>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-2">Type <span class="text-rose-500">*</span></label>
+                        <select name="type" id="typeSelect" required class="w-full">
+                            <option value="" disabled selected>Select type...</option>
+                            <option value="Inspection">Inspection</option>
+                            <option value="Maintenance">Maintenance</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-2">Frequency <span class="text-rose-500">*</span></label>
+                        <select name="frequency" id="frequencySelect" required class="w-full">
+                            <option value="" disabled selected>Select frequency...</option>
+                            <option value="Daily">Daily</option>
+                            <option value="Weekly">Weekly</option>
+                            <option value="Monthly">Monthly</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-2">Status</label>
+                        <select name="status" id="statusSelect" class="w-full">
+                            <option value="published">Published</option>
+                            <option value="draft">Draft</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-6">
+                    <div class="p-5 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-lg">Tasks & Sections</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Arrange inspection steps for technicians.</p>
+                        </div>
+                        <button type="button" onclick="addSection()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center gap-2">
+                            <i class="fas fa-plus-circle"></i> Add Section
+                        </button>
+                    </div>
+                    <div id="builder-container" class="p-5 space-y-6 bg-slate-100 min-h-[200px]">
+                        </div>
+                </div>
+
+                <div class="flex justify-end mt-6">
+                    <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white px-8 py-3 rounded-xl font-bold shadow-sm transition-colors flex items-center gap-2 text-sm w-full sm:w-auto justify-center">
+                        <i class="fas fa-save"></i> Save & Deploy Procedure
+                    </button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <script>
+        $(document).ready(function() {
+            // Select2 Initialization
+            $('#assetSelect').select2({ placeholder: "Type or select asset...", allowClear: true });
+            $('#typeSelect').select2({ placeholder: "Select type...", minimumResultsForSearch: Infinity });
+            $('#frequencySelect').select2({ placeholder: "Select frequency...", minimumResultsForSearch: Infinity });
+            $('#statusSelect').select2({ minimumResultsForSearch: Infinity });
+        });
+
+        function addSection() {
+            const secId = Date.now();
+            const html = `
+                <div class="section-card bg-white border border-slate-300 rounded-xl mb-6 shadow-sm overflow-hidden" data-id="${secId}">
+                    <div class="bg-slate-50 p-4 flex justify-between items-center border-b border-slate-200 cursor-move">
+                        <div class="flex items-center gap-3 w-1/2">
+                            <i class="fas fa-grip-vertical text-slate-400 text-lg"></i>
+                            <input type="text" class="sec-name font-bold text-slate-700 bg-transparent border-none outline-none w-full focus:ring-0 p-0 text-base" placeholder="Section Name (Ex: Visual Inspection)">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="addTask(${secId})" class="bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors"><i class="fas fa-plus mr-1"></i> Add
+Step</button>
+                            <button type="button" onclick="this.closest('.section-card').remove()" class="text-slate-400 hover:text-rose-500 hover:bg-rose-50 w-8 h-8 rounded-lg flex items-center justify-center transition-colors"><i class="fas
+fa-trash-alt"></i></button>
+                        </div>
+                    </div>
+                    <div class="tasks-wrapper p-4 space-y-4 bg-white" id="tasks-${secId}"></div>
+                </div>
+            `;
+            document.getElementById('builder-container').insertAdjacentHTML('beforeend', html);
+
+            // Immediately add 1 Inspection Check task as default when adding a section
+            addTask(secId, 'inspection_check');
+        }
+
+        // --- FUNCTION TO RENDER OPTION ROW ---
+        function injectOptionRow(container, value = '') {
+            const html = `
+                <div class="option-row flex items-center gap-3 w-full">
+                    <i class="fas fa-grip-vertical text-slate-300 cursor-move text-lg"></i>
+                    <input type="text" class="option-val flex-1 border border-slate-300 rounded-lg px-4 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all" placeholder="Option value..." value="${value}">
+                    <button type="button" class="text-slate-400 hover:text-rose-500 transition-colors w-8 h-8 flex justify-center items-center rounded-md hover:bg-rose-50" onclick="this.closest('.option-row').remove()">
+                        <i class="fas fa-times text-lg"></i>
+                    </button>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', html);
+        }
+
+        function addOptionFromBtn(btnElement) {
+            const container = btnElement.previousElementSibling;
+            injectOptionRow(container);
+        }
+        // --------------------------------------
+
+        function addTask(secId, defaultType = 'checkbox') {
+            const html = `
+                <div class="task-row bg-white border border-slate-200 border-l-4 border-l-brand-500 rounded-lg p-5 relative group transition-all shadow-sm hover:shadow-md">
+
+                    <div class="flex flex-col md:flex-row gap-4 mb-4">
+                        <div class="flex-1">
+                            <input type="text" class="task-label w-full h-[42px] border border-slate-300 bg-slate-50 rounded-lg px-4 text-sm outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 font-semibold transition-all"
+placeholder="Field Name (Ex: Check Oil Condition)">
+                        </div>
+
+                        <div class="w-full md:w-56">
+                            <select class="task-type h-[42px] border border-slate-300 rounded-lg px-3 text-sm outline-none w-full bg-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500 font-semibold text-slate-700 cursor-pointer
+transition-all" onchange="togglePreview(this)">
+                                <option value="checkbox" ${defaultType === 'checkbox' ? 'selected' : ''}>Checkbox</option>
+                                <option value="text" ${defaultType === 'text' ? 'selected' : ''}>Text Field</option>
+                                <option value="number" ${defaultType === 'number' ? 'selected' : ''}>Number Field</option>
+                                <option value="amount" ${defaultType === 'amount' ? 'selected' : ''}>Amount (Rp)</option>
+                                <option value="multiple_choice" ${defaultType === 'multiple_choice' ? 'selected' : ''}>Multiple Choice</option>
+                                <option value="checklist" ${defaultType === 'checklist' ? 'selected' : ''}>Checklist</option>
+                                <option value="inspection_check" ${defaultType === 'inspection_check' ? 'selected' : ''}>Inspection Check</option>
+                                <option value="yes_no_na" ${defaultType === 'yes_no_na' ? 'selected' : ''}>Yes, No, N/A</option>
+                                <option value="picture" ${defaultType === 'picture' ? 'selected' : ''}>Picture/File Field</option>
+                                <option value="signature" ${defaultType === 'signature' ? 'selected' : ''}>Signature Block</option>
+                                <option value="date" ${defaultType === 'date' ? 'selected' : ''}>Date</option>
+                                <option value="meter_reading" ${defaultType === 'meter_reading' ? 'selected' : ''}>Meter Reading</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="preview-area mb-4">
+
+                        <div class="preview-text hidden w-full">
+                            <input type="text" class="w-full border border-slate-200 bg-slate-100 rounded-lg px-4 py-2.5 text-sm outline-none cursor-not-allowed" placeholder="Preview text/number input answer..." disabled>
+                        </div>
+
+                        <div class="preview-options hidden w-full mt-3">
+                            <div class="options-container space-y-2">
+                                </div>
+                            <button type="button" class="text-blue-600 font-bold text-sm hover:text-blue-800 transition-colors mt-3 flex items-center" onclick="addOptionFromBtn(this)">
+                                <i class="fas fa-plus mr-1.5"></i> Add Option
+                            </button>
+                        </div>
+
+                        <div class="preview-inspection hidden flex flex-wrap sm:flex-nowrap gap-3 w-full">
+                            <div class="flex-1 py-2 text-center border border-emerald-200 bg-emerald-50 text-emerald-600 font-bold rounded-lg text-sm cursor-not-allowed"><i class="fas fa-check mr-1"></i> Pass</div>
+                            <div class="flex-1 py-2 text-center border border-amber-200 bg-amber-50 text-amber-500 font-bold rounded-lg text-sm cursor-not-allowed"><i class="fas fa-flag mr-1"></i> Flag</div>
+                            <div class="flex-1 py-2 text-center border border-rose-200 bg-rose-50 text-rose-600 font-bold rounded-lg text-sm cursor-not-allowed"><i class="fas fa-times mr-1"></i> Fail</div>
+                        </div>
+
+                        <div class="preview-yesnona hidden flex gap-3 w-full">
+                            <div class="flex-1 py-2 text-center border border-slate-300 bg-slate-100 text-slate-600 font-bold rounded-lg text-sm cursor-not-allowed">Yes</div>
+                            <div class="flex-1 py-2 text-center border border-slate-300 bg-slate-100 text-slate-600 font-bold rounded-lg text-sm cursor-not-allowed">No</div>
+                            <div class="flex-1 py-2 text-center border border-slate-300 bg-slate-100 text-slate-600 font-bold rounded-lg text-sm cursor-not-allowed">N/A</div>
+                        </div>
+
+                        <div class="preview-picture hidden w-full">
+                            <div class="w-full border-2 border-dashed border-slate-300 rounded-xl p-6 flex flex-col items-center justify-center text-slate-400 bg-slate-50 cursor-not-allowed">
+                                <i class="fas fa-camera text-2xl mb-2 preview-pic-icon"></i>
+                                <span class="text-xs font-semibold preview-pic-text">Photo / Signature Upload Area</span>
+                            </div>
+                        </div>
+
+                        <div class="preview-date hidden w-full">
+                            <div class="relative w-full md:w-64">
+                                <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                                    <i class="fas fa-calendar-alt"></i>
+                                </div>
+                                <input type="text" class="w-full border border-slate-200 bg-slate-100 rounded-lg pl-10 pr-4 py-2 text-sm outline-none cursor-not-allowed" placeholder="DD/MM/YYYY" disabled>
+                            </div>
+                        </div>
+
+                        <div class="preview-meter hidden w-full flex gap-2">
+                            <input type="text" class="flex-1 border border-slate-200 bg-slate-100 rounded-lg px-4 py-2 text-sm outline-none cursor-not-allowed" placeholder="Enter meter reading..." disabled>
+                            <div class="bg-slate-200 border border-slate-300 text-slate-600 px-4 py-2 rounded-lg text-sm font-bold flex items-center justify-center cursor-not-allowed">UNIT</div>
+                        </div>
+
+                        <div class="preview-checkbox hidden w-full flex items-center gap-3">
+                            <div class="w-5 h-5 border-2 border-slate-300 rounded flex-shrink-0 bg-slate-100 cursor-not-allowed"></div>
+                            <span class="text-sm text-slate-400 italic font-medium">Single Check</span>
+                        </div>
+
+                    </div>
+
+                    <div class="flex justify-end items-center gap-4 text-slate-400 border-t border-slate-100 pt-3">
+                        <button type="button" class="hover:text-brand-600 transition-colors w-8 h-8 rounded-full hover:bg-slate-100" title="Branching / Logic"><i class="fa-solid fa-code-branch"></i></button>
+                        <button type="button" class="hover:text-brand-600 transition-colors w-8 h-8 rounded-full hover:bg-slate-100" title="Add Attachment"><i class="fa-solid fa-paperclip"></i></button>
+                        <button type="button" onclick="duplicateTask(this)" class="hover:text-brand-600 transition-colors w-8 h-8 rounded-full hover:bg-slate-100" title="Duplicate Task"><i class="fa-regular fa-copy text-lg"></i></button>
+                        <button type="button" onclick="this.closest('.task-row').remove()" class="hover:text-rose-500 transition-colors w-8 h-8 rounded-full hover:bg-rose-50" title="Delete Task"><i class="fa-solid fa-trash-can text-lg"></i></button>
+
+                        <div class="h-6 w-px bg-slate-200 mx-1"></div>
+
+                        <label class="flex items-center gap-2 text-sm font-bold text-slate-600 cursor-pointer">
+                            Required
+                            <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                                <input type="checkbox" class="task-req toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer" style="top: 1px; right: 1px; z-index: 2; border-color: #cbd5e1;">
+                                <label class="toggle-label block overflow-hidden h-6 rounded-full bg-slate-300 cursor-pointer"></label>
+                            </div>
+                        </label>
+                    </div>
+
+                </div>
+            `;
+            document.getElementById('tasks-' + secId).insertAdjacentHTML('beforeend', html);
+
+            // Trigger UI Preview for newly created row
+            const newRowSelect = document.getElementById('tasks-' + secId).lastElementChild.querySelector('.task-type');
+            togglePreview(newRowSelect);
+        }
+
+        function togglePreview(selectElement) {
+            const row = selectElement.closest('.task-row');
+            const type = selectElement.value;
+
+            const previews = {
+                text: row.querySelector('.preview-text'),
+                options: row.querySelector('.preview-options'),
+                inspection: row.querySelector('.preview-inspection'),
+                yesnona: row.querySelector('.preview-yesnona'),
+                picture: row.querySelector('.preview-picture'),
+                date: row.querySelector('.preview-date'),
+                meter: row.querySelector('.preview-meter'),
+                checkbox: row.querySelector('.preview-checkbox')
+            };
+
+            Object.values(previews).forEach(el => {
+                if (el) el.classList.add('hidden');
+            });
+
+            if (['text', 'number', 'amount'].includes(type)) {
+                previews.text.classList.remove('hidden');
+            }
+            else if (['multiple_choice', 'checklist'].includes(type)) {
+                previews.options.classList.remove('hidden');
+                // If newly changed to this type and no options exist, automatically add 2 empty rows
+                const optContainer = row.querySelector('.options-container');
+                if (optContainer.children.length === 0) {
+                    injectOptionRow(optContainer);
+                    injectOptionRow(optContainer);
+                }
+            }
+            else if (type === 'inspection_check') {
+                previews.inspection.classList.remove('hidden');
+            }
+            else if (type === 'yes_no_na') {
+                previews.yesnona.classList.remove('hidden');
+            }
+            else if (['picture', 'signature'].includes(type)) {
+                previews.picture.classList.remove('hidden');
+                const icon = row.querySelector('.preview-pic-icon');
+                const text = row.querySelector('.preview-pic-text');
+                if (type === 'signature') {
+                    icon.className = 'fas fa-pen-nib text-2xl mb-2 preview-pic-icon';
+                    text.innerText = 'Digital Signature Area';
+                } else {
+                    icon.className = 'fas fa-camera text-2xl mb-2 preview-pic-icon';
+                    text.innerText = 'Attachment Photo Upload Area';
+                }
+            }
+            else if (type === 'date') {
+                previews.date.classList.remove('hidden');
+            }
+            else if (type === 'meter_reading') {
+                previews.meter.classList.remove('hidden');
+            }
+            else {
+                previews.checkbox.classList.remove('hidden');
+            }
+        }
+
+        function duplicateTask(btnElement) {
+            const rowToCopy = btnElement.closest('.task-row');
+            const secId = rowToCopy.closest('.section-card').dataset.id;
+            const currentType = rowToCopy.querySelector('.task-type').value;
+
+            addTask(secId, currentType);
+
+            const newRow = document.getElementById('tasks-' + secId).lastElementChild;
+            newRow.querySelector('.task-label').value = rowToCopy.querySelector('.task-label').value + ' (Copy)';
+
+            // Copy dynamic options content if any
+            const optRows = rowToCopy.querySelectorAll('.option-val');
+            if (optRows.length > 0) {
+                const newOptContainer = newRow.querySelector('.options-container');
+                newOptContainer.innerHTML = ''; // Clear default empty row
+                optRows.forEach(opt => {
+                    injectOptionRow(newOptContainer, opt.value);
+                });
+            }
+
+            // Copy Required toggle
+            newRow.querySelector('.task-req').checked = rowToCopy.querySelector('.task-req').checked;
+        }
+
+        // Initialize 1 section on load
+        addSection();
+
+        // CATCH SUBMIT AND CONVERT TO JSON FOR ABAP Z-TABLE
+        document.getElementById('proc-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            if(!$('#typeSelect').val() || !$('#frequencySelect').val()) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Attention',
+                    text: 'Please fill in the procedure Type and Frequency.',
+                    confirmButtonColor: '#059669',
+                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                });
+                return;
+            }
+
+            let flatTasksArray = [];
+
+            document.querySelectorAll('.section-card').forEach(sec => {
+                let secName = sec.querySelector('.sec-name').value || 'Uncategorized';
+
+                sec.querySelectorAll('.task-row').forEach(row => {
+                    const typeValue = row.querySelector('.task-type').value;
+                    let optionsValue = '';
+
+                    // NEW LOGIC: COMBINE OPTIONS INPUT LIST INTO COMMA SEPARATED STRING
+                    if (['multiple_choice', 'checklist'].includes(typeValue)) {
+                        let optInputs = row.querySelectorAll('.option-val');
+                        let vals = [];
+                        optInputs.forEach(inp => {
+                            if (inp.value.trim() !== '') vals.push(inp.value.trim());
+                        });
+                        optionsValue = vals.join(',');
+                    }
+
+                    flatTasksArray.push({
+                        SECTION_NM: secName,
+                        TASK_LABEL: row.querySelector('.task-label').value || 'Untitled Field',
+                        TASK_TYPE: typeValue,
+                        IS_REQ: row.querySelector('.task-req').checked ? 'X' : '',
+                        OPTIONS: optionsValue
+                    });
+                });
+            });
+
+            // Insert Flat JSON string into hidden input
+            document.getElementById('json_payload').value = JSON.stringify(flatTasksArray);
+
+            // Submit actual form to ABAP backend
+            this.submit();
+        });
+    </script>
+</body>
+</html>

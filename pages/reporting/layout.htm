@@ -1,0 +1,747 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance - Reporting Kinerja</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dataTables_wrapper .dataTables_filter, .dataTables_wrapper .dataTables_length { display: none; }
+
+        table.dataTable { border-bottom: none !important; margin-top: 0 !important; width: 100% !important; border-collapse: collapse; margin-bottom: 0 !important;}
+        table.dataTable.no-footer { border-bottom: none !important; }
+        table.dataTable thead th { border-bottom: 1px solid #e2e8f0 !important; background: #f8fafc; color: #475569; font-size: 0.75rem; text-transform: uppercase; padding: 1rem 1.5rem; text-align: left; font-weight: 700; letter-spacing: 0.05em;
+white-space: nowrap;}
+        table.dataTable tbody td { padding: 1rem 1.5rem; border-bottom: 1px solid #f1f5f9; font-size: 0.875rem; color: #334155; font-weight: 500; vertical-align: middle;}
+        table.dataTable tbody tr:hover { background-color: #f8fafc; }
+
+        .dataTables_wrapper .dataTables_info { padding-top: 0 !important; font-size: 0.875rem; color: #475569 !important; font-weight: 400; }
+        .dataTables_wrapper .dataTables_paginate { display: inline-flex; border-radius: 0.5rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); padding-top: 0 !important; margin: 0 !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button { padding: 0.5rem 0.875rem !important; margin: 0 !important; margin-left: -1px !important; border: 1px solid #e2e8f0 !important; background: white !important; color: #475569 !important;
+font-size: 0.875rem; font-weight: 500; border-radius: 0 !important; transition: all 0.2s; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.previous { border-top-left-radius: 0.5rem !important; border-bottom-left-radius: 0.5rem !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.next { border-top-right-radius: 0.5rem !important; border-bottom-right-radius: 0.5rem !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button:not(.current):not(.disabled):hover { background: #f8fafc !important; color: #059669 !important; border-color: #e2e8f0 !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current, .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover { background: #ecfdf5 !important; color: #059669 !important; font-weight: 700; border-color: #e2e8f0
+!important; z-index: 10; }
+        .dataTables_wrapper .dataTables_paginate .disabled, .dataTables_wrapper .dataTables_paginate .disabled:hover, .dataTables_wrapper .dataTables_paginate .disabled:active { opacity: 0.5; cursor: not-allowed !important; background: white !important;
+color: #475569 !important; box-shadow: none; border-color: #e2e8f0 !important; }
+        .dataTables_wrapper .dataTables_paginate .ellipsis { padding: 0.5rem 0.875rem !important; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; margin-left: -1px; background: white; color: #94a3b8; font-weight: 500; font-size:
+0.875rem; }
+
+        .select2-container .select2-selection--single { height: 42px !important; border: none !important; background-color: transparent !important; display: flex; align-items: center; }
+        .select2-container--default .select2-selection--single .select2-selection__rendered { color: #334155 !important; font-weight: 600; font-size: 0.875rem; padding-left: 0 !important; }
+        .select2-container--default .select2-selection--single .select2-selection__arrow { height: 40px !important; }
+        .select2-dropdown { border: 1px solid #cbd5e1 !important; border-radius: 0.5rem !important; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1) !important; font-size: 0.875rem; }
+        .select2-search__field { outline: none !important; border-radius: 0.25rem !important; border: 1px solid #cbd5e1 !important; }
+
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @media (max-width: 768px) {
+            .dataTables_wrapper .dataTables_info { text-align: center; font-size: 0.75rem; margin-bottom: 0.75rem; padding-top: 0 !important;}
+            .dataTables_wrapper .dataTables_paginate { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.25rem; }
+            .dataTables_wrapper .dataTables_paginate .paginate_button { margin-left: 0 !important; padding: 0.25rem 0.5rem !important; font-size: 0.75rem !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+
+        <%@include file="header.htm" %>
+
+        <div class="p-3 lg:p-10 pb-24 space-y-4 lg:space-y-6">
+
+            <% IF gv_role = 'ADMINISTRATOR' OR gv_role = 'VIEWER' OR gv_role = 'Viewer'. %>
+            <div class="flex space-x-2 bg-slate-200/50 p-1.5 rounded-xl w-full md:w-fit border border-slate-200 overflow-x-auto max-w-full scrollbar-hide">
+                <a href="reporting.htm?tab=OPERASIONAL" class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold rounded-lg transition-all flex items-center whitespace-nowrap <% IF gv_tab = 'OPERASIONAL'. %> bg-white text-blue-600 shadow-sm
+border border-slate-200 <% ELSE. %> text-slate-500 hover:text-slate-700 hover:bg-slate-200/75 <% ENDIF. %>">
+                    <i class="fas fa-chart-pie mr-2"></i> Operasional
+                </a>
+                <a href="reporting.htm?tab=FINANSIAL" class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold rounded-lg transition-all flex items-center whitespace-nowrap <% IF gv_tab = 'FINANSIAL'. %> bg-white text-blue-600 shadow-sm border
+border-slate-200 <% ELSE. %> text-slate-500 hover:text-slate-700 hover:bg-slate-200/75 <% ENDIF. %>">
+                    <i class="fas fa-file-invoice-dollar mr-2"></i> Finansial
+                </a>
+                <a href="reporting.htm?tab=KEANDALAN" class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold rounded-lg transition-all flex items-center whitespace-nowrap <% IF gv_tab = 'KEANDALAN'. %> bg-white text-blue-600 shadow-sm border
+border-slate-200 <% ELSE. %> text-slate-500 hover:text-slate-700 hover:bg-slate-200/75 <% ENDIF. %>">
+                    <i class="fas fa-industry mr-2"></i> Keandalan Mesin
+                </a>
+                <a href="reporting.htm?tab=KATEGORI" class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold rounded-lg transition-all flex items-center whitespace-nowrap <% IF gv_tab = 'KATEGORI'. %> bg-white text-blue-600 shadow-sm border
+border-slate-200 <% ELSE. %> text-slate-500 hover:text-slate-700 hover:bg-slate-200/75 <% ENDIF. %>">
+                    <i class="fas fa-tags mr-2"></i> Kategori Kerusakan
+                </a>
+            </div>
+            <% ENDIF. %>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                <form method="POST" action="reporting.htm" class="flex flex-col lg:flex-row justify-between items-center gap-3 lg:gap-4">
+
+                    <input type="hidden" name="tab" value="<%= gv_tab %>">
+
+                    <div class="flex flex-col lg:flex-row gap-3 w-full lg:w-auto flex-1">
+                        <% IF gv_role = 'ADMINISTRATOR' OR gv_role = 'VIEWER' OR gv_role = 'Viewer'. %>
+                        <div class="flex items-center bg-slate-50 border border-slate-300 rounded-lg overflow-hidden w-full lg:w-1/3 focus-within:ring-2 ring-blue-500">
+                            <span class="pl-4 pr-2 text-slate-400"><i class="fas fa-user-wrench"></i></span>
+                            <div class="w-full relative pt-0.5 min-w-0">
+                                <select name="filter_mekanik" id="mekanikSelect" class="w-full text-sm font-semibold text-slate-700 bg-transparent outline-none cursor-pointer">
+                                    <option value="ALL">Semua Teknisi</option>
+                                    <%= gv_dropdown_mekanik %>
+                                </select>
+                            </div>
+                        </div>
+                        <% ENDIF. %>
+
+                        <div class="flex items-center bg-slate-50 border border-slate-300 rounded-lg overflow-hidden w-full lg:w-1/3 focus-within:ring-2 ring-blue-500">
+                            <span class="pl-4 pr-2 text-slate-400"><i class="fas fa-tasks"></i></span>
+                            <select name="filter_status" class="w-full py-2.5 px-3 text-sm font-semibold text-slate-700 bg-transparent outline-none cursor-pointer">
+                                <option value="ALL" <% IF gv_filter_status = 'ALL'. %>selected<% ENDIF. %>>Semua Status</option>
+                                <option value="OUTSTANDING" <% IF gv_filter_status = 'OUTSTANDING'. %>selected<% ENDIF. %>>Outstanding Only</option>
+                                <option value="RELEASED" <% IF gv_filter_status = 'RELEASED'. %>selected<% ENDIF. %>>Released</option>
+                                <option value="PROGRESS" <% IF gv_filter_status = 'PROGRESS'. %>selected<% ENDIF. %>>In Progress</option>
+                                <option value="HOLD" <% IF gv_filter_status = 'HOLD'. %>selected<% ENDIF. %>>On Hold</option>
+                                <option value="WAIT_TECO" <% IF gv_filter_status = 'WAIT_TECO'. %>selected<% ENDIF. %>>Pengajuan Selesai</option>
+                                <option value="COMPLETED" <% IF gv_filter_status = 'COMPLETED'. %>selected<% ENDIF. %>>Selesai</option>
+                            </select>
+                        </div>
+
+                        <div class="flex items-center bg-slate-50 border border-slate-300 rounded-lg overflow-hidden w-full lg:w-auto focus-within:ring-2 ring-blue-500 px-3 flex-1 lg:flex-none justify-between">
+                            <span class="text-slate-400 mr-1 lg:mr-2 hidden sm:block"><i class="far fa-calendar-alt"></i></span>
+                            <input type="date" name="filter_start" value="<%= gv_start_date %>" class="py-2.5 text-xs sm:text-sm font-semibold text-slate-700 outline-none w-[45%] lg:w-32 bg-transparent text-center">
+                            <span class="text-slate-400 mx-1">-</span>
+                            <input type="date" name="filter_end" value="<%= gv_end_date %>" class="py-2.5 text-xs sm:text-sm font-semibold text-slate-700 outline-none w-[45%] lg:w-32 bg-transparent text-center">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 w-full lg:w-auto mt-1 lg:mt-0">
+                        <button type="submit" class="flex-1 lg:flex-none bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-6 rounded-lg text-sm transition-colors shadow-sm">
+                            <i class="fas fa-filter mr-1"></i> Apply
+                        </button>
+                        <a href="reporting.htm?tab=<%= gv_tab %>" class="flex-1 lg:flex-none bg-white hover:bg-slate-100 text-slate-600 text-center font-bold py-2.5 px-6 rounded-lg border border-slate-300 text-sm transition-colors shadow-sm">
+                            Reset
+                        </a>
+                    </div>
+                </form>
+            </div>
+
+            <% IF gv_tab = 'OPERASIONAL'. %>
+
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 lg:gap-5">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5 flex items-center gap-2 lg:gap-4">
+                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-lg lg:text-xl shrink-0"><i class="fas fa-clipboard-list"></i></div>
+                        <div class="min-w-0">
+                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">Total Diproses</p>
+                            <p class="text-lg lg:text-2xl font-extrabold text-slate-800"><%= gv_total_wo_created %></p>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5 flex items-center gap-2 lg:gap-4">
+                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-emerald-50 text-emerald-500 flex items-center justify-center text-lg lg:text-xl shrink-0"><i class="fas fa-check-circle"></i></div>
+                        <div class="min-w-0">
+                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">Selesai (TECO)</p>
+                            <p class="text-lg lg:text-2xl font-extrabold text-slate-800"><%= gv_total_wo %></p>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5 flex items-center gap-2 lg:gap-4">
+                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-amber-50 text-amber-500 flex items-center justify-center text-lg lg:text-xl shrink-0"><i class="fas fa-hammer"></i></div>
+                        <div class="min-w-0">
+                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">Jam Kerja</p>
+                            <p class="text-lg lg:text-2xl font-extrabold text-slate-800"><%= gv_total_jam %> <span class="text-[10px] lg:text-sm font-bold text-slate-500">Jam</span></p>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5 flex items-center gap-2 lg:gap-4">
+                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-purple-50 text-purple-500 flex items-center justify-center text-lg lg:text-xl shrink-0"><i class="fas fa-stopwatch"></i></div>
+                        <div class="min-w-0">
+                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">Durasi / WO</p>
+                            <p class="text-lg lg:text-2xl font-extrabold text-slate-800"><%= gv_avg_durasi %> <span class="text-[10px] lg:text-sm font-bold text-slate-500">Jam</span></p>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5 flex items-center gap-2 lg:gap-4 col-span-2 md:col-span-1">
+                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-orange-50 text-orange-500 flex items-center justify-center text-lg lg:text-xl shrink-0"><i class="fas fa-truck-fast"></i></div>
+                        <div class="min-w-0">
+                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">Durasi Purch.</p>
+                            <p class="text-lg lg:text-2xl font-extrabold text-slate-800"><%= gv_avg_purch %> <span class="text-[10px] lg:text-sm font-bold text-slate-500">Jam</span></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 mt-4 lg:mt-0">
+                    <div class="lg:col-span-6 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6">
+                        <h2 class="text-xs lg:text-sm font-extrabold text-slate-700 uppercase tracking-wide mb-4 lg:mb-6">Work Orders by Type</h2>
+                        <div class="w-full h-[250px]">
+                            <canvas id="typeChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6">
+                        <h2 class="text-xs lg:text-sm font-extrabold text-slate-700 uppercase tracking-wide mb-4 lg:mb-6 text-center">Status Distribution</h2>
+                        <div class="w-full h-[200px] relative">
+                            <canvas id="statusChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6">
+                        <h2 class="text-xs lg:text-sm font-extrabold text-slate-700 uppercase tracking-wide mb-4 lg:mb-6 text-center">Priority Distribution</h2>
+                        <div class="w-full h-[200px] relative">
+                            <canvas id="priorityChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mt-6">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center p-4 lg:p-6 border-b border-slate-100 gap-3">
+                        <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wide">Detail Data Pekerjaan</h2>
+                        <div class="relative w-full md:w-72">
+                            <i class="fas fa-search absolute left-3.5 top-2.5 text-slate-400 text-sm"></i>
+                            <input type="text" id="customSearchTable" placeholder="Cari WO, Deskripsi..." class="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-blue-500 transition-all
+shadow-sm">
+                        </div>
+                    </div>
+
+                    <div class="w-full overflow-x-auto pt-2 px-2 pb-2">
+                        <table id="reportTable" class="display min-w-full nowrap" style="width:100%">
+                            <thead>
+                                <tr>
+                                    <th>No. WO</th>
+                                    <th>Deskripsi</th>
+                                    <th>Requester</th>
+                                    <th>Teknisi</th>
+                                    <th>Status</th>
+                                    <th>Waktu Mulai</th>
+                                    <th>Waktu Selesai</th>
+                                    <th>Durasi Kerja (Kerja Aktual)</th>
+                                    <th>Durasi WO (Total Waktu)</th>
+                                    <th>Durasi Purchasing (On Hold)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% IF gt_report[] IS NOT INITIAL. %>
+                                    <% LOOP AT gt_report INTO gs_report. %>
+                                    <tr>
+                                        <td class="whitespace-nowrap">
+                                            <a href="admin_wo_list.htm?server_search=<%= gs_report-aufnr %>" class="bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-800 border border-indigo-200 px-3 py-1.5 rounded-lg text-xs font-bold
+transition-colors inline-flex items-center gap-1.5 shadow-sm">
+                                                <i class="fas fa-external-link-alt"></i> #<%= gs_report-aufnr %>
+                                            </a>
+                                        </td>
+                                        <td class="text-slate-600"><%= gs_report-ktext %></td>
+                                        <td class="font-bold text-slate-700"><%= gs_report-nama_requester %></td>
+                                        <td class="font-bold text-slate-700"><%= gs_report-nama_teknisi %></td>
+
+                                        <td class="whitespace-nowrap">
+                                            <% IF gs_report-status_teks = 'Selesai'. %>
+                                                <span class="bg-emerald-50 text-emerald-600 px-3 py-1 rounded-full text-[10px] font-bold border border-emerald-200 uppercase tracking-wide">Selesai</span>
+                                            <% ELSEIF gs_report-status_teks = 'Pengajuan Selesai'. %>
+                                                <span class="bg-amber-50 text-amber-600 px-3 py-1 rounded-full text-[10px] font-bold border border-amber-200 uppercase tracking-wide">Menunggu TECO</span>
+                                            <% ELSEIF gs_report-status_teks = 'On Hold'. %>
+                                                <span class="bg-rose-50 text-rose-600 px-3 py-1 rounded-full text-[10px] font-bold border border-rose-200 uppercase tracking-wide">On Hold</span>
+                                            <% ELSEIF gs_report-status_teks = 'In Progress'. %>
+                                                <span class="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-[10px] font-bold border border-blue-200 uppercase tracking-wide">In Progress</span>
+                                            <% ELSE. %>
+                                                <span class="bg-slate-100 text-slate-600 px-3 py-1 rounded-full text-[10px] font-bold border border-slate-200 uppercase tracking-wide">Released</span>
+                                            <% ENDIF. %>
+                                        </td>
+
+                                        <td class="text-slate-500 text-sm"><%= gs_report-start_time %></td>
+                                        <td class="text-slate-500 text-sm"><%= gs_report-end_time %></td>
+
+                                        <td class="whitespace-nowrap">
+                                            <span class="bg-blue-50 text-blue-600 px-3 py-1 rounded-md text-xs font-extrabold border border-blue-200 shadow-sm">
+                                                <%= gs_report-durasi_teks %>
+                                            </span>
+                                        </td>
+
+                                        <td class="whitespace-nowrap">
+                                            <span class="bg-purple-50 text-purple-600 px-3 py-1 rounded-md text-xs font-extrabold border border-purple-200 shadow-sm">
+                                                <%= gs_report-durasi_wo_teks %>
+                                            </span>
+                                        </td>
+
+                                        <td class="whitespace-nowrap">
+                                            <% IF gs_report-durasi_purch_teks = '-'. %>
+                                                <span class="text-slate-400 italic text-xs">Tidak Ada Part</span>
+                                            <% ELSEIF gs_report-durasi_purch_teks = 'STOCK'. %>
+                                                <span class="bg-emerald-50 text-emerald-600 px-3 py-1 rounded-md text-xs font-extrabold border border-emerald-200 shadow-sm">
+                                                    <i class="fas fa-box-open mr-1"></i> Ready Stock Gudang
+                                                </span>
+                                            <% ELSE. %>
+                                                <span class="bg-orange-50 text-orange-600 px-3 py-1 rounded-md text-xs font-extrabold border border-orange-200 shadow-sm">
+                                                    <i class="fas fa-clock mr-1"></i> <%= gs_report-durasi_purch_teks %>
+                                                </span>
+                                            <% ENDIF. %>
+                                        </td>
+                                    </tr>
+                                    <% ENDLOOP. %>
+                                <% ENDIF. %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            <% ELSEIF gv_tab = 'FINANSIAL'. %>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+                    <div class="bg-gradient-to-br from-blue-600 to-blue-800 rounded-xl shadow-md p-6 text-white flex flex-col justify-between">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-blue-100 text-xs font-bold uppercase tracking-wider mb-1">Total Biaya Aktual</p>
+                                <h3 class="text-2xl lg:text-3xl font-extrabold tracking-tight mt-2 flex items-baseline gap-1">
+                                    <span class="text-base lg:text-lg font-medium text-blue-200">Rp</span>
+                                    <span class="format-rupiah-header"><%= gv_total_cost %></span>
+                                </h3>
+                            </div>
+                            <div class="w-10 h-10 lg:w-12 lg:h-12 bg-white/20 rounded-lg flex items-center justify-center text-xl lg:text-2xl backdrop-blur-sm">
+                                <i class="fas fa-wallet text-white"></i>
+                            </div>
+                        </div>
+                        <div class="mt-6 text-xs lg:text-sm text-blue-100 bg-blue-900/30 p-3 rounded-lg border border-blue-500/30">
+                            <i class="fas fa-info-circle mr-1"></i> Akumulasi dari pemakaian material (MIGO) & jam kerja.
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 lg:p-6 flex flex-col justify-center">
+                            <div class="flex items-center gap-4 mb-2 lg:mb-4">
+                                <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-orange-50 text-orange-500 flex items-center justify-center text-lg lg:text-xl shrink-0">
+                                    <i class="fas fa-box-open"></i>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide">Biaya Material (Sparepart)</p>
+                                    <p class="text-xl lg:text-2xl font-extrabold text-slate-800 mt-1 flex items-baseline gap-1">
+                                        <span class="text-xs lg:text-sm text-slate-400">Rp</span>
+                                        <span class="format-rupiah-header text-orange-600"><%= gv_total_mat %></span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 lg:p-6 flex flex-col justify-center">
+                            <div class="flex items-center gap-4 mb-2 lg:mb-4">
+                                <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-purple-50 text-purple-500 flex items-center justify-center text-lg lg:text-xl shrink-0">
+                                    <i class="fas fa-users-cog"></i>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide">Biaya Jasa (Internal Labor)</p>
+                                    <p class="text-xl lg:text-2xl font-extrabold text-slate-800 mt-1 flex items-baseline gap-1">
+                                        <span class="text-xs lg:text-sm text-slate-400">Rp</span>
+                                        <span class="format-rupiah-header text-purple-600"><%= gv_total_jasa %></span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 mt-6">
+                    <div class="lg:col-span-4 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6 flex flex-col">
+                        <h2 class="text-xs lg:text-sm font-extrabold text-slate-700 uppercase tracking-wide mb-6 text-center">Komposisi Biaya</h2>
+                        <div class="w-full h-[250px] relative flex-1">
+                            <canvas id="costChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-8 bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col overflow-hidden">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center p-4 lg:p-6 border-b border-slate-100 gap-3">
+                            <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wide">Rincian Biaya per Work Order</h2>
+                            <div class="relative w-full md:w-64">
+                                <i class="fas fa-search absolute left-3.5 top-2.5 text-slate-400 text-sm"></i>
+                                <input type="text" id="searchCostTable" placeholder="Cari WO..." class="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-blue-500 transition-all shadow-sm">
+                            </div>
+                        </div>
+
+                        <div class="w-full overflow-x-auto pt-2 px-2 pb-2 flex-1">
+                            <table id="costTable" class="display min-w-full nowrap" style="width:100%">
+                                <thead>
+                                    <tr>
+                                        <th>No. WO</th>
+                                        <th>Deskripsi Pekerjaan</th>
+                                        <th>Teknisi</th>
+                                        <th>Kurs USD (Saat Rilis)</th>
+                                        <th>Biaya Material</th>
+                                        <th>Biaya Jasa</th>
+                                        <th class="bg-blue-50">Total Biaya</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <%= gv_cost_table_html %>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            <% ELSEIF gv_tab = 'KEANDALAN'. %>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 lg:gap-6 mb-6">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex items-center gap-4">
+                        <div class="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center text-xl lg:text-2xl shrink-0"><i class="fas fa-car-crash"></i></div>
+                        <div>
+                            <p class="text-[10px] lg:text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-1">Total Insiden Breakdown</p>
+                            <p class="text-2xl lg:text-3xl font-extrabold text-slate-800"><%= gv_rel_tot_bd %> <span class="text-xs lg:text-sm font-bold text-slate-500">Kejadian</span></p>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex items-center gap-4">
+                        <div class="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-indigo-50 text-indigo-500 flex items-center justify-center text-xl lg:text-2xl shrink-0"><i class="fas fa-stopwatch"></i></div>
+                        <div>
+                            <p class="text-[10px] lg:text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-1">Rata-rata MTTR Pabrik</p>
+                            <p class="text-2xl lg:text-3xl font-extrabold text-slate-800"><%= gv_rel_avg_mttr %> <span class="text-xs lg:text-sm font-bold text-slate-500">Jam / Insiden</span></p>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex items-center gap-4 relative overflow-hidden sm:col-span-2 md:col-span-1">
+                        <div class="absolute -right-4 -top-4 w-20 h-20 lg:w-24 lg:h-24 bg-amber-50 rounded-full opacity-50"></div>
+                        <div class="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl lg:text-2xl shrink-0 relative z-10"><i class="fas fa-exclamation-triangle"></i></div>
+                        <div class="relative z-10 w-full overflow-hidden">
+                            <p class="text-[10px] lg:text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-1">Mesin Paling Bermasalah</p>
+                            <p class="text-base lg:text-lg font-extrabold text-slate-800 truncate" title="<%= gv_rel_top_actor %>"><%= gv_rel_top_actor %></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
+                    <div class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex flex-col">
+                        <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wide mb-1 lg:mb-2"><i class="fas fa-chart-bar text-blue-500 mr-1"></i> Top 10 Bad Actors</h2>
+                        <p class="text-xs text-slate-500 mb-4 lg:mb-6">Berdasarkan frekuensi breakdown terbanyak</p>
+                        <div class="w-full h-[300px] lg:h-[350px] relative flex-1">
+                            <canvas id="badActorChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col overflow-hidden">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center p-4 lg:p-5 border-b border-slate-100 gap-3">
+                            <div>
+                                <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wide"><i class="fas fa-list text-emerald-500 mr-1"></i> Rekapitulasi MTTR & Downtime</h2>
+                                <p class="text-xs text-slate-500 mt-1">Evaluasi performa tiap aset mesin</p>
+                            </div>
+                            <div class="relative w-full md:w-64">
+                                <i class="fas fa-search absolute left-3.5 top-2.5 text-slate-400 text-sm"></i>
+                                <input type="text" id="searchRelTable" placeholder="Cari Mesin..." class="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-blue-500 transition-all shadow-sm">
+                            </div>
+                        </div>
+
+                        <div class="w-full overflow-x-auto pt-2 px-2 pb-2 flex-1">
+                            <table id="relTable" class="display min-w-full nowrap" style="width:100%">
+                                <thead>
+                                    <tr>
+                                        <th>No. Equip</th>
+                                        <th>Nama Mesin / Asset</th>
+                                        <th class="text-center">Freq (Kali)</th>
+                                        <th class="text-center">Total Down (Jam)</th>
+                                        <th class="text-center bg-indigo-50 text-indigo-700">MTTR (Jam)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <%= gv_rel_table_html %>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            <% ELSEIF gv_tab = 'KATEGORI'. %>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6 mb-6">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex items-center gap-4">
+                        <div class="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center text-xl lg:text-2xl shrink-0"><i class="fas fa-tools"></i></div>
+                        <div>
+                            <p class="text-[10px] lg:text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-1">Total Insiden Terkategori</p>
+                            <p class="text-2xl lg:text-3xl font-extrabold text-slate-800"><%= gv_kat_tot_insiden %> <span class="text-xs lg:text-sm font-bold text-slate-500">WO</span></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
+                    <div class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6 flex flex-col">
+                        <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wide mb-1 lg:mb-2"><i class="fas fa-chart-pie text-blue-500 mr-1"></i> Distribusi Kategori</h2>
+                        <p class="text-xs text-slate-500 mb-4 lg:mb-6">Proporsi breakdown berdasarkan tipe kerusakan mekanis, elektrik, dll.</p>
+                        <div class="w-full h-[300px] relative flex-1">
+                            <canvas id="kategoriChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col overflow-hidden">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center p-4 lg:p-5 border-b border-slate-100 gap-3">
+                            <div>
+                                <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wide"><i class="fas fa-list text-emerald-500 mr-1"></i> Rekapitulasi per Kategori</h2>
+                                <p class="text-xs text-slate-500 mt-1">Total work order dan status pengerjaannya</p>
+                            </div>
+                        </div>
+
+                        <div class="w-full overflow-x-auto pt-2 px-2 pb-2 flex-1">
+                            <table id="katTable" class="display min-w-full nowrap" style="width:100%">
+                                <thead>
+                                    <tr>
+                                        <th>Kategori Kerusakan</th>
+                                        <th class="text-center">Total WO</th>
+                                        <th class="text-center text-emerald-600 bg-emerald-50">Selesai (TECO)</th>
+                                        <th class="text-center text-blue-600 bg-blue-50">Dalam Proses</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <%= gv_kat_table_html %>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            <% ENDIF. %>
+
+        </div>
+    </main>
+
+    <script>
+        $(document).ready(function() {
+            if ($('#mekanikSelect').length > 0) {
+                $('#mekanikSelect').select2({ placeholder: "Pilih Teknisi", allowClear: false, width: '100%' });
+            }
+
+            if ($('#reportTable').length > 0) {
+                var table = $('#reportTable').DataTable({
+                    "dom": 'rt<"p-4 lg:px-6 lg:py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4"ip>',
+                    "pageLength": 10,
+                    "ordering": true,
+                    "order": [[0, "desc"]],
+                    "info": true,
+                    "lengthChange": true,
+                    "responsive": false,
+                    "scrollX": true,
+                    "language": {
+                        "emptyTable": "Tidak ada data pada rentang waktu / mekanik ini.",
+                        "info": "Menampilkan <span class='font-bold text-slate-800'>_START_</span> - <span class='font-bold text-slate-800'>_END_</span> dari <span class='font-bold text-slate-800'>_TOTAL_</span> data",
+                        "infoEmpty": "Menampilkan 0 data",
+                        "paginate": { "first": "Awal", "last": "Akhir", "next": "Next <i class='fas fa-chevron-right ml-1'></i>", "previous": "<i class='fas fa-chevron-left mr-1'></i> Prev" }
+                    }
+                });
+
+                $('#customSearchTable').on('keyup', function() { table.search(this.value).draw(); });
+            }
+
+            if ($('#typeChart').length > 0) {
+                const ctxType = document.getElementById('typeChart').getContext('2d');
+                new Chart(ctxType, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Preventive', 'Corrective'],
+                        datasets: [{
+                            data: [ <%= gv_type_preventive %>, <%= gv_type_corrective %> ],
+                            backgroundColor: ['#10b981', '#ef4444'],
+                            borderRadius: 4,
+                            barThickness: 50
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' } }, x: { grid: { display: false } } } }
+                });
+            }
+
+            if ($('#statusChart').length > 0) {
+                const ctxStatus = document.getElementById('statusChart').getContext('2d');
+                const statusChartInstance = new Chart(ctxStatus, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Released', 'In Progress', 'On Hold', 'Pengajuan Selesai', 'Selesai'],
+                        datasets: [{
+                            data: [ <%= gv_status_released %>, <%= gv_status_progress %>, <%= gv_status_hold %>, <%= gv_status_wait_teco %>, <%= gv_status_completed %> ],
+                            backgroundColor: ['#f1f5f9', '#3b82f6', '#ef4444', '#f59e0b', '#10b981'],
+                            borderWidth: 2,
+                            cutout: '75%'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 10, padding: 10, font: { size: 10, family: 'Plus Jakarta Sans' } } }
+                        },
+                        onClick: (event, elements, chart) => {
+                            if (elements.length > 0) {
+                                const i = elements[0].index;
+                                const statusLabel = chart.data.labels[i];
+                                if (typeof table !== 'undefined') table.column(3).search('^' + statusLabel + '$', true, false).draw();
+                            } else {
+                                if (typeof table !== 'undefined') table.column(3).search('').draw();
+                            }
+                        },
+                        onHover: (event, elements) => {
+                            event.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+                        }
+                    }
+                });
+            }
+
+            if ($('#priorityChart').length > 0) {
+                const ctxPriority = document.getElementById('priorityChart').getContext('2d');
+                new Chart(ctxPriority, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['High', 'Medium', 'Low'],
+                        datasets: [{
+                            data: [ <%= gv_priority_high %>, <%= gv_priority_medium %>, <%= gv_priority_low %> ],
+                            backgroundColor: ['#ef4444', '#f59e0b', '#10b981'],
+                            borderWidth: 2,
+                            cutout: '75%'
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 10, font: { size: 10, family: 'Plus Jakarta Sans' } } } } }
+                });
+            }
+
+            if ($('#costTable').length > 0) {
+                $('.format-rupiah, .format-rupiah-header').each(function() {
+                    let val = $(this).text().trim();
+                    if(val && !isNaN(val)) {
+                        $(this).text(new Intl.NumberFormat('id-ID').format(val));
+                    } else if (val === '') {
+                        $(this).text('0');
+                    }
+                });
+
+                var costTable = $('#costTable').DataTable({
+                    "dom": 'rt<"p-4 lg:px-6 lg:py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4"ip>',
+                    "pageLength": 5,
+                    "ordering": true,
+                    "order": [[6, "desc"]],
+                    "info": true,
+                    "lengthChange": false,
+                    "responsive": false,
+                    "scrollX": true,
+                    "language": {
+                        "emptyTable": "Tidak ada data pemakaian biaya pada rentang waktu ini.",
+                        "info": "Menampilkan <span class='font-bold text-slate-800'>_START_</span> - <span class='font-bold text-slate-800'>_END_</span> dari <span class='font-bold text-slate-800'>_TOTAL_</span> data",
+                        "infoEmpty": "Menampilkan 0 data",
+                        "paginate": { "first": "Awal", "last": "Akhir", "next": "Next <i class='fas fa-chevron-right ml-1'></i>", "previous": "<i class='fas fa-chevron-left mr-1'></i> Prev" }
+                    }
+                });
+
+                $('#searchCostTable').on('keyup', function() { costTable.search(this.value).draw(); });
+
+                const ctxCost = document.getElementById('costChart').getContext('2d');
+                new Chart(ctxCost, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Biaya Material', 'Biaya Jasa'],
+                        datasets: [{
+                            data: [ <%= gv_chart_mat %>, <%= gv_chart_jasa %> ],
+                            backgroundColor: ['#f97316', '#a855f7'],
+                            borderWidth: 2,
+                            cutout: '70%'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 12, padding: 15, font: { family: 'Plus Jakarta Sans', weight: 'bold' } } }
+                        }
+                    }
+                });
+            }
+
+            if ($('#relTable').length > 0) {
+                var relTable = $('#relTable').DataTable({
+                    "dom": 'rt<"p-4 lg:px-6 lg:py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4"ip>',
+                    "pageLength": 6,
+                    "ordering": true,
+                    "order": [[2, "desc"]],
+                    "info": true,
+                    "lengthChange": false,
+                    "responsive": false,
+                    "scrollX": true,
+                    "language": {
+                        "emptyTable": "Tidak ada data breakdown pada rentang waktu ini. Pabrik aman!",
+                        "info": "Menampilkan <span class='font-bold text-slate-800'>_START_</span> - <span class='font-bold text-slate-800'>_END_</span> dari <span class='font-bold text-slate-800'>_TOTAL_</span> data",
+                        "infoEmpty": "Menampilkan 0 data",
+                        "paginate": { "first": "Awal", "last": "Akhir", "next": "Next <i class='fas fa-chevron-right ml-1'></i>", "previous": "<i class='fas fa-chevron-left mr-1'></i> Prev" }
+                    }
+                });
+
+                $('#searchRelTable').on('keyup', function() { relTable.search(this.value).draw(); });
+
+                const ctxActor = document.getElementById('badActorChart').getContext('2d');
+                new Chart(ctxActor, {
+                    type: 'bar',
+                    data: {
+                        labels: [ <%= gv_rel_chart_lbl %> ],
+                        datasets: [{
+                            label: 'Jumlah Breakdown',
+                            data: [ <%= gv_rel_chart_dat %> ],
+                            backgroundColor: 'rgba(239, 68, 68, 0.85)',
+                            borderRadius: 4,
+                            barThickness: 20
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                            y: { grid: { display: false }, ticks: { font: { family: 'Plus Jakarta Sans', size: 10 } } }
+                        }
+                    }
+                });
+            }
+
+            if ($('#katTable').length > 0) {
+                var katTable = $('#katTable').DataTable({
+                    "dom": 'rt<"p-4 lg:px-6 lg:py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4"ip>',
+                    "pageLength": 10,
+                    "ordering": true,
+                    "order": [[1, "desc"]],
+                    "info": true,
+                    "lengthChange": false,
+                    "responsive": false,
+                    "scrollX": true,
+                    "language": {
+                        "emptyTable": "Tidak ada data kategori kerusakan pada rentang waktu ini.",
+                        "info": "Menampilkan <span class='font-bold text-slate-800'>_START_</span> - <span class='font-bold text-slate-800'>_END_</span> dari <span class='font-bold text-slate-800'>_TOTAL_</span> data",
+                        "infoEmpty": "Menampilkan 0 data",
+                        "paginate": { "first": "Awal", "last": "Akhir", "next": "Next <i class='fas fa-chevron-right ml-1'></i>", "previous": "<i class='fas fa-chevron-left mr-1'></i> Prev" }
+                    }
+                });
+
+                const ctxKat = document.getElementById('kategoriChart').getContext('2d');
+                new Chart(ctxKat, {
+                    type: 'doughnut',
+                    data: {
+                        labels: [ <%= gv_kat_chart_lbl %> ],
+                        datasets: [{
+                            data: [ <%= gv_kat_chart_dat %> ],
+                            backgroundColor: ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#64748b'],
+                            borderWidth: 2,
+                            cutout: '65%'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 10, font: { size: 10, family: 'Plus Jakarta Sans' } } } }
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

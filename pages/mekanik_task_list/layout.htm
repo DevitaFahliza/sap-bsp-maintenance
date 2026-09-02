@@ -1,0 +1,792 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Incoming Task List - Mechanic</title>
+    <link class="no-label" rel="icon" type="image/png" href="logo_pm.png">
+    <link class="no-label" rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.4.1/css/responsive.dataTables.min.css">
+    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/responsive/2.4.1/js/dataTables.responsive.min.js"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        .dataTables_wrapper .dataTables_filter, .dataTables_wrapper .dataTables_length { display: none; }
+
+        table.dataTable { border-bottom: 1px solid #f1f5f9; margin-top: 0 !important; width: 100% !important; border-collapse: collapse; }
+        table.dataTable:no-footer { border-bottom: 1px solid #f1f5f9; }
+        table.dataTable thead th { border-bottom: 1px solid #e2e8f0 !important; background: #f8fafc; color: #475569; font-size: 0.75rem; text-transform: uppercase; padding: 1rem 1.5rem; text-align: left; font-weight: 700; letter-spacing: 0.05em;
+white-space: nowrap;}
+        table.dataTable tbody td { padding: 1rem 1.5rem; border-bottom: 1px solid #f1f5f9; font-size: 0.875rem; color: #334155; font-weight: 500; vertical-align: middle;}
+        table.dataTable tbody tr:hover { background-color: #f8fafc; }
+
+        .dataTables_wrapper .dataTables_paginate .paginate_button { padding: 0.25rem 0.75rem; margin-left: 0.25rem; border-radius: 0.5rem; border: 1px solid #e2e8f0; background: white; color: #64748b !important; font-size: 0.875rem; font-weight: 600;}
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current { background: #3b82f6 !important; color: white !important; border: 1px solid #3b82f6; }
+        .dataTables_wrapper .dataTables_info { font-size: 0.875rem; color: #64748b; font-weight: 500;}
+
+        @media screen and (max-width: 768px) {
+            table.dataTable thead { display: none; }
+            table.dataTable tbody td {
+                display: flex;
+                flex-direction: column;
+                padding: 0.75rem 1rem;
+                border-bottom: none;
+            }
+            table.dataTable tbody tr {
+                display: flex;
+                flex-direction: column;
+                margin-bottom: 1rem;
+                border: 1px solid #e2e8f0;
+                border-radius: 0.75rem;
+                box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+                padding: 0.5rem 0;
+            }
+            table.dataTable tbody td:before {
+                content: attr(data-label);
+                font-size: 0.65rem;
+                font-weight: 800;
+                color: #94a3b8;
+                text-transform: uppercase;
+                margin-bottom: 0.25rem;
+            }
+            table.dataTable tbody td:last-child {
+                border-top: 1px dashed #e2e8f0;
+                margin-top: 0.5rem;
+                padding-top: 1rem;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <div class="px-6 md:px-10 py-5 bg-white border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+                <button class="md:hidden text-slate-700 text-xl" onclick="document.getElementById('sidebar').classList.toggle('open'); document.getElementById('sidebarOverlay').classList.toggle('show');"><i class="fas fa-bars"></i></button>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-800 mb-1"><i class="fas fa-clipboard-list text-amber-500 mr-2"></i> Incoming Task List</h1>
+                    <p class="text-slate-500 text-sm font-medium mb-3">Work Orders assigned to NIK: <strong class="text-slate-700"><%= gv_pernr %></strong></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-4 md:p-10 pb-24">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+
+                    <div class="md:col-span-4">
+                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Task Search</label>
+                        <div class="relative">
+                            <i class="fas fa-search absolute left-4 top-3 text-slate-400"></i>
+                            <input type="text" id="customSearchBox" placeholder="Search Order No., Description..."
+                                class="w-full pl-11 pr-4 py-2.5 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all shadow-sm">
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-3">
+                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Status Filter</label>
+                        <div class="relative">
+                            <select id="statusFilter" class="w-full pl-4 pr-10 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:border-brand-500 cursor-pointer shadow-sm appearance-none">
+                                <option value="ALL">⚪ All Tasks</option>
+                                <option value="OUTSTANDING" selected>🟠 Outstanding (Not Finished)</option>
+                                <option value="RELEASED">🔵 New (Released)</option>
+                                <option value="PROGRESS">🟡 In Progress</option>
+                                <option value="HOLD">🔴 On Hold</option>
+                                <option value="COMPLETED">🟢 Completed / TECO</option>
+                            </select>
+                            <i class="fas fa-chevron-down absolute right-4 top-3 text-slate-400 text-xs pointer-events-none"></i>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-3">
+                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Job Type</label>
+                        <div class="relative">
+                            <select id="typeFilter" class="w-full pl-4 pr-10 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:border-brand-500 cursor-pointer shadow-sm appearance-none">
+                                <option value="ALL" selected>All Types</option>
+                                <option value="Preventive">Preventive</option>
+                                <option value="Breakdown">Breakdown</option>
+                                <option value="Relocation">Relocation</option>
+                            </select>
+                            <i class="fas fa-chevron-down absolute right-4 top-3 text-slate-400 text-xs pointer-events-none"></i>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Rows</label>
+                        <div class="relative">
+                            <select id="customPageLength" class="w-full pl-4 pr-10 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:border-brand-500 cursor-pointer shadow-sm appearance-none">
+                                <option value="10">10 Rows</option><option value="25">25 Rows</option><option value="50">50 Rows</option><option value="-1">All</option>
+                            </select>
+                            <i class="fas fa-chevron-down absolute right-4 top-3 text-slate-400 text-xs pointer-events-none"></i>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 pt-2 flex flex-col">
+                <div class="w-full min-h-[350px] overflow-x-auto px-2">
+                    <table id="taskTable" class="display min-w-full dt-responsive nowrap" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th>Task / Work Order</th>
+                                <th>Date Created</th>
+                                <th>Type</th>
+                                <th>Plant</th>
+                                <th class="text-center w-40">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% IF gt_tasks[] IS NOT INITIAL. %>
+
+                            <%
+                                " =====================================================================
+                                " HIGH SPEED BULK PRE-FETCH: Mengumpulkan seluruh referensi DB & Status
+                                " sebelum HTML di-render agar proses per-row 100x lebih cepat.
+                                " =====================================================================
+                                TYPES: BEGIN OF ty_objnr, objnr TYPE j_objnr, END OF ty_objnr.
+                                TYPES: BEGIN OF ty_aufnr_kk, aufnr TYPE aufnr, END OF ty_aufnr_kk.
+                                TYPES: BEGIN OF ty_aufk_bb, aufnr TYPE aufnr, objnr TYPE j_objnr, erdat TYPE aufk-erdat, erfzeit TYPE aufk-erfzeit, END OF ty_aufk_bb.
+                                TYPES: BEGIN OF ty_viaufks_bb, aufnr TYPE aufnr, auart TYPE auart, END OF ty_viaufks_bb.
+                                TYPES: BEGIN OF ty_afih_bb, aufnr TYPE aufnr, gewrk TYPE afih-gewrk, END OF ty_afih_bb.
+                                TYPES: BEGIN OF ty_gewrk_kk, gewrk TYPE afih-gewrk, END OF ty_gewrk_kk.
+                                TYPES: BEGIN OF ty_crhd_bb, objid TYPE crhd-objid, arbpl TYPE crhd-arbpl, END OF ty_crhd_bb.
+                                TYPES: BEGIN OF ty_pernr_kk, pernr TYPE pa0001-pernr, END OF ty_pernr_kk.
+                                TYPES: BEGIN OF ty_pa0001_bb, pernr TYPE pa0001-pernr, ename TYPE pa0001-ename, END OF ty_pa0001_bb.
+                                TYPES: BEGIN OF ty_stat_txt_m, objnr TYPE j_objnr, txt04 TYPE tj02t-txt04, END OF ty_stat_txt_m.
+                                TYPES: BEGIN OF ty_status_map_m, objnr TYPE j_objnr, sys_text TYPE string, user_text TYPE string, END OF ty_status_map_m.
+                                TYPES: BEGIN OF ty_last_conf_m, aufnr TYPE aufnr, ltxa1 TYPE afru-ltxa1, END OF ty_last_conf_m.
+
+                                DATA: lt_aufnr_all   TYPE TABLE OF ty_aufnr_kk,
+                                      lt_pernr_all   TYPE TABLE OF ty_pernr_kk,
+                                      lt_aufk_bb     TYPE SORTED TABLE OF ty_aufk_bb WITH NON-UNIQUE KEY aufnr,
+                                      lt_viaufks_bb  TYPE SORTED TABLE OF ty_viaufks_bb WITH NON-UNIQUE KEY aufnr,
+                                      lt_afih_bb     TYPE SORTED TABLE OF ty_afih_bb WITH NON-UNIQUE KEY aufnr,
+                                      lt_gewrk_all   TYPE TABLE OF ty_gewrk_kk,
+                                      lt_crhd_bb     TYPE SORTED TABLE OF ty_crhd_bb WITH NON-UNIQUE KEY objid,
+                                      lt_pa0001_bb   TYPE SORTED TABLE OF ty_pa0001_bb WITH NON-UNIQUE KEY pernr.
+
+                                " 1. Kumpulkan Key Unik
+                                LOOP AT gt_tasks INTO gs_task.
+                                  APPEND VALUE #( aufnr = gs_task-aufnr ) TO lt_aufnr_all.
+                                  APPEND VALUE #( pernr = gs_task-pernr ) TO lt_pernr_all.
+                                ENDLOOP.
+                                SORT lt_aufnr_all BY aufnr. DELETE ADJACENT DUPLICATES FROM lt_aufnr_all COMPARING aufnr.
+                                SORT lt_pernr_all BY pernr. DELETE ADJACENT DUPLICATES FROM lt_pernr_all COMPARING pernr.
+
+                                IF lt_aufnr_all IS NOT INITIAL.
+                                  " 2. AUFK Bulk
+                                  SELECT aufnr, objnr, erdat, erfzeit FROM aufk
+                                    INTO CORRESPONDING FIELDS OF TABLE @lt_aufk_bb
+                                    FOR ALL ENTRIES IN @lt_aufnr_all WHERE aufnr = @lt_aufnr_all-aufnr.
+
+                                  " 3. VIAUFKS Bulk
+                                  SELECT aufnr, auart FROM viaufks
+                                    INTO CORRESPONDING FIELDS OF TABLE @lt_viaufks_bb
+                                    FOR ALL ENTRIES IN @lt_aufnr_all WHERE aufnr = @lt_aufnr_all-aufnr.
+
+                                  " 4. AFIH Bulk
+                                  SELECT aufnr, gewrk FROM afih
+                                    INTO CORRESPONDING FIELDS OF TABLE @lt_afih_bb
+                                    FOR ALL ENTRIES IN @lt_aufnr_all WHERE aufnr = @lt_aufnr_all-aufnr.
+                                ENDIF.
+
+                                " 5. CRHD Bulk
+                                LOOP AT lt_afih_bb INTO DATA(ls_afih_pref) WHERE gewrk IS NOT INITIAL.
+                                  APPEND VALUE #( gewrk = ls_afih_pref-gewrk ) TO lt_gewrk_all.
+                                ENDLOOP.
+                                SORT lt_gewrk_all BY gewrk. DELETE ADJACENT DUPLICATES FROM lt_gewrk_all COMPARING gewrk.
+
+                                IF lt_gewrk_all IS NOT INITIAL.
+                                  SELECT objid, arbpl FROM crhd
+                                    INTO CORRESPONDING FIELDS OF TABLE @lt_crhd_bb
+                                    FOR ALL ENTRIES IN @lt_gewrk_all WHERE objty = 'A' AND objid = @lt_gewrk_all-gewrk.
+                                ENDIF.
+
+                                " 6. PA0001 Bulk
+                                IF lt_pernr_all IS NOT INITIAL.
+                                  SELECT pernr, ename FROM pa0001
+                                    INTO CORRESPONDING FIELDS OF TABLE @lt_pa0001_bb
+                                    FOR ALL ENTRIES IN @lt_pernr_all
+                                    WHERE pernr = @lt_pernr_all-pernr AND begda <= @sy-datum AND endda >= @sy-datum.
+                                ENDIF.
+
+                                " 7. BULK FETCH STATUS TEXTS
+                                DATA: lt_sys_txt_m    TYPE TABLE OF ty_stat_txt_m,
+                                      lt_usr_txt_m    TYPE TABLE OF ty_stat_txt_m,
+                                      lt_status_map_m TYPE SORTED TABLE OF ty_status_map_m WITH NON-UNIQUE KEY objnr,
+                                      lt_objnr_m_list TYPE TABLE OF ty_objnr.
+
+                                LOOP AT lt_aufk_bb INTO DATA(ls_ak_m).
+                                  IF ls_ak_m-objnr IS NOT INITIAL.
+                                    APPEND VALUE #( objnr = ls_ak_m-objnr ) TO lt_objnr_m_list.
+                                  ENDIF.
+                                ENDLOOP.
+                                SORT lt_objnr_m_list BY objnr. DELETE ADJACENT DUPLICATES FROM lt_objnr_m_list.
+
+                                IF lt_objnr_m_list IS NOT INITIAL.
+                                  SELECT j~objnr, t~txt04 FROM jest AS j
+                                    INNER JOIN tj02t AS t ON t~istat = j~stat AND t~spras = @sy-langu
+                                    INTO TABLE @lt_sys_txt_m FOR ALL ENTRIES IN @lt_objnr_m_list
+                                    WHERE j~objnr = @lt_objnr_m_list-objnr AND j~inact = @space AND j~stat LIKE 'I%'.
+
+                                  SELECT j~objnr, tt~txt04 FROM jest AS j
+                                    INNER JOIN jsto AS o ON o~objnr = j~objnr
+                                    INNER JOIN tj30t AS tt ON tt~stsma = o~stsma AND tt~estat = j~stat AND tt~spras = @sy-langu
+                                    INTO TABLE @lt_usr_txt_m FOR ALL ENTRIES IN @lt_objnr_m_list
+                                    WHERE j~objnr = @lt_objnr_m_list-objnr AND j~inact = @space AND j~stat LIKE 'E%'.
+
+                                  DATA: ls_m_row_m TYPE ty_status_map_m.
+                                  LOOP AT lt_sys_txt_m INTO DATA(ls_stx_m).
+                                    READ TABLE lt_status_map_m ASSIGNING FIELD-SYMBOL(<fs_smm>) WITH KEY objnr = ls_stx_m-objnr BINARY SEARCH.
+                                    IF sy-subrc = 0.
+                                      <fs_smm>-sys_text = <fs_smm>-sys_text && ' ' && ls_stx_m-txt04.
+                                    ELSE.
+                                      CLEAR ls_m_row_m. ls_m_row_m-objnr = ls_stx_m-objnr. ls_m_row_m-sys_text = ls_stx_m-txt04.
+                                      INSERT ls_m_row_m INTO TABLE lt_status_map_m.
+                                    ENDIF.
+                                  ENDLOOP.
+
+                                  LOOP AT lt_usr_txt_m INTO DATA(ls_utx_m).
+                                    READ TABLE lt_status_map_m ASSIGNING <fs_smm> WITH KEY objnr = ls_utx_m-objnr BINARY SEARCH.
+                                    IF sy-subrc = 0.
+                                      <fs_smm>-user_text = <fs_smm>-user_text && ' ' && ls_utx_m-txt04.
+                                    ELSE.
+                                      CLEAR ls_m_row_m. ls_m_row_m-objnr = ls_utx_m-objnr. ls_m_row_m-user_text = ls_utx_m-txt04.
+                                      INSERT ls_m_row_m INTO TABLE lt_status_map_m.
+                                    ENDIF.
+                                  ENDLOOP.
+                                ENDIF.
+
+                                " 8. BULK FETCH AFRU LAST CONFIRMATIONS
+                                TYPES: BEGIN OF ty_afru_raw_m, aufnr TYPE afru-aufnr, ltxa1 TYPE afru-ltxa1, rueck TYPE afru-rueck, rmzhl TYPE afru-rmzhl, END OF ty_afru_raw_m.
+                                DATA: lt_afru_raw_m TYPE TABLE OF ty_afru_raw_m,
+                                      lt_last_conf_m TYPE SORTED TABLE OF ty_last_conf_m WITH NON-UNIQUE KEY aufnr.
+
+                                IF lt_aufnr_all IS NOT INITIAL.
+                                  SELECT aufnr, ltxa1, rueck, rmzhl FROM afru INTO TABLE @lt_afru_raw_m
+                                    FOR ALL ENTRIES IN @lt_aufnr_all WHERE aufnr = @lt_aufnr_all-aufnr AND stokz = @space.
+
+                                  SORT lt_afru_raw_m BY aufnr ASCENDING rueck DESCENDING rmzhl DESCENDING.
+                                  LOOP AT lt_afru_raw_m INTO DATA(ls_ar_m).
+                                    READ TABLE lt_last_conf_m TRANSPORTING NO FIELDS WITH KEY aufnr = ls_ar_m-aufnr BINARY SEARCH.
+                                    IF sy-subrc <> 0.
+                                      INSERT VALUE #( aufnr = ls_ar_m-aufnr ltxa1 = ls_ar_m-ltxa1 ) INTO TABLE lt_last_conf_m.
+                                    ENDIF.
+                                  ENDLOOP.
+                                ENDIF.
+                            %>
+
+                                <% LOOP AT gt_tasks INTO gs_task. %>
+
+                                <%
+                                          DATA: lv_objnr_mech     TYPE j_objnr,
+                                                lv_erdat          TYPE d,
+                                                lv_erfzeit        TYPE t,
+                                                lv_sys_stat_mech  TYPE string,
+                                                lv_usr_stat_mech  TYPE string,
+                                                lv_last_conf_text TYPE afru-ltxa1,
+                                                lv_mech_state     TYPE string,
+                                                lv_date_formatted TYPE string,
+                                                lv_time_formatted TYPE string.
+
+                                          CLEAR: lv_objnr_mech, lv_erdat, lv_erfzeit, lv_sys_stat_mech, lv_usr_stat_mech,
+                                                 lv_last_conf_text, lv_mech_state, lv_date_formatted, lv_time_formatted.
+
+                                          " Ambil objnr, erdat, erfzeit dari HASIL BULK IN-MEMORY
+                                          READ TABLE lt_aufk_bb INTO DATA(ls_aufk_v) WITH KEY aufnr = gs_task-aufnr BINARY SEARCH.
+                                          IF sy-subrc = 0.
+                                            lv_objnr_mech = ls_aufk_v-objnr.
+                                            lv_erdat      = ls_aufk_v-erdat.
+                                            lv_erfzeit    = ls_aufk_v-erfzeit.
+                                          ENDIF.
+
+                                          " Ambil status teks dari HASIL BULK IN-MEMORY
+                                          READ TABLE lt_status_map_m INTO DATA(ls_smap_m) WITH KEY objnr = lv_objnr_mech BINARY SEARCH.
+                                          IF sy-subrc = 0.
+                                            lv_sys_stat_mech = ls_smap_m-sys_text.
+                                            lv_usr_stat_mech = ls_smap_m-user_text.
+                                          ENDIF.
+
+                                          " Ambil last confirmation text dari HASIL BULK IN-MEMORY
+                                          READ TABLE lt_last_conf_m INTO DATA(ls_lconf_m) WITH KEY aufnr = gs_task-aufnr BINARY SEARCH.
+                                          IF sy-subrc = 0.
+                                            lv_last_conf_text = ls_lconf_m-ltxa1.
+                                          ENDIF.
+
+                                          IF lv_sys_stat_mech CS 'TECO' OR ( lv_sys_stat_mech CS 'CNF' AND NOT lv_sys_stat_mech CS 'PCNF' ).
+                                              lv_mech_state = 'COMPLETED'.
+                                          ELSEIF lv_sys_stat_mech CS 'PCNF'.
+                                              IF lv_last_conf_text = 'STARTED' OR lv_last_conf_text = 'RESUMED'.
+                                                  lv_mech_state = 'PROGRESS'.
+                                              ELSE.
+                                                  lv_mech_state = 'HOLD'.
+                                              ENDIF.
+                                          ELSE.
+                                              lv_mech_state = 'RELEASED'.
+                                          ENDIF.
+
+                                          " FORMAT DATE AND TIME
+                                          IF lv_erdat IS NOT INITIAL AND lv_erdat <> '00000000'.
+                                              lv_date_formatted = lv_erdat+6(2) && '.' && lv_erdat+4(2) && '.' && lv_erdat(4).
+                                          ELSE.
+                                              lv_date_formatted = '-'.
+                                          ENDIF.
+
+                                          IF lv_erfzeit IS NOT INITIAL.
+                                              lv_time_formatted = lv_erfzeit(2) && ':' && lv_erfzeit+2(2).
+                                          ELSE.
+                                              lv_time_formatted = '-'.
+                                          ENDIF.
+
+                                          " =======================================================
+                                          " DETECT WO TYPE BASED ON WORK CENTER (PMKM) / AUART
+                                          " =======================================================
+                                          DATA: lv_gewrk_task TYPE afih-gewrk,
+                                                lv_arbpl_task TYPE crhd-arbpl,
+                                                lv_type_text  TYPE string,
+                                                lv_type_color TYPE string,
+                                                lv_type_icon  TYPE string,
+                                                lv_auart_task TYPE auart.
+
+                                          CLEAR: lv_gewrk_task, lv_arbpl_task, lv_type_text, lv_type_color, lv_type_icon, lv_auart_task.
+
+                                          READ TABLE lt_viaufks_bb INTO DATA(ls_viaufks_v) WITH KEY aufnr = gs_task-aufnr BINARY SEARCH.
+                                          IF sy-subrc = 0.
+                                            lv_auart_task = ls_viaufks_v-auart.
+                                          ENDIF.
+
+                                          READ TABLE lt_afih_bb INTO DATA(ls_afih_v) WITH KEY aufnr = gs_task-aufnr BINARY SEARCH.
+                                          IF sy-subrc = 0 AND ls_afih_v-gewrk IS NOT INITIAL.
+                                            lv_gewrk_task = ls_afih_v-gewrk.
+                                            READ TABLE lt_crhd_bb INTO DATA(ls_crhd_v) WITH KEY objid = lv_gewrk_task BINARY SEARCH.
+                                            IF sy-subrc = 0.
+                                              lv_arbpl_task = ls_crhd_v-arbpl.
+                                            ENDIF.
+                                          ENDIF.
+
+                                          " Evaluation from PMKM Work Center
+                                          IF lv_arbpl_task = 'PMKM001' OR lv_arbpl_task = 'PMKM003' OR lv_arbpl_task = 'PMKM005'.
+                                            lv_type_text  = 'Preventive'.
+                                            lv_type_color = 'bg-emerald-50 text-emerald-600 border-emerald-200'.
+                                            lv_type_icon  = 'fa-clipboard-check'.
+                                          ELSEIF lv_arbpl_task = 'PMKM002' OR lv_arbpl_task = 'PMKM004' OR lv_arbpl_task = 'PMKM006'.
+                                            lv_type_text  = 'Breakdown'.
+                                            lv_type_color = 'bg-rose-50 text-rose-600 border-rose-200'.
+                                            lv_type_icon  = 'fa-tools'.
+                                          ELSEIF lv_arbpl_task = 'PMKM008' OR lv_arbpl_task = 'PMKM009' OR lv_arbpl_task = 'PMKM010'.
+                                            lv_type_text  = 'Relocation'.
+                                            lv_type_color = 'bg-indigo-50 text-indigo-600 border-indigo-200'.
+                                            lv_type_icon  = 'fa-people-carry'.
+                                          ELSE.
+                                            IF lv_auart_task = 'Z002'.
+                                              lv_type_text  = 'Preventive'.
+                                              lv_type_color = 'bg-emerald-50 text-emerald-600 border-emerald-200'.
+                                              lv_type_icon  = 'fa-clipboard-check'.
+                                            ELSEIF lv_auart_task = 'Z004'.
+                                              lv_type_text  = 'Relocation'.
+                                              lv_type_color = 'bg-indigo-50 text-indigo-600 border-indigo-200'.
+                                              lv_type_icon  = 'fa-people-carry'.
+                                            ELSE.
+                                              lv_type_text  = 'Breakdown'.
+                                              lv_type_color = 'bg-rose-50 text-rose-600 border-rose-200'.
+                                              lv_type_icon  = 'fa-tools'.
+                                            ENDIF.
+                                          ENDIF.
+
+                                          " CONVERT PLANT TEXT
+                                          DATA: lv_plant_text TYPE string.
+                                          IF gs_task-werks = '1000'.
+                                              lv_plant_text = 'KMI 1'.
+                                          ELSEIF gs_task-werks = '2000'.
+                                              lv_plant_text = 'KMI 2'.
+                                          ELSEIF gs_task-werks = '3000'.
+                                              lv_plant_text = 'KMI 3'.
+                                          ELSE.
+                                              lv_plant_text = gs_task-werks.
+                                          ENDIF.
+                                %>
+
+                                <tr>
+                                    <td data-label="Task / Work Order" class="md:min-w-[280px] whitespace-normal break-words" style="white-space: normal !important; word-break: break-word;">
+                                         <a href="mekanik_wo_detail.htm?aufnr=<%= gs_task-aufnr %>&nik=<%= gv_pernr %>" class="text-blue-600 hover:text-blue-800 hover:underline font-extrabold text-[15px] leading-snug block mb-2 transition-colors w-max">
+                                             <%= gs_task-ltxa1 %>
+                                         </a>
+                                         <div class="flex flex-col items-start gap-2">
+                                             <span class="bg-slate-100 text-slate-500 px-2.5 py-1 rounded-md border border-slate-200 text-xs font-extrabold shadow-sm tracking-wide inline-block cursor-default">
+                                                 #<%= gs_task-aufnr %>
+                                             </span>
+
+                                             <% IF lv_mech_state = 'HOLD' AND lv_last_conf_text IS NOT INITIAL. %>
+                                                 <div class="mt-1 bg-rose-50/80 border border-rose-200 rounded-lg p-2.5 w-full max-w-sm shadow-sm animate-fade-in">
+                                                     <p class="text-[10px] uppercase font-black text-rose-500 tracking-wider mb-1"><i class="fas fa-pause-circle mr-1"></i>Hold Reason</p>
+                                                     <p class="text-xs text-rose-700 font-medium leading-relaxed">"<%= lv_last_conf_text %>"</p>
+                                                 </div>
+                                             <% ENDIF. %>
+                                         </div>
+                                    </td>
+
+                                    <td data-sort="<%= lv_erdat %><%= lv_erfzeit %>" data-label="Date Created">
+                                        <div class="flex flex-col items-start whitespace-nowrap">
+                                            <span class="flex items-center gap-1.5 text-slate-600 font-semibold text-sm"><i class="far fa-calendar-alt text-slate-400"></i> <%= lv_date_formatted %></span>
+                                            <span class="flex items-center gap-1.5 text-xs text-slate-500 mt-1"><i class="far fa-clock text-slate-400"></i> <%= lv_time_formatted %></span>
+                                        </div>
+                                    </td>
+
+                                    <td data-label="Type" data-type="<%= lv_type_text %>">
+                                        <span class="px-2.5 py-1 rounded-md text-[11px] font-extrabold border shadow-sm inline-flex items-center gap-1 <%= lv_type_color %>">
+                                            <i class="fas <%= lv_type_icon %>"></i> <%= lv_type_text %>
+                                        </span>
+                                    </td>
+
+                                    <td data-label="Plant">
+                                        <span class="bg-blue-50 text-blue-600 px-3 py-1 rounded-md text-xs font-bold border border-blue-200 shadow-sm"><%= lv_plant_text %></span>
+                                    </td>
+
+                                    <%
+                                       DATA: lv_nama_pic TYPE string, lv_pernr_pic_clean TYPE string.
+                                       CLEAR: lv_nama_pic, lv_pernr_pic_clean.
+                                       lv_pernr_pic_clean = gs_task-pernr. SHIFT lv_pernr_pic_clean LEFT DELETING LEADING '0'.
+
+                                       READ TABLE lt_pa0001_bb INTO DATA(ls_pa0001_v) WITH KEY pernr = gs_task-pernr BINARY SEARCH.
+                                       IF sy-subrc = 0.
+                                         lv_nama_pic = ls_pa0001_v-ename.
+                                       ELSE.
+                                         lv_nama_pic = lv_pernr_pic_clean.
+                                       ENDIF.
+                                     %>
+
+                                     <td data-label="Action" class="md:text-center align-middle"
+                                         id="actionCell_<%= gs_task-aufnr %>"
+                                         data-state="<%= lv_mech_state %>"
+                                         data-pic="<%= gs_task-pernr %>"
+                                         data-picname="<%= lv_nama_pic %>"
+                                         data-auart="<%= lv_auart_task %>">
+                                     </td>
+                                </tr>
+                                <% ENDLOOP. %>
+                            <% ENDIF. %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        $(document).ready(function() {
+
+            if (!localStorage.getItem('notifPhotoFeatureWO_v1')) {
+                Swal.fire({
+                    title: 'New System Update!',
+                    html: 'You can now view the <b>Damage Reference Photo</b> attached by the reporter directly when checking <b>Work Order Details</b>.',
+                    icon: 'info',
+                    confirmButtonColor: '#3b82f6',
+                    confirmButtonText: 'Okay, I Understand!',
+                    allowOutsideClick: false,
+                    customClass: {
+                        popup: 'rounded-xl',
+                        confirmButton: 'rounded-lg font-bold px-6 py-2.5'
+                    }
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        localStorage.setItem('notifPhotoFeatureWO_v1', 'true');
+                    }
+                });
+            }
+
+            $.fn.dataTable.ext.search = [];
+
+            $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+                var statusFilter = $('#statusFilter').val();
+                var typeFilter = $('#typeFilter').val();
+
+                var rowNode = settings.aoData[dataIndex].nTr;
+                if (rowNode) {
+                    var state = $(rowNode).find('td[data-state]').attr('data-state');
+                    var type = $(rowNode).find('td[data-type]').attr('data-type');
+
+                    let statusMatch = true;
+                    if (statusFilter && statusFilter !== 'ALL') {
+                        if (statusFilter === 'OUTSTANDING') {
+                            statusMatch = (state !== 'COMPLETED');
+                        } else {
+                            statusMatch = (state === statusFilter);
+                        }
+                    }
+
+                    let typeMatch = true;
+                    if (typeFilter && typeFilter !== 'ALL') {
+                        typeMatch = (type === typeFilter);
+                    }
+
+                    return statusMatch && typeMatch;
+                }
+                return false;
+            });
+
+            var table = $('#taskTable').DataTable({
+                "pageLength": 10,
+                "ordering": true,
+                "order": [[1, "desc"]],
+                "info": true,
+                "lengthChange": false,
+                "responsive": true,
+                "dom": 'r t ' +
+                       '<"px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-col md:flex-row md:justify-between items-center gap-4 rounded-b-xl mt-2" ' +
+                       '<"text-sm font-semibold text-slate-500" i> p >',
+                "language": {
+                    "emptyTable": "Awesome! No pending tasks. 🎉",
+                    "info": "Showing _START_ to _END_ of _TOTAL_ Tasks",
+                    "infoEmpty": "Showing 0 entries",
+                    "paginate": {
+                        "first": "First",
+                        "last": "Last",
+                        "next": "<i class='fas fa-angle-right ml-1'></i>",
+                        "previous": "<i class='fas fa-angle-left mr-1'></i>"
+                    },
+                    "zeroRecords": "No matching tasks found."
+                }
+            });
+
+            $('#customSearchBox').on('keyup', function() { table.search(this.value).draw(); });
+            $('#customPageLength').on('change', function() { table.page.len(this.value).draw(); });
+
+            $('#statusFilter, #typeFilter').on('change', function() { table.draw(); });
+
+            restoreProgressState();
+            table.on('draw', function() { restoreProgressState(); });
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const statusParam = urlParams.get('status');
+            if (statusParam) {
+                $('#statusFilter').val(statusParam);
+                setTimeout(function() {
+                    table.draw();
+                }, 50);
+            }
+        });
+
+        function restoreProgressState() {
+            $('[id^="actionCell_"]').each(function() {
+                var cell = $(this);
+                var woNumber = this.id.split('_')[1];
+                var state = cell.attr('data-state');
+                var picPernrClean = cell.attr('data-pic') || "";
+                var myNik = '<%= gv_pernr %>';
+                var picName = cell.attr('data-picname') || "Rekan Regu";
+                var auartCode = cell.attr('data-auart') || "";
+                var isRelocation = (auartCode === 'Z004');
+
+                var isPic = (picPernrClean.replace(/^0+/, '') === myNik.replace(/^0+/, ''));
+
+                cell.empty();
+
+                if (state === 'COMPLETED') {
+                    cell.append('<span class="badge-completed bg-emerald-50 text-emerald-600 border border-emerald-200 px-3 py-1.5 rounded-md text-xs font-bold block w-full text-center"><i class="fas fa-check-double mr-1"></i> Completed / TECO</span>');
+                    return;
+                }
+
+                if (!isPic) {
+                    let statusLabel = (state === 'PROGRESS') ? '🔵 SEDANG DIKERJAKAN' : (state === 'HOLD') ? '🔴 SEDANG ON-HOLD' : '⚪ WO BARU (RELEASED)';
+
+                    cell.append(`
+                        <div class="flex flex-col gap-1 w-full text-left bg-purple-50/70 border border-purple-200 p-2 rounded-lg cursor-default shadow-2xs">
+                            <span class="text-[10px] uppercase font-black text-purple-700 tracking-wider flex items-center gap-1">
+                                <i class="fas fa-user-lock text-purple-500"></i> VIEW ONLY
+                            </span>
+                            <span class="text-xs font-bold text-slate-700">PIC: ${picName}</span>
+                            <span class="text-[10px] font-extrabold text-slate-500 mt-0.5">${statusLabel}</span>
+                        </div>
+                    `);
+                    return;
+                }
+
+                if (state === 'HOLD') {
+                    cell.append(`
+                        <span class="badge-hold bg-rose-50 text-rose-600 border border-rose-200 px-3 py-1.5 rounded-md text-xs font-bold block mb-2 w-full text-center"><i class="fas fa-pause-circle mr-1"></i> On Hold</span>
+                        <button class="w-full bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-md text-xs font-bold shadow-sm transition-colors flex justify-center items-center gap-1.5 mb-2" onclick="resumeTask('`+woNumber+`',
+'`+myNik+`')">
+                            <i class="fas fa-play"></i> Resume
+                        </button>
+                        <a href="mekanik_wo_process.htm?aufnr=`+woNumber+`&nik=`+myNik+`&action=hold" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-md text-xs font-bold transition-colors inline-block text-center border
+border-slate-300 shadow-sm">Request Detail</a>
+                    `);
+                } else if (state === 'PROGRESS') {
+                    var relocationHoldOption = '';
+                    if (isRelocation) {
+                        relocationHoldOption = `<option value="hold_no_part">🟠 On Hold (No Part Needed)</option>`;
+                    }
+
+                    cell.append(`
+                        <div class="flex-col gap-2 flex w-full">
+                            <span class="bg-blue-50 text-blue-600 border border-blue-200 px-3 py-1 rounded-md text-xs font-bold block mb-2 shadow-sm text-center"><i class="fas fa-hammer mr-1.5"></i> In Progress</span>
+                            <select class="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-bold text-slate-700 focus:outline-none focus:border-brand-500 cursor-pointer shadow-sm text-center"
+                                onchange="handleActionDropdown(this, '`+woNumber+`', '`+myNik+`')">
+                                <option value="" disabled selected>-- Action --</option>
+                                <option value="hold">🔴 On Hold (Needs Part)</option>
+                                ${relocationHoldOption}
+                                <option value="selesai">🟢 Submit Completion</option>
+                            </select>
+                        </div>
+                    `);
+                } else {
+                    cell.append(`
+                        <button class="w-full bg-brand-500 hover:bg-brand-600 text-white px-3 py-2 rounded-lg text-sm font-bold shadow-sm transition-colors flex justify-center items-center gap-1.5" onclick="startTask('`+woNumber+`', '`+myNik+`')">
+                            <i class="fas fa-play"></i> Start
+                        </button>
+                    `);
+                }
+            });
+        }
+
+        function handleActionDropdown(selectEl, woNumber, nik) {
+            var action = selectEl.value;
+            if (action === 'hold_no_part') {
+                holdNoPart(woNumber, nik);
+                selectEl.selectedIndex = 0;
+            } else if (action) {
+                window.location.href = 'mekanik_wo_process.htm?aufnr=' + woNumber + '&nik=' + nik + '&action=' + action;
+            }
+        }
+
+        function holdNoPart(woNumber, nik) {
+            Swal.fire({
+                title: 'On Hold Tanpa Spare Part',
+                text: 'WO Relocation ini akan di-Hold tanpa membuat request spare part. Tuliskan alasan On Hold:',
+                icon: 'question',
+                input: 'textarea',
+                inputPlaceholder: 'Misal: Menunggu jadwal alat berat / lokasi belum siap...',
+                showCancelButton: true,
+                confirmButtonColor: '#f59e0b',
+                cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'Ya, Hold WO Ini',
+                cancelButtonText: 'Batal',
+                customClass: {
+                    popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold',
+                    input: 'rounded-lg border-slate-300 focus:ring-amber-500 focus:border-amber-500'
+                },
+                preConfirm: (reason) => {
+                    if (!reason || reason.trim() === '') {
+                        Swal.showValidationMessage('Alasan On Hold wajib diisi!');
+                        return false;
+                    }
+                    return reason;
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({ title: 'Mengirim ke SAP...', allowOutsideClick: false, showConfirmButton: false, didOpen: () => { Swal.showLoading(); } });
+                    $.ajax({
+                        url: 'mekanik_wo_process.htm', type: 'POST',
+                        data: { OnInputProcessing: 'hold_no_part', aufnr: woNumber, pernr: nik, hold_reason: result.value },
+                        success: function(response) {
+                            if (response.includes('FAILED!') || response.includes('GAGAL!')) {
+                                var errorMsg = "SAP BAPI Rejected Confirmation";
+                                var match = response.match(/(FAILED!|GAGAL!)[^<"']+/);
+                                if (match) errorMsg = match[0];
+
+                                Swal.fire('Oops!', errorMsg, 'error');
+                            } else {
+                                Swal.fire({
+                                    icon: 'success', title: 'Berhasil', text: 'WO berhasil di-Hold tanpa request part.',
+                                    timer: 1500, showConfirmButton: false
+                                }).then(() => { window.location.reload(); });
+                            }
+                        },
+                        error: function() { Swal.fire('Error!', 'Failed to connect to SAP server.', 'error'); }
+                    });
+                }
+            });
+        }
+
+        function resumeTask(woNumber, nik) {
+            Swal.fire({
+                title: 'Resume Work?',
+                text: "Work time will start counting again.",
+                icon: 'question', showCancelButton: true, confirmButtonColor: '#10b981', cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'Yes, Resume!', cancelButtonText: 'Cancel',
+                customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold' }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({ title: 'Preparing SAP Data...', allowOutsideClick: false, showConfirmButton: false, didOpen: () => { Swal.showLoading(); } });
+                    $.ajax({
+                        url: 'mekanik_wo_process.htm', type: 'POST',
+                        data: { OnInputProcessing: 'lanjut_wo', aufnr: woNumber, pernr: nik },
+                        success: function(response) {
+                             if (response.includes('FAILED!') || response.includes('GAGAL!')) {
+                                 var errorMsg = "SAP BAPI Rejected Confirmation";
+                                 var match = response.match(/(FAILED!|GAGAL!)[^<"']+/);
+                                 if (match) errorMsg = match[0];
+
+                                 Swal.fire('Oops!', errorMsg, 'error');
+                             } else {
+                                 setTimeout(function(){ window.location.reload(); }, 1500);
+                             }
+                         },
+                        error: function() { Swal.fire('Error!', 'Failed to connect to SAP server.', 'error'); }
+                    });
+                }
+            });
+        }
+
+        function startTask(woNumber, nik) {
+            Swal.fire({
+                title: 'Start Work?',
+                text: "Are you sure you want to start this Work Order now?",
+                icon: 'question',
+                showCancelButton: true, confirmButtonColor: '#3b82f6', cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'Yes, Start!', cancelButtonText: 'Cancel',
+                customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold' }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Processing to SAP...',
+                        text: 'Please wait a moment',
+                        allowOutsideClick: false, showConfirmButton: false,
+                        didOpen: () => { Swal.showLoading(); }
+                    });
+
+                    $.ajax({
+                        url: 'mekanik_wo_process.htm', type: 'POST',
+                        data: { OnInputProcessing: 'mulai_wo', aufnr: woNumber, pernr: nik },
+                        success: function(response) {
+                            if (response.includes('FAILED!') || response.includes('GAGAL!')) {
+                                var errorMsg = "SAP BAPI Rejected Confirmation";
+                                var match = response.match(/(FAILED!|GAGAL!)[^<"']+/);
+                                if (match) errorMsg = match[0];
+
+                                Swal.fire('Oops!', errorMsg, 'error');
+                            } else {
+                                setTimeout(function(){ window.location.reload(); }, 1500);
+                            }
+                        },
+                        error: function() { Swal.fire('Error!', 'Failed to connect to SAP server.', 'error'); }
+                    });
+                }
+            });
+        }
+    </script>
+</body>
+</html>

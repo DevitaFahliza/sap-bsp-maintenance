@@ -1,0 +1,1 @@
+TYPES: tt_zpm_proc_hdr TYPE STANDARD TABLE OF zpm_proc_hdr.

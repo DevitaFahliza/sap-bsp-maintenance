@@ -1,0 +1,229 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= COND string( WHEN gv_mode = 'edit' THEN 'Edit' ELSE 'View' ) %> User - Maintenance</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = { theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+
+    <script>
+        function togglePass(inputId, iconId) {
+            var x = document.getElementById(inputId);
+            var icon = document.getElementById(iconId);
+            if (x.type === "password") {
+                x.type = "text";
+                icon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                x.type = "password";
+                icon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        // VALIDATION, CONFIRMATION, AND LOADING FUNCTION
+        function validateForm(event) {
+            event.preventDefault();
+
+            var p1 = document.getElementById('new_pass');
+            var p2 = document.getElementById('conf_pass');
+
+            if (p1 && p2 && p1.value !== p2.value) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Oops..',
+                    text: 'Password confirmation does not match the new password!',
+                    confirmButtonColor: '#3b82f6',
+                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                });
+                return false;
+            }
+
+            Swal.fire({
+                title: 'Save Changes?',
+                text: "Make sure the user data is correct.",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#2563eb',
+                cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'Yes, Save!',
+                cancelButtonText: 'Cancel',
+                customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-lg font-bold px-6 py-2', cancelButton: 'rounded-lg font-bold px-5 py-2' }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Saving Changes...',
+                        text: 'Please wait a moment, the system is processing the data.',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        showConfirmButton: false,
+                        customClass: { popup: 'rounded-2xl' },
+                        didOpen: () => { Swal.showLoading(); }
+                    });
+
+                    var form = document.getElementById('formUser');
+                    var hiddenInput = document.createElement('input');
+                    hiddenInput.type = 'hidden';
+                    hiddenInput.name = 'OnInputProcessing';
+                    hiddenInput.value = 'update_user';
+                    form.appendChild(hiddenInput);
+
+                    form.submit();
+                }
+            });
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <% IF gv_message IS NOT INITIAL. %>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                var msg = '<%= gv_message %>';
+                var isError = msg.includes("FAILED");
+                var cleanMsg = msg.replace('SUCCESS: ', '').replace('FAILED: ', '');
+
+                Swal.fire({
+                    icon: isError ? 'error' : 'success',
+                    title: isError ? 'Oops..' : 'Success!',
+                    text: cleanMsg,
+                    confirmButtonColor: isError ? '#ef4444' : '#2563eb',
+                    customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-lg font-bold px-6 py-2' }
+                }).then(() => {
+                    if (!isError) { window.location.href = 'admin_user_list.htm'; }
+                });
+            });
+        </script>
+    <% ENDIF. %>
+
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-6 md:p-10 pb-24">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden relative max-w-3xl mx-auto">
+                <div class="h-1.5 w-full <%= COND string( WHEN gv_mode = 'edit' THEN 'bg-amber-500' ELSE 'bg-blue-600' ) %>"></div>
+
+                <div class="p-6 md:p-8">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-5 mb-6 flex-wrap gap-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl <%= COND string( WHEN gv_mode = 'edit' THEN 'bg-amber-50 border-amber-100 text-amber-600' ELSE 'bg-blue-50 border-blue-100 text-blue-600' ) %> border flex items-center justify-center">
+                                <i class="fas <%= COND string( WHEN gv_mode = 'edit' THEN 'fa-user-edit' ELSE 'fa-user-shield' ) %> text-xl"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-800 capitalize"><%= gv_mode %> User Data</h2>
+                                <p class="text-slate-500 text-sm mt-0.5">Manage system user information.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form id="formUser" method="post" action="" onsubmit="validateForm(event)">
+                        <input type="hidden" name="mode" value="<%= gv_mode %>">
+                        <input type="hidden" name="old_nik" value="<%= gv_nik %>">
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-bold text-slate-700 mb-2">NIK / User ID</label>
+                                <input type="text" name="nik" value="<%= gv_nik %>"
+                                    class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold
+shadow-sm"
+                                    <%= COND string( WHEN gv_mode = 'view' OR lv_user_role = 'VIEWER' OR lv_user_role = 'Viewer' THEN 'disabled' ELSE '' ) %> required>
+                            </div>
+
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Employee Name</label>
+                                <input type="text" name="nama_karyawan" value="<%= gv_nama %>"
+                                    class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold
+shadow-sm"
+                                    <%= COND string( WHEN gv_mode = 'view' OR lv_user_role = 'VIEWER' OR lv_user_role = 'Viewer' THEN 'disabled' ELSE '' ) %> required>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Access Role</label>
+                                <% IF gv_mode = 'view' OR lv_user_role = 'VIEWER' OR lv_user_role = 'Viewer'. %>
+                                    <div class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-sm font-extrabold shadow-sm">
+                                        <%= gv_role %>
+                                    </div>
+                                <% ELSE. %>
+                                    <select name="role" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-blue-500 shadow-sm cursor-pointer" required>
+                                        <option value="ADMINISTRATOR" <%= COND string( WHEN gv_role = 'ADMINISTRATOR' OR gv_role = 'Admin' THEN 'selected' ELSE '' ) %>>Admin</option>
+                                        <option value="MEKANIK" <%= COND string( WHEN gv_role = 'MEKANIK' OR gv_role = 'Mekanik' THEN 'selected' ELSE '' ) %>>Mechanic</option>
+                                        <option value="REQUESTER" <%= COND string( WHEN gv_role = 'REQUESTER' OR gv_role = 'Requester' THEN 'selected' ELSE '' ) %>>Requester</option>
+                                        <option value="VIEWER" <%= COND string( WHEN gv_role = 'VIEWER' OR gv_role = 'Viewer' THEN 'selected' ELSE '' ) %>>Viewer</option>
+                                    </select>
+                                <% ENDIF. %>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Account Status</label>
+                                <% IF gv_mode = 'view' OR lv_user_role = 'VIEWER' OR lv_user_role = 'Viewer'. %>
+                                    <div class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-sm font-extrabold shadow-sm">
+                                        <%= gv_status %>
+                                    </div>
+                                <% ELSE. %>
+                                    <select name="status" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-800 text-sm font-medium focus:outline-none shadow-sm cursor-not-allowed" disabled>
+                                        <option value="Active" selected>Active</option>
+                                    </select>
+                                <% ENDIF. %>
+                            </div>
+
+                            <% IF gv_mode = 'edit' AND lv_user_role <> 'VIEWER' AND lv_user_role <> 'Viewer'. %>
+                            <div class="md:col-span-2 mt-4 pt-4 border-t border-slate-100">
+                                <label class="block text-sm font-bold text-slate-700 mb-4">Reset Password</label>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                                    <div class="relative">
+                                        <input type="password" id="new_pass" name="new_password" placeholder="New Password"
+                                            class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-blue-500 shadow-sm pr-10">
+                                        <button type="button" onclick="togglePass('new_pass', 'eye_new')" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-blue-600 transition-colors focus:outline-none">
+                                            <i id="eye_new" class="fas fa-eye"></i>
+                                        </button>
+                                    </div>
+
+                                    <div class="relative">
+                                        <input type="password" id="conf_pass" name="confirm_password" placeholder="Confirm New Password"
+                                            class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-blue-500 shadow-sm pr-10">
+                                        <button type="button" onclick="togglePass('conf_pass', 'eye_conf')" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-blue-600 transition-colors focus:outline-none">
+                                            <i id="eye_conf" class="fas fa-eye"></i>
+                                        </button>
+                                    </div>
+
+                                </div>
+                                <p class="text-xs text-amber-600 mt-2 font-bold"><i class="fas fa-exclamation-triangle"></i> Leave blank if you do not want to change the old password.</p>
+                            </div>
+                            <% ENDIF. %>
+
+                        </div>
+
+                        <div class="flex justify-end gap-3 pt-5 border-t border-slate-100 mt-6">
+                            <a href="admin_user_list.htm" class="px-6 py-2.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-lg hover:bg-slate-50 transition-colors shadow-sm flex items-center gap-2">
+                                <i class="fas fa-arrow-left"></i> Back
+                            </a>
+
+                            <% IF gv_mode = 'edit' AND lv_user_role <> 'VIEWER' AND lv_user_role <> 'Viewer'. %>
+                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-2.5 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center gap-2">
+                                <i class="fas fa-save"></i> Save Changes
+                            </button>
+                            <% ENDIF. %>
+                        </div>
+                    </form>
+
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

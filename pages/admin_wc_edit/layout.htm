@@ -1,0 +1,151 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance - Assign Team Members</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+    <style>
+        .select2-container .select2-selection--single { height: 44px !important; border: 1px solid #cbd5e1 !important; border-radius: 0.5rem !important; display: flex; align-items: center; }
+        .select2-container--default .select2-selection--single .select2-selection__arrow { height: 42px !important; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <% IF gv_message IS NOT INITIAL. %>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                var msg = '<%= gv_message %>'; var isErr = msg.includes("FAILED");
+                Swal.fire({
+                    icon: isErr ? 'error' : 'success', title: isErr ? 'Failed' : 'Success!', text: msg.replace('SUCCESS: ','').replace('FAILED: ',''),
+                    confirmButtonColor: '#10b981', customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold px-6' }
+                }).then(() => { window.location.href = 'admin_wc_edit.htm?wc=<%= gv_wc_code %>'; });
+            });
+        </script>
+    <% ENDIF. %>
+
+    <%@include file="sidebar.htm" %>
+
+    <form id="omForm" method="post" action="" style="display: none;">
+        <input type="hidden" name="wc" value="<%= gv_wc_code %>">
+        <input type="hidden" name="pernr" id="form_pernr" value="">
+        <input type="hidden" name="action" id="form_action" value="">
+        <input type="hidden" name="OnInputProcessing" value="execute">
+    </form>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-4 md:p-10 pb-12">
+
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center gap-3">
+                    <a href="admin_wc_list.htm" class="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 transition-colors shadow-2xs">
+                        <i class="fas fa-arrow-left"></i>
+                    </a>
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <h2 class="text-xl font-extrabold text-slate-800"><%= gv_wc_code %></h2>
+                            <span class="px-2.5 py-0.5 bg-blue-100 text-blue-700 font-extrabold text-[11px] rounded uppercase tracking-wider"><%= gv_plant_label %></span>
+                        </div>
+                        <!-- INFORMASI NAMA LENGKAP WORK CENTER DIPAJANG JELAS DISINI -->
+                        <p class="text-blue-600 font-extrabold text-sm mt-0.5"><%= gv_wc_name %></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+                <div class="md:col-span-1">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                        <div class="flex items-center gap-2 text-blue-600 font-extrabold text-sm mb-4 pb-3 border-b border-slate-100">
+                            <i class="fas fa-user-plus"></i> <span>Assign New Technician</span>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-xs font-extrabold text-slate-600 uppercase tracking-wider mb-2">Select Personnel (<%= gv_plant_label %>)</label>
+                            <select id="kandidatSelect" class="w-full">
+                                <option value="" disabled selected>-- Type Name / NIK --</option>
+                                <%= gv_candidate_opts %>
+                            </select>
+                        </div>
+                        <button type="button" onclick="confirmAdd()" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-extrabold rounded-xl shadow-md shadow-blue-500/10 text-sm transition-all flex items-center justify-center gap-2">
+                            <i class="fas fa-plus"></i> Add to Team
+                        </button>
+                    </div>
+                </div>
+
+                <div class="md:col-span-2">
+                    <div class="bg-slate-100 rounded-2xl border border-slate-200 p-5">
+                        <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-200/60">
+                            <div class="flex items-center gap-2 text-slate-700 font-extrabold text-sm">
+                                <i class="fas fa-users text-blue-600"></i>
+                                <!-- INFORMASI NAMA LENGKAP WORK CENTER DI CARD TABEL -->
+                                <span>Anggota Regu: <span class="text-blue-600"><%= gv_wc_name %></span></span>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <%= gv_assigned_html %>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        $(document).ready(function() {
+            $('#kandidatSelect').select2({ placeholder: "-- Type Name / NIK --", width: '100%' });
+        });
+
+        function confirmAdd() {
+            var val = $('#kandidatSelect').val();
+            if(!val) { Swal.fire('Oops!', 'Please select a technician from the dropdown first', 'warning'); return; }
+
+            var namaKandidat = $('#kandidatSelect option:selected').text();
+
+            Swal.fire({
+                title: 'Assign Technician?',
+                text: "Tambahkan " + namaKandidat + " ke regu <%= gv_wc_name %> (<%= gv_wc_code %>)?",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#2563eb',
+                cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'Yes, Assign!',
+                cancelButtonText: 'Cancel',
+                customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold px-6', cancelButton: 'rounded-lg font-bold px-5' }
+            }).then((res) => {
+                if(res.isConfirmed) {
+                    $('#form_pernr').val(val);
+                    $('#form_action').val('INSERT');
+                    $('#omForm').submit();
+                }
+            });
+        }
+
+        function confirmRemove(pernr, nama) {
+            Swal.fire({
+                title: 'Remove ' + nama + '?',
+                text: "Teknisi ini akan dilepas dari regu <%= gv_wc_name %> (<%= gv_wc_code %>)",
+                icon: 'warning', showCancelButton: true, confirmButtonColor: '#e11d48', cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'Yes, Remove!', cancelButtonText: 'Cancel', customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold' }
+            }).then((res) => {
+                if(res.isConfirmed) { $('#form_pernr').val(pernr); $('#form_action').val('DELETE'); $('#omForm').submit(); }
+            });
+        }
+    </script>
+</body>
+</html>

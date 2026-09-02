@@ -1,0 +1,259 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Request Detail - Maintenance</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { theme: { extend: { colors: { brand: { 50: '#ecfdf5', 600: '#059669' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-6 md:p-10 pb-24">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative max-w-6xl mx-auto">
+                <div class="h-1 w-full bg-purple-500"></div>
+
+                <div class="p-6 md:p-8">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-5 mb-6 flex-wrap gap-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-purple-50 border border-purple-100 text-purple-600 flex items-center justify-center">
+                                <i class="fas fa-search text-xl"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-800">Spare Part Requirement Detail</h2>
+                                <p class="text-slate-500 text-sm mt-0.5">Work Order: <span class="font-bold text-slate-700">#<%= gv_aufnr %></span> | Item: <span class="font-bold text-slate-700"><%= gv_rspos %></span></p>
+                            </div>
+                        </div>
+                        <% IF gv_banfn IS NOT INITIAL. %>
+                            <span class="bg-emerald-50 text-emerald-600 border border-emerald-200 px-4 py-1.5 rounded-full text-sm font-bold tracking-wide"><i class="fas fa-check-circle mr-1"></i> PR: <%= gv_banfn %></span>
+                        <% ELSE. %>
+                            <span class="bg-amber-50 text-amber-600 border border-amber-200 px-4 py-1.5 rounded-full text-sm font-bold tracking-wide"><i class="fas fa-clock mr-1"></i> Waiting for PR</span>
+                        <% ENDIF. %>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+                        <div class="lg:col-span-7 space-y-6">
+
+                            <div class="bg-slate-50 border border-slate-200 p-5 rounded-xl">
+                                <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4 border-b border-slate-200 pb-2"><i class="fas fa-box text-slate-400 mr-1"></i> Material Information</h3>
+                                <div class="grid grid-cols-2 gap-y-5 gap-x-4">
+                                    <div class="col-span-2">
+                                        <p class="text-xs text-slate-500 font-bold mb-1">Requested Description</p>
+                                        <p class="text-base font-extrabold text-slate-800"><%= gv_potx1 %></p>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs text-slate-500 font-bold mb-1">Requirement (Qty)</p>
+                                        <p class="text-sm font-bold text-slate-800"><%= gv_bdmng %> <%= gv_meins %></p>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs text-slate-500 font-bold mb-1">G/L Account</p>
+                                        <p class="text-sm font-bold text-slate-800"><%= gv_saknr %></p>
+                                    </div>
+
+                                    <div class="col-span-2 border-t border-slate-200 pt-5 mt-1"></div>
+
+                                    <div class="col-span-2 sm:col-span-1">
+                                        <p class="text-xs text-slate-500 font-bold mb-1">Equipment Asset</p>
+                                        <% IF gv_invnr IS NOT INITIAL. %>
+                                            <p class="text-sm font-bold text-slate-800 whitespace-normal leading-tight"><%= gv_eqktx %></p>
+                                            <p class="text-[11px] font-bold text-slate-500 mt-1 uppercase tracking-wide"><i class="fas fa-barcode"></i> <%= gv_invnr %></p>
+                                        <% ELSEIF gv_equnr IS NOT INITIAL AND gv_equnr <> '-'. %>
+                                            <p class="text-sm font-bold text-slate-800 whitespace-normal leading-tight"><%= gv_eqktx %></p>
+                                            <p class="text-[11px] font-bold text-slate-500 mt-1 uppercase tracking-wide"><i class="fas fa-cog"></i> <%= gv_equnr %></p>
+                                        <% ELSE. %>
+                                            <p class="text-sm font-bold text-slate-400"><%= gv_eqktx %></p>
+                                        <% ENDIF. %>
+                                    </div>
+                                    <div class="col-span-2 sm:col-span-1">
+                                        <p class="text-xs text-slate-500 font-bold mb-1">WO Start Date</p>
+                                        <p class="text-sm font-bold text-slate-800"><i class="far fa-calendar-alt text-slate-400 mr-1"></i> <%= gv_gstrs %></p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="border border-slate-200 p-5 rounded-xl">
+                                <div class="flex items-center gap-2 mb-5">
+                                    <i class="fas fa-camera text-blue-500 text-lg"></i>
+                                    <h3 class="text-sm font-extrabold text-slate-800">Visual Reference & Mechanic Notes</h3>
+                                </div>
+
+                                <div class="flex flex-col gap-6">
+                                    <div>
+                                        <p class="text-xs text-slate-500 font-bold mb-2">Photo Attachments:</p>
+                                        <% IF gv_photo_1 IS NOT INITIAL OR gv_photo_2 IS NOT INITIAL. %>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <% IF gv_photo_1 IS NOT INITIAL. %>
+                                                    <div class="relative group overflow-hidden rounded-xl border border-slate-200 shadow-sm">
+                                                        <img src="data:image/jpeg;base64,<%= gv_photo_1 %>" class="h-48 w-full object-cover cursor-pointer hover:scale-105 transition-transform duration-300" onclick="openImagePreview(this.src)"
+title="Click to enlarge">
+                                                    </div>
+                                                <% ENDIF. %>
+
+                                                <% IF gv_photo_2 IS NOT INITIAL. %>
+                                                    <div class="relative group overflow-hidden rounded-xl border border-slate-200 shadow-sm">
+                                                        <img src="data:image/jpeg;base64,<%= gv_photo_2 %>" class="h-48 w-full object-cover cursor-pointer hover:scale-105 transition-transform duration-300" onclick="openImagePreview(this.src)"
+title="Click to enlarge">
+                                                    </div>
+                                                <% ENDIF. %>
+                                            </div>
+                                        <% ELSE. %>
+                                            <div class="w-full h-32 bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center text-slate-400">
+                                                <i class="fas fa-image text-3xl mb-2"></i>
+                                                <p class="text-xs font-bold">No Photo Attached</p>
+                                            </div>
+                                        <% ENDIF. %>
+                                    </div>
+
+                                    <div class="flex flex-col">
+                                        <p class="text-xs text-slate-500 font-bold mb-2">Additional Notes / Specifications:</p>
+                                        <div class="bg-amber-50 border border-amber-200 text-amber-900 text-sm p-4 rounded-xl whitespace-pre-wrap break-words leading-relaxed shadow-sm min-h-[80px] text-left"><% IF gv_photo_note IS NOT INITIAL. %><%=
+gv_photo_note %><% ELSE. %><span class="text-slate-400 italic">(No additional notes attached by mechanic)</span><% ENDIF. %></div>
+                                    </div>
+                                </div>
+
+                                <div id="imagePreviewModal" class="fixed inset-0 z-[10000] bg-slate-900/95 backdrop-blur-sm hidden items-center justify-center p-4" onclick="closeImagePreview()">
+                                    <button type="button" class="absolute top-6 right-6 text-white hover:text-rose-500 text-3xl transition-colors bg-black/30 hover:bg-black/60 w-12 h-12 rounded-full flex items-center justify-center"
+onclick="closeImagePreview()">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                    <img id="fullPreviewImage" src="" class="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl animate-fade-in" onclick="event.stopPropagation()">
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <div class="lg:col-span-5">
+                            <h3 class="font-bold text-lg text-slate-800 mb-4 flex items-center gap-2">
+                                <i class="fas fa-comments text-purple-500"></i> Discussion Room
+                            </h3>
+                            <div class="bg-slate-100 border border-slate-200 rounded-2xl flex flex-col h-[550px] overflow-hidden shadow-inner">
+                                <div class="flex-1 overflow-y-auto p-4 space-y-4" id="chatContainer">
+                                    <% IF gt_chat[] IS INITIAL. %>
+                                        <div class="h-full flex flex-col items-center justify-center text-slate-400">
+                                            <i class="far fa-comments text-4xl mb-2"></i>
+                                            <p class="text-sm font-semibold">No discussion yet for this WO.</p>
+                                        </div>
+                                    <% ELSE. %>
+                                        <% DATA: ls_chat TYPE ty_chat. %>
+                                        <% LOOP AT gt_chat INTO ls_chat. %>
+                                            <% IF ls_chat-is_mine = 'X'. %>
+                                                <div class="flex justify-end">
+                                                    <div class="bg-blue-600 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 max-w-[85%] shadow-sm">
+                                                        <p class="text-[10px] text-blue-200 mb-1 font-bold"><%= ls_chat-sender %> • <%= ls_chat-time_fmt %></p>
+                                                        <p class="text-sm leading-relaxed"><%= ls_chat-message %></p>
+                                                    </div>
+                                                </div>
+                                            <% ELSE. %>
+                                                <div class="flex justify-start">
+                                                    <div class="bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-sm px-4 py-2.5 max-w-[85%] shadow-sm">
+                                                        <p class="text-[10px] text-slate-400 mb-1 font-bold flex items-center gap-1">
+                                                            <%= ls_chat-sender %>
+
+                                                            <% IF ls_chat-role = 'PURCHASING' OR ls_chat-role = 'Purchasing'. %>
+                                                                <span class="text-purple-500 font-extrabold ml-0.5"><i class="fas fa-shopping-cart"></i> Purchasing</span>
+                                                            <% ELSEIF ls_chat-role = 'MEKANIK' OR ls_chat-role = 'Mekanik'. %>
+                                                                <span class="text-amber-500 font-extrabold ml-0.5"><i class="fas fa-wrench"></i> Mechanic</span>
+                                                            <% ELSEIF ls_chat-role = 'ADMINISTRATOR' OR ls_chat-role = 'Administrator'. %>
+                                                                <span class="text-blue-500 font-extrabold ml-0.5"><i class="fas fa-user-shield"></i> Admin</span>
+                                                            <% ELSE. %>
+                                                                <span class="text-slate-500 font-extrabold ml-0.5">(<%= ls_chat-role %>)</span>
+                                                            <% ENDIF. %>
+
+                                                            <span class="font-normal text-slate-400 ml-1">• <%= ls_chat-time_fmt %></span>
+                                                        </p>
+                                                        <p class="text-sm leading-relaxed"><%= ls_chat-message %></p>
+                                                    </div>
+                                                </div>
+                                            <% ENDIF. %>
+                                        <% ENDLOOP. %>
+                                    <% ENDIF. %>
+                                </div>
+
+                                <div class="bg-white border-t border-slate-200 p-3">
+                                   <form method="post" action="" class="flex items-center gap-2" onsubmit="return handleChatSubmit(event, this);">
+                                       <input type="hidden" name="wo_no" value="<%= gv_aufnr %>">
+                                       <input type="hidden" name="item_no" value="<%= gv_rspos %>">
+                                       <input type="text" name="chat_msg" placeholder="Ask mechanic or admin..." class="flex-1 px-4 py-2.5 rounded-full border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-purple-500
+focus:bg-white transition-colors" autocomplete="off" required>
+                                       <button type="submit" name="OnInputProcessing" value="send_chat" class="bg-purple-600 hover:bg-purple-700 text-white w-11 h-11 rounded-full flex items-center justify-center transition-transform hover:scale-105
+shrink-0 shadow-sm relative">
+                                           <i class="fas fa-paper-plane -ml-1"></i>
+                                       </button>
+                                   </form>
+                               </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-5 border-t border-slate-100 mt-8">
+                        <a href="purchasing_req_list.htm" class="px-6 py-2.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-lg hover:bg-slate-50 transition-colors">Back to List</a>
+
+                        <% IF lv_user_role <> 'VIEWER' AND lv_user_role <> 'Viewer'. %>
+                            <button type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-2.5 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center gap-2">
+                                <i class="fas fa-file-export"></i> Process to PR (ME51N)
+                            </button>
+                        <% ENDIF. %>
+
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            var chatBox = document.getElementById("chatContainer");
+            if (chatBox) { chatBox.scrollTop = chatBox.scrollHeight; }
+
+            // Clean up history prevent resubmission
+            if (window.history.replaceState) { window.history.replaceState(null, null, window.location.href); }
+        });
+
+        window.openImagePreview = function(src) {
+            document.getElementById('fullPreviewImage').src = src;
+            document.getElementById('imagePreviewModal').style.display = 'flex';
+        };
+
+        window.closeImagePreview = function() {
+            document.getElementById('imagePreviewModal').style.display = 'none';
+            setTimeout(() => { document.getElementById('fullPreviewImage').src = ''; }, 300); // clear memory
+        };
+
+        window.handleChatSubmit = function(event, form) {
+            const input = form.querySelector('input[name="chat_msg"]');
+            const button = form.querySelector('button[type="submit"]');
+            const icon = button.querySelector('i');
+
+            if (input.value.trim() === '') {
+                event.preventDefault();
+                return false;
+            }
+
+            icon.className = 'fas fa-spinner fa-spin';
+            button.classList.remove('hover:scale-105', 'hover:bg-purple-700');
+            button.classList.add('opacity-70', 'cursor-not-allowed', 'pointer-events-none');
+            input.setAttribute('readonly', true);
+            input.classList.add('bg-slate-100', 'text-slate-400');
+
+            return true;
+        };
+    </script>
+</body>
+</html>

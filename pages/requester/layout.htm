@@ -1,0 +1,206 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Requester - Maintenance</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Animasi panah workflow */
+        .arrow-flow { animation: pulseArrow 2s infinite; }
+        @keyframes pulseArrow { 0% { opacity: 0.3; transform: translateX(0); } 50% { opacity: 1; transform: translateX(3px); } 100% { opacity: 0.3; transform: translateX(0); } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-6 md:p-10 pb-24 max-w-7xl mx-auto w-full">
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 mb-8 relative overflow-hidden">
+                <div class="absolute -left-10 -bottom-10 w-40 h-40 bg-brand-50 rounded-full opacity-50"></div>
+                <div class="z-10 text-center md:text-left flex-1">
+                    <h2 class="text-2xl font-extrabold text-slate-800 mb-1">Dashboard Requester</h2>
+                    <p class="text-slate-500 text-sm font-medium">Lacak status laporan kerusakan mesin yang Anda ajukan.</p>
+                </div>
+                <button onclick="inisialisasiWebPush()" class="z-10 bg-blue-50 hover:bg-blue-100 text-blue-600 px-5 py-2.5 rounded-lg text-sm font-bold transition-colors flex items-center justify-center gap-2 border border-blue-200 shadow-sm shrink-0
+w-full md:w-auto">
+                    <i class="fas fa-bell animate-pulse"></i> Nyalakan Notifikasi Laporan
+                </button>
+            </div>
+
+            <div class="mb-8">
+                <h3 class="text-sm font-extrabold text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                    <i class="fas fa-tasks"></i> Pantau Tiket Anda
+                </h3>
+
+                <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+
+                    <a href="req_history.htm?status=pending" class="flex-1 group">
+                        <div class="bg-white rounded-xl p-5 border-l-4 border-l-amber-500 border-y border-r border-slate-200 shadow-sm hover:shadow-md hover:border-y-amber-200 hover:border-r-amber-200 transition-all duration-300 relative overflow-hidden">
+                            <div class="absolute -right-4 -bottom-4 text-amber-50 opacity-50 group-hover:scale-110 transition-transform"><i class="fas fa-clock text-6xl"></i></div>
+                            <div class="relative z-10 flex flex-col h-full">
+                                <div class="text-amber-500 text-xs font-bold mb-1 uppercase tracking-wide">1. Menunggu</div>
+                                <h3 class="text-3xl font-extrabold text-slate-800 my-2"><%= gv_pending %></h3>
+                                <div class="mt-auto text-[11px] font-semibold text-slate-500 flex items-center gap-1"><i class="fas fa-hourglass-half text-amber-400"></i> Menunggu Respon Admin</div>
+                            </div>
+                        </div>
+                    </a>
+
+                    <i class="fas fa-chevron-right text-slate-300 text-xl hidden lg:block arrow-flow"></i>
+
+                    <a href="req_history.htm?status=progress" class="flex-1 group">
+                        <div class="bg-white rounded-xl p-5 border-l-4 border-l-blue-500 border-y border-r border-slate-200 shadow-sm hover:shadow-md hover:border-y-blue-200 hover:border-r-blue-200 transition-all duration-300 relative overflow-hidden">
+                            <div class="absolute -right-4 -bottom-4 text-blue-50 opacity-50 group-hover:scale-110 transition-transform"><i class="fas fa-tools text-6xl"></i></div>
+                            <div class="relative z-10 flex flex-col h-full">
+                                <div class="text-blue-500 text-xs font-bold mb-1 uppercase tracking-wide">2. Dikerjakan</div>
+                                <h3 class="text-3xl font-extrabold text-slate-800 my-2"><%= gv_progress %></h3>
+                                <div class="mt-auto text-[11px] font-semibold text-slate-500 flex items-center gap-1"><i class="fas fa-cogs text-blue-400"></i> Sedang Ditangani Mekanik</div>
+                            </div>
+                        </div>
+                    </a>
+
+                    <i class="fas fa-chevron-right text-slate-300 text-xl hidden lg:block arrow-flow"></i>
+
+                    <a href="req_history.htm?status=done" class="flex-1 group">
+                        <div class="bg-white rounded-xl p-5 border-l-4 border-l-emerald-500 border-y border-r border-slate-200 shadow-sm hover:shadow-md hover:border-y-emerald-200 hover:border-r-emerald-200 transition-all duration-300 relative
+overflow-hidden">
+                            <div class="absolute -right-4 -bottom-4 text-emerald-50 opacity-50 group-hover:scale-110 transition-transform"><i class="fas fa-check-circle text-6xl"></i></div>
+                            <div class="relative z-10 flex flex-col h-full">
+                                <div class="text-emerald-500 text-xs font-bold mb-1 uppercase tracking-wide">3. Selesai</div>
+                                <h3 class="text-3xl font-extrabold text-slate-800 my-2"><%= gv_done %></h3>
+                                <div class="mt-auto text-[11px] font-semibold text-slate-500 flex items-center gap-1"><i class="fas fa-flag-checkered text-emerald-400"></i> Laporan Sudah Tuntas</div>
+                            </div>
+                        </div>
+                    </a>
+
+                </div>
+            </div>
+
+            <a href="req_create.htm" class="block bg-brand-600 hover:bg-brand-700 text-white rounded-2xl p-6 md:p-8 shadow-lg shadow-brand-500/30 transition-all duration-300 group relative overflow-hidden">
+                <div class="absolute -right-10 -top-10 text-white/10 group-hover:scale-110 transition-transform duration-700">
+                    <i class="fas fa-plus-circle text-9xl"></i>
+                </div>
+                <div class="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left">
+                    <div class="flex flex-col sm:flex-row items-center gap-5">
+                        <div class="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">
+                            <i class="fas fa-qrcode"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-2xl font-extrabold mb-1">Buat Laporan Kerusakan</h3>
+                            <p class="text-brand-100 text-sm">Scan barcode mesin dan laporkan kendala operasional dengan cepat.</p>
+                        </div>
+                    </div>
+                    <div class="bg-white text-brand-600 px-6 py-3 rounded-xl font-bold text-sm shadow-sm group-hover:bg-slate-50 flex items-center gap-2 whitespace-nowrap">
+                        Lapor Sekarang <i class="fas fa-arrow-right"></i>
+                    </div>
+                </div>
+            </a>
+
+        </div>
+    </main>
+
+    <script>
+        // --- SCRIPT WEB PUSH NOTIFICATION ---
+        const publicVapidKey = 'BE2hR-_PQfsdBVI1jG__Xr_CVUJOgBurMQOjVF0LTdLwis93CSURNLjQogEmedx2ltQpEm0BVwWQ3PNLQXpytMo';
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) {
+                outputArray[i] = rawData.charCodeAt(i);
+            }
+            return outputArray;
+        }
+
+        async function inisialisasiWebPush() {
+            if ('serviceWorker' in navigator && 'PushManager' in window) {
+                try {
+                    const register = await navigator.serviceWorker.register('sw.js');
+                    const subscription = await register.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(publicVapidKey)
+                    });
+
+                    const formData = new URLSearchParams();
+                    formData.append('endpoint', subscription.endpoint);
+                    formData.append('p256dh', btoa(String.fromCharCode.apply(null, new Uint8Array(subscription.getKey('p256dh')))));
+                    formData.append('auth', btoa(String.fromCharCode.apply(null, new Uint8Array(subscription.getKey('auth')))));
+
+                    await fetch('api_save_sub.htm', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Notifikasi Aktif!',
+                        text: 'Perangkat ini sudah terhubung ke sistem Maintenance SAP.',
+                        confirmButtonColor: '#10b981',
+                        customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                    });
+                } catch (error) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Akses Ditolak',
+                        text: 'Pastikan Anda mengizinkan pop-up notifikasi di pengaturan browser.',
+                        confirmButtonColor: '#3b82f6',
+                        customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                    });
+                }
+            } else {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Tidak Didukung',
+                    text: 'Perangkat atau browser ini belum mendukung fitur notifikasi otomatis.',
+                    confirmButtonColor: '#3b82f6',
+                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                });
+            }
+        }
+    </script>
+</body>
+</html>

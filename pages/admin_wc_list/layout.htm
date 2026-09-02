@@ -1,0 +1,147 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance - Work Center Cockpit</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 8px; height: 8px;} ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dataTables_wrapper .dataTables_filter, .dataTables_wrapper .dataTables_length { display: none; }
+
+        table.dataTable { border-bottom: none !important; margin-top: 0 !important; width: 100% !important; border-collapse: collapse; margin-bottom: 0 !important;}
+        table.dataTable thead th { border-bottom: 1px solid #e2e8f0 !important; background: #f8fafc; color: #475569; font-size: 0.75rem; text-transform: uppercase; padding: 1rem 1.25rem; text-align: left; font-weight: 700; letter-spacing: 0.05em;
+whitespace: nowrap;}
+        table.dataTable tbody td { padding: 1rem 1.25rem; border-bottom: 1px solid #f1f5f9; font-size: 0.875rem; color: #334155; font-weight: 500; vertical-align: middle;}
+        table.dataTable tbody tr:hover { background-color: #f8fafc; }
+
+        .dataTables_wrapper .dataTables_info { padding-top: 0 !important; font-size: 0.875rem; color: #475569 !important; font-weight: 400; }
+        .dataTables_wrapper .dataTables_paginate { display: inline-flex; border-radius: 0.5rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); padding-top: 0 !important; margin: 0 !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button { padding: 0.5rem 0.875rem !important; margin: 0 !important; margin-left: -1px !important; border: 1px solid #e2e8f0 !important; background: white !important; color: #475569 !important;
+font-size: 0.875rem; font-weight: 500; border-radius: 0 !important; transition: all 0.2s; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.previous { border-top-left-radius: 0.5rem !important; border-bottom-left-radius: 0.5rem !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.next { border-top-right-radius: 0.5rem !important; border-bottom-right-radius: 0.5rem !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button:not(.current):not(.disabled):hover { background: #f8fafc !important; color: #2563eb !important; border-color: #e2e8f0 !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current, .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover { background: #eff6ff !important; color: #2563eb !important; font-weight: 700; border-color: #e2e8f0
+!important; z-index: 10; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.disabled, .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover, .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:active { opacity: 0.5; cursor:
+not-allowed !important; background: white !important; color: #475569 !important; box-shadow: none; border-color: #e2e8f0 !important; }
+
+        .scrollbar-hide::-webkit-scrollbar { display: none; } .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-4 md:p-10 pb-12">
+
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                <div class="flex space-x-2 bg-slate-200/50 p-1.5 rounded-xl w-full md:w-fit border border-slate-200 overflow-x-auto max-w-full scrollbar-hide" id="teamTabs">
+                    <button type="button" onclick="filterTeam('ALL', this)" class="team-btn px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold rounded-lg transition-all flex items-center whitespace-nowrap bg-white text-blue-600 shadow-sm border
+border-slate-200">
+                        <i class="fas fa-layer-group mr-2"></i> All Teams
+                    </button>
+                    <button type="button" onclick="filterTeam('SOLO', this)" class="team-btn px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold rounded-lg transition-all flex items-center whitespace-nowrap text-slate-500 hover:text-slate-700
+hover:bg-slate-200/75 border border-transparent">
+                        <i class="fas fa-user mr-2"></i> 1-Person Team
+                    </button>
+                    <button type="button" onclick="filterTeam('DUO', this)" class="team-btn px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold rounded-lg transition-all flex items-center whitespace-nowrap text-slate-500 hover:text-slate-700
+hover:bg-slate-200/75 border border-transparent">
+                        <i class="fas fa-user-friends mr-2"></i> 2-Person Team
+                    </button>
+                    <button type="button" onclick="filterTeam('QUARTET', this)" class="team-btn px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold rounded-lg transition-all flex items-center whitespace-nowrap text-slate-500 hover:text-slate-700
+hover:bg-slate-200/75 border border-transparent">
+                        <i class="fas fa-users mr-2"></i> 4-Person Team
+                    </button>
+                </div>
+
+                <div class="relative w-full md:w-64">
+                    <i class="fas fa-search absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+                    <input type="text" id="searchBox" placeholder="Search Team Code / Name..." class="w-full h-[42px] pl-9 pr-4 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:border-blue-500 shadow-2xs">
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="h-1 w-full bg-blue-600"></div>
+                <div class="p-4 md:p-5 overflow-x-auto">
+                    <table id="wcTable" class="display w-full">
+                        <thead>
+                            <tr>
+                                <th style="width: 50px;" class="text-center">No.</th>
+                                <th style="width: 15%;">Team Code</th>
+                                <th style="width: 35%;">Team Name / Description</th>
+                                <th style="width: 15%;" class="text-center">Plant</th>
+                                <th style="width: 15%;" class="text-center">Headcount</th>
+                                <th style="width: 15%;" class="text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <%= gv_wc_table_rows %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        var table;
+        var currentTabFilter = 'ALL';
+
+        $(document).ready(function() {
+            table = $('#wcTable').DataTable({
+                "dom": 'rt<"pt-4 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4"ip>',
+                "pageLength": 15,
+                "ordering": false,
+                "language": {
+                    "info": "Showing <span class='font-bold text-slate-800'>_START_</span> to <span class='font-bold text-slate-800'>_END_</span> of <span class='font-bold text-slate-800'>_TOTAL_</span> teams",
+                    "paginate": { "next": "Next <i class='fas fa-chevron-right ml-1'></i>", "previous": "<i class='fas fa-chevron-left mr-1'></i> Prev" }
+                },
+                "drawCallback": function() {
+                    var api = this.api(); var start = api.context[0]._iDisplayStart;
+                    api.column(0, {page:'current'}).nodes().each(function(cell, i) { cell.innerHTML = start + i + 1; });
+                }
+            });
+
+            $('#searchBox').on('input', function() { table.search(this.value).draw(); });
+
+            $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+                if (currentTabFilter === 'ALL') return true;
+                var rowTab = $(table.row(dataIndex).node()).attr('data-tab');
+                return rowTab === currentTabFilter || (currentTabFilter === 'OTHER' && (!rowTab || rowTab === 'OTHER'));
+            });
+        });
+
+        function filterTeam(kategori, btnEl) {
+            currentTabFilter = kategori;
+            $('.team-btn')
+                .removeClass('bg-white text-blue-600 shadow-sm border-slate-200')
+                .addClass('text-slate-500 hover:text-slate-700 hover:bg-slate-200/75 border-transparent');
+
+            $(btnEl)
+                .removeClass('text-slate-500 hover:text-slate-700 hover:bg-slate-200/75 border-transparent')
+                .addClass('bg-white text-blue-600 shadow-sm border-slate-200');
+
+            table.draw();
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance - Purchasing Dashboard</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { theme: { extend: { colors: { brand: { 50: '#ecfdf5', 600: '#059669' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+    <%@include file="sidebar.htm" %>
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-4 md:p-10 pb-24">
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 mb-6 flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="text-center md:text-left">
+                    <h2 class="text-lg font-bold text-slate-800"><i class="fas fa-shopping-cart text-emerald-500 mr-2"></i>Notifikasi Request Part</h2>
+                    <p class="text-sm text-slate-500 mt-1">Aktifkan notifikasi untuk langsung tahu jika ada teknisi yang butuh spare part urgent.</p>
+                </div>
+                <button onclick="inisialisasiWebPush()" class="bg-blue-50 hover:bg-blue-100 text-blue-600 px-5 py-2.5 rounded-lg text-sm font-bold transition-colors flex items-center justify-center gap-2 border border-blue-200 shadow-sm shrink-0 w-full
+md:w-auto">
+                    <i class="fas fa-bell animate-pulse"></i> Aktifkan Notifikasi
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+
+                <a href="purchasing_req_list.htm?filter=menunggu" class="block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-200 flex items-center justify-between cursor-pointer
+group">
+                    <div>
+                        <p class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-1 group-hover:text-amber-600 transition-colors">Menunggu PR</p>
+                        <h3 class="text-3xl font-extrabold text-slate-800"><%= gv_menunggu_pr %></h3>
+                    </div>
+                    <div class="w-14 h-14 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center text-2xl shadow-inner group-hover:bg-amber-500 group-hover:text-white transition-colors">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                </a>
+
+                <a href="purchasing_req_list.htm?filter=diproses" class="block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-200 flex items-center justify-between cursor-pointer
+group">
+                    <div>
+                        <p class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-1 group-hover:text-blue-600 transition-colors">Sedang Diproses</p>
+                        <h3 class="text-3xl font-extrabold text-slate-800"><%= gv_sedang_diproses %></h3>
+                    </div>
+                    <div class="w-14 h-14 rounded-xl bg-blue-50 text-blue-500 flex items-center justify-center text-2xl shadow-inner group-hover:bg-blue-500 group-hover:text-white transition-colors">
+                        <i class="fas fa-cog fa-spin"></i>
+                    </div>
+                </a>
+
+                <a href="purchasing_req_list.htm?filter=selesai" class="block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-200 flex items-center justify-between cursor-pointer
+group">
+                    <div>
+                        <p class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-1 group-hover:text-emerald-600 transition-colors">PO Diterbitkan</p>
+                        <h3 class="text-3xl font-extrabold text-slate-800"><%= gv_po_diterbitkan %></h3>
+                    </div>
+                    <div class="w-14 h-14 rounded-xl bg-emerald-50 text-emerald-500 flex items-center justify-center text-2xl shadow-inner group-hover:bg-emerald-500 group-hover:text-white transition-colors">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                </a>
+
+            </div>
+
+            <div class="bg-gradient-to-r from-slate-800 to-slate-700 rounded-2xl p-8 text-white shadow-lg relative overflow-hidden">
+                <div class="absolute right-0 top-0 opacity-10 transform translate-x-1/4 -translate-y-1/4">
+                    <i class="fas fa-boxes text-9xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold mb-2 relative z-10">Mulai Proses Pengadaan</h2>
+                <p class="text-slate-300 mb-6 max-w-xl relative z-10">Ada beberapa permintaan spare part dari teknisi yang memerlukan pembuatan Purchase Requisition (PR) secepatnya.</p>
+                <a href="purchasing_req_list.htm" class="inline-block bg-white text-slate-800 font-bold px-6 py-3 rounded-lg hover:bg-slate-100 transition relative z-10">
+                    Lihat Daftar Permintaan <i class="fas fa-arrow-right ml-2"></i>
+                </a>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // --- SCRIPT WEB PUSH NOTIFICATION ---
+        const publicVapidKey = 'BE2hR-_PQfsdBVI1jG__Xr_CVUJOgBurMQOjVF0LTdLwis93CSURNLjQogEmedx2ltQpEm0BVwWQ3PNLQXpytMo';
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) {
+                outputArray[i] = rawData.charCodeAt(i);
+            }
+            return outputArray;
+        }
+
+        async function inisialisasiWebPush() {
+            if ('serviceWorker' in navigator && 'PushManager' in window) {
+                try {
+                    const register = await navigator.serviceWorker.register('sw.js');
+                    const subscription = await register.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(publicVapidKey)
+                    });
+
+                    const formData = new URLSearchParams();
+                    formData.append('endpoint', subscription.endpoint);
+                    formData.append('p256dh', btoa(String.fromCharCode.apply(null, new Uint8Array(subscription.getKey('p256dh')))));
+                    formData.append('auth', btoa(String.fromCharCode.apply(null, new Uint8Array(subscription.getKey('auth')))));
+
+                    // Kirim ke backend SAP
+                    await fetch('api_save_sub.htm', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Notifikasi Aktif!',
+                        text: 'Perangkat ini sudah terhubung ke sistem Maintenance SAP.',
+                        confirmButtonColor: '#10b981',
+                        customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                    });
+                } catch (error) {
+                    console.error('Gagal daftar Web Push:', error);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Akses Ditolak',
+                        text: 'Pastikan Anda mengizinkan pop-up notifikasi di pengaturan browser.',
+                        confirmButtonColor: '#3b82f6',
+                        customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                    });
+                }
+            } else {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Tidak Didukung',
+                    text: 'Perangkat atau browser ini belum mendukung fitur notifikasi otomatis.',
+                    confirmButtonColor: '#3b82f6',
+                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                });
+            }
+        }
+    </script>
+</body>
+</html>

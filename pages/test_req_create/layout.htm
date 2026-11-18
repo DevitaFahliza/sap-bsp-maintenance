@@ -96,13 +96,27 @@ onclick="capturePhotoAct()">
                 <div class="h-1 w-full bg-brand-600"></div>
 
                 <div class="p-6 md:p-8">
-                    <div class="flex items-center gap-4 border-b border-slate-100 pb-5 mb-6">
-                        <div class="w-12 h-12 rounded-lg bg-brand-50 border border-brand-100 flex items-center justify-center">
-                            <i class="fas fa-tools text-xl text-brand-600"></i>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5 mb-6">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600 shrink-0">
+                                <i class="fas fa-tools text-xl" id="headerIcon"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-800" id="headerTitle">Buat Notifikasi Kerusakan (M2)</h2>
+                                <p class="text-slate-500 text-sm mt-0.5" id="headerSubtitle">Lengkapi detail informasi untuk pembuatan tiket perbaikan mesin.</p>
+                            </div>
                         </div>
-                        <div>
-                            <h2 class="text-xl font-bold text-slate-800">Buat Notifikasi Kerusakan (M2)</h2>
-                            <p class="text-slate-500 text-sm mt-0.5">Lengkapi detail informasi untuk pembuatan tiket perbaikan baru.</p>
+
+                        <!-- SEGMENTED PILL SWITCH (RAPI, SEJAJAR DENGAN HEADER) -->
+                        <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200 shrink-0 shadow-inner">
+                            <button type="button" id="tabMesin" onclick="switchKategori('MESIN')"
+                                    class="px-4 py-2 rounded-lg font-bold text-xs transition-all flex items-center gap-2 bg-white text-brand-700 shadow-sm cursor-pointer">
+                                <i class="fas fa-industry text-xs"></i> <span>Mesin Produksi</span>
+                            </button>
+                            <button type="button" id="tabGedung" onclick="switchKategori('GEDUNG')"
+                                    class="px-4 py-2 rounded-lg font-semibold text-xs transition-all flex items-center gap-2 text-slate-500 hover:text-slate-700 cursor-pointer">
+                                <i class="fas fa-building text-xs"></i> <span>Fasilitas Gedung</span>
+                            </button>
                         </div>
                     </div>
 
@@ -110,21 +124,6 @@ onclick="capturePhotoAct()">
                         <input type="hidden" name="equipment" id="hidden_equnr" value="<%= gv_equnr %>">
                         <input type="hidden" name="nik" value="<%= request->get_form_field( 'nik' ) %>">
                         <input type="hidden" name="kategori_lapor" id="kategori_lapor" value="MESIN">
-
-                        <!-- TAB PILIHAN OBJEK PERBAIKAN -->
-                        <div class="mb-6">
-                            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Pilih Objek Perbaikan:</label>
-                            <div class="grid grid-cols-2 gap-3 p-1.5 bg-slate-100 rounded-xl border border-slate-200">
-                                <button type="button" id="tabMesin" onclick="switchKategori('MESIN')"
-                                        class="py-2.5 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 bg-brand-600 text-white shadow-sm cursor-pointer">
-                                    <i class="fas fa-industry"></i> <span>Mesin Produksi</span>
-                                </button>
-                                <button type="button" id="tabGedung" onclick="switchKategori('GEDUNG')"
-                                        class="py-2.5 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 bg-transparent text-slate-600 hover:text-slate-800 cursor-pointer">
-                                    <i class="fas fa-building"></i> <span>Fasilitas Gedung</span>
-                                </button>
-                            </div>
-                        </div>
 
                         <!-- 1. SECTION MESIN PRODUKSI -->
                         <div id="sectionMesin" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
@@ -157,27 +156,26 @@ onclick="capturePhotoAct()">
                             </div>
                         </div>
 
-                        <!-- 2. SECTION FASILITAS GEDUNG -->
-                        <div id="sectionGedung" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6 mb-6 p-4 bg-emerald-50/60 rounded-xl border border-emerald-200">
+                        <!-- 2. SECTION FASILITAS GEDUNG (TAMPILAN BERSIH & SERASI DENGAN FORM ASLI) -->
+                        <div id="sectionGedung" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                             <div>
                                 <label class="block text-sm font-semibold text-slate-700 mb-2">Lokasi Area Gedung SAP <span class="text-red-500">*</span></label>
                                 <div class="relative">
                                     <select name="funct_loc" id="funct_loc" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-semibold focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all cursor-pointer shadow-sm">
-                                        <option value="" disabled selected>-- Pilih Lokasi Gedung --</option>
+                                        <option value="" disabled selected>-- Pilih Lokasi Gedung (IFLOT) --</option>
                                         <%= gv_floc_options %>
                                     </select>
                                     <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-500">
                                         <i class="fas fa-chevron-down text-xs"></i>
                                     </div>
                                 </div>
-                                <p class="text-[11px] text-slate-500 mt-1">Daftar lokasi resmi pabrik dari tabel IFLOT SAP.</p>
                             </div>
 
                             <div>
-                                <label class="block text-sm font-semibold text-slate-700 mb-2">Nama Fasilitas / Alat <span class="text-red-500">*</span></label>
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">Nama Fasilitas / Kerusakan <span class="text-red-500">*</span></label>
                                 <input type="text" name="nama_fasilitas" id="nama_fasilitas"
                                        class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all shadow-sm"
-                                       placeholder="Contoh: AC Daikin 2 PK Ruang Server, Pipa Toilet Lt 2, dll.">
+                                       placeholder="Contoh: AC Ruang Server, Pipa Wastafel, Lampu Gudang">
                             </div>
                         </div>
                         </div>
@@ -522,17 +520,26 @@ Foto)</span></label>
             var tabG = document.getElementById('tabGedung');
             var secM = document.getElementById('sectionMesin');
             var secG = document.getElementById('sectionGedung');
+            var hIcon = document.getElementById('headerIcon');
+            var hTitle = document.getElementById('headerTitle');
+            var hSub = document.getElementById('headerSubtitle');
 
             if (kategori === 'GEDUNG') {
-                tabG.className = "py-2.5 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 bg-brand-600 text-white shadow-sm cursor-pointer";
-                tabM.className = "py-2.5 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 bg-transparent text-slate-600 hover:text-slate-800 cursor-pointer";
+                tabG.className = "px-4 py-2 rounded-lg font-bold text-xs transition-all flex items-center gap-2 bg-white text-emerald-700 shadow-sm cursor-pointer";
+                tabM.className = "px-4 py-2 rounded-lg font-semibold text-xs transition-all flex items-center gap-2 text-slate-500 hover:text-slate-700 cursor-pointer";
                 secM.classList.add('hidden');
                 secG.classList.remove('hidden');
+                if (hIcon) hIcon.className = 'fas fa-building text-xl';
+                if (hTitle) hTitle.innerText = 'Buat Laporan Fasilitas Gedung';
+                if (hSub) hSub.innerText = 'Lengkapi detail lokasi gedung dan nama fasilitas untuk perbaikan.';
             } else {
-                tabM.className = "py-2.5 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 bg-brand-600 text-white shadow-sm cursor-pointer";
-                tabG.className = "py-2.5 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 bg-transparent text-slate-600 hover:text-slate-800 cursor-pointer";
+                tabM.className = "px-4 py-2 rounded-lg font-bold text-xs transition-all flex items-center gap-2 bg-white text-brand-700 shadow-sm cursor-pointer";
+                tabG.className = "px-4 py-2 rounded-lg font-semibold text-xs transition-all flex items-center gap-2 text-slate-500 hover:text-slate-700 cursor-pointer";
                 secM.classList.remove('hidden');
                 secG.classList.add('hidden');
+                if (hIcon) hIcon.className = 'fas fa-tools text-xl';
+                if (hTitle) hTitle.innerText = 'Buat Notifikasi Kerusakan (M2)';
+                if (hSub) hSub.innerText = 'Lengkapi detail informasi untuk pembuatan tiket perbaikan mesin.';
             }
         }
 

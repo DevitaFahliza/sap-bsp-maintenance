@@ -1,0 +1,630 @@
+﻿<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buat Laporan - Maintenance</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <% IF gv_message IS NOT INITIAL. %>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                var msg = '<%= gv_message %>';
+                var isError = msg.includes("GAGAL");
+                Swal.fire({
+                    icon: isError ? 'error' : 'success',
+                    title: isError ? 'Terjadi Kesalahan' : 'Data Berhasil Disimpan',
+                    text: msg,
+                    confirmButtonColor: '#059669',
+                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg px-6 py-2.5 font-semibold text-sm' }
+                }).then((result) => {
+                    if (!isError) {
+                        window.location.href = window.location.pathname; // Reload bersih total
+                    }
+                });
+            });
+        </script>
+    <% ENDIF. %>
+
+    <div id="scanner-modal" class="fixed inset-0 z-[9999] bg-slate-900/60 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md text-center">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-lg bg-slate-100 text-slate-700 mb-4 border border-slate-200">
+                <i class="fas fa-qrcode text-2xl"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-800 mb-5">Pindai Barcode Equipment</h3>
+
+            <div id="reader" class="w-full overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-slate-50"></div>
+
+            <button type="button" class="mt-6 w-full bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold py-2.5 px-6 rounded-lg transition-colors" onclick="stopScanner()">
+                Batalkan Pemindaian
+            </button>
+        </div>
+    </div>
+
+    <div id="cameraModal" class="fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md text-center relative border border-slate-200">
+            <button type="button" class="absolute top-4 right-4 text-slate-400 hover:text-rose-500 text-xl transition-colors" onclick="closeCamera()"><i class="fas fa-times"></i></button>
+            <div id="camTitle" class="text-brand-600 font-bold text-xl mb-1 flex items-center justify-center gap-2"><i class="fas fa-camera text-2xl"></i> Kamera</div>
+            <p id="camSubtitle" class="text-slate-500 text-sm mb-5 font-medium">Ambil gambar kerusakan</p>
+
+            <div class="bg-slate-100 rounded-xl p-2 border-2 border-dashed border-blue-300 mb-5">
+                <video id="videoElement" class="w-full rounded-lg bg-black" autoplay playsinline></video>
+                <canvas id="canvasElement" class="hidden"></canvas>
+            </div>
+
+            <button type="button" id="btnCaptureAction" class="w-full bg-brand-600 hover:bg-brand-700 text-white py-3 rounded-xl font-bold text-lg shadow-lg shadow-brand-500/30 transition-all flex items-center justify-center gap-2"
+onclick="capturePhotoAct()">
+                <i class="fas fa-check"></i> Gunakan Foto Ini
+            </button>
+        </div>
+    </div>
+
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-6 md:p-10 pb-24">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
+                <div class="h-1 w-full bg-brand-600"></div>
+
+                <div class="p-6 md:p-8">
+                    <div class="flex items-center gap-4 border-b border-slate-100 pb-5 mb-6">
+                        <div class="w-12 h-12 rounded-lg bg-brand-50 border border-brand-100 flex items-center justify-center">
+                            <i class="fas fa-tools text-xl text-brand-600"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800">Buat Notifikasi Kerusakan (M2)</h2>
+                            <p class="text-slate-500 text-sm mt-0.5">Lengkapi detail informasi untuk pembuatan tiket perbaikan baru.</p>
+                        </div>
+                    </div>
+
+                    <form id="notifForm" method="post" action="">
+                        <input type="hidden" name="equipment" id="hidden_equnr" value="<%= gv_equnr %>">
+                        <input type="hidden" name="nik" value="<%= request->get_form_field( 'nik' ) %>">
+                        <input type="hidden" name="kategori_lapor" id="kategori_lapor" value="MESIN">
+
+                        <!-- TAB PILIHAN OBJEK PERBAIKAN -->
+                        <div class="mb-6">
+                            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Pilih Objek Perbaikan:</label>
+                            <div class="grid grid-cols-2 gap-3 p-1.5 bg-slate-100 rounded-xl border border-slate-200">
+                                <button type="button" id="tabMesin" onclick="switchKategori('MESIN')"
+                                        class="py-2.5 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 bg-brand-600 text-white shadow-sm cursor-pointer">
+                                    <i class="fas fa-industry"></i> <span>Mesin Produksi</span>
+                                </button>
+                                <button type="button" id="tabGedung" onclick="switchKategori('GEDUNG')"
+                                        class="py-2.5 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 bg-transparent text-slate-600 hover:text-slate-800 cursor-pointer">
+                                    <i class="fas fa-building"></i> <span>Fasilitas Gedung</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 1. SECTION MESIN PRODUKSI -->
+                        <div id="sectionMesin" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">ID Mesin / Equipment <span class="text-red-500">*</span></label>
+                                <div class="flex shadow-sm rounded-lg overflow-hidden border border-slate-300 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500 transition-all">
+                                    <input type="text" id="equipment_display"
+                                        class="w-full px-4 py-2.5 bg-slate-50 text-slate-700 text-sm font-bold focus:outline-none placeholder-slate-400 cursor-not-allowed"
+                                        placeholder="Silakan pindai melalui tombol di samping"
+                                        value="<% IF gv_equnr IS NOT INITIAL. %><%= gv_equnr %> - <%= gv_eqktx %><% ENDIF. %>" readonly>
+
+                                    <button type="button" class="bg-brand-600 hover:bg-brand-700 text-white px-5 text-sm font-bold transition-colors flex items-center gap-2 flex-shrink-0 cursor-pointer" onclick="startScanner()" title="Scan Barcode Mesin">
+                                        <i class="fas fa-qrcode"></i> Scan
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">Tingkat Prioritas</label>
+                                <div class="relative">
+                                    <select name="priority" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium appearance-none focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all cursor-pointer shadow-sm">
+                                        <option value="1" <% IF gv_priority = '1'. %>selected<% ENDIF. %>>High (Tinggi - Berdampak pada Produksi)</option>
+                                        <option value="2" <% IF gv_priority = '2'. %>selected<% ENDIF. %>>Medium (Sedang)</option>
+                                        <option value="3" <% IF gv_priority = '3' OR gv_priority IS INITIAL. %>selected<% ENDIF. %>>Low (Rendah - Penjadwalan Rutin)</option>
+                                    </select>
+                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-500">
+                                        <i class="fas fa-chevron-down text-xs"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2. SECTION FASILITAS GEDUNG -->
+                        <div id="sectionGedung" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6 mb-6 p-4 bg-emerald-50/60 rounded-xl border border-emerald-200">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">Lokasi Area Gedung SAP <span class="text-red-500">*</span></label>
+                                <div class="relative">
+                                    <select name="funct_loc" id="funct_loc" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-semibold focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all cursor-pointer shadow-sm">
+                                        <option value="" disabled selected>-- Pilih Lokasi Gedung --</option>
+                                        <%= gv_floc_options %>
+                                    </select>
+                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-500">
+                                        <i class="fas fa-chevron-down text-xs"></i>
+                                    </div>
+                                </div>
+                                <p class="text-[11px] text-slate-500 mt-1">Daftar lokasi resmi pabrik dari tabel IFLOT SAP.</p>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">Nama Fasilitas / Alat <span class="text-red-500">*</span></label>
+                                <input type="text" name="nama_fasilitas" id="nama_fasilitas"
+                                       class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all shadow-sm"
+                                       placeholder="Contoh: AC Daikin 2 PK Ruang Server, Pipa Toilet Lt 2, dll.">
+                            </div>
+                        </div>
+                        </div>
+
+                        <div class="mb-6">
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Judul Laporan <span class="text-red-500">*</span></label>
+                            <input type="text" name="short_text" value="<%= gv_judul %>"
+                                class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white focus:bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all shadow-sm"
+                                placeholder="Contoh: Alarm Mesin Menyala" maxlength="40" required>
+                        </div>
+
+                        <div class="mb-8">
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Penjelasan Detail (Gejala) <span class="text-slate-400 font-normal text-xs ml-1">(Opsional)</span></label>
+                            <div class="relative">
+                                <select name="long_text" class="w-full px-4 py-3 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium appearance-none focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500
+transition-all cursor-pointer shadow-sm">
+                                    <option value="" <% IF gv_detail IS INITIAL. %>selected<% ENDIF. %>>-- Tidak Ada / Lewati --</option>
+                                    <option value="MESIN BUNYI" <% IF gv_detail = 'MESIN BUNYI'. %>selected<% ENDIF. %>>MESIN BUNYI</option>
+                                    <option value="MESIN BERGETAR/VIBRATION" <% IF gv_detail = 'MESIN BERGETAR/VIBRATION'. %>selected<% ENDIF. %>>MESIN BERGETAR/VIBRATION</option>
+                                    <option value="ELEKTRONIK/CONTROL PANEL BERMASALAH" <% IF gv_detail = 'ELEKTRONIK/CONTROL PANEL BERMASALAH'. %>selected<% ENDIF. %>>ELEKTRONIK/CONTROL PANEL BERMASALAH</option>
+                                </select>
+                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-500">
+                                    <i class="fas fa-chevron-down text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="photoAttachmentSection" class="mt-6 mb-8 bg-slate-50 p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <label class="block text-sm font-semibold text-slate-700 mb-2"><i class="fas fa-images text-brand-500 mr-2"></i> Bukti Visual Kerusakan <span class="text-slate-400 font-normal text-xs ml-1">(Opsional, Maks 2
+Foto)</span></label>
+                            <p class="text-xs font-medium text-slate-500 mb-4 leading-relaxed">Berikan foto mesin atau area yang rusak untuk membantu tim teknisi menganalisis masalah sebelum datang ke lokasi.</p>
+                            <div class="flex gap-4">
+                                <div class="w-1/2 h-32 md:h-40 border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:bg-white relative overflow-hidden transition-colors"
+                                onclick="selectPhotoSource(1)">
+                                    <img id="imgPreview1" src="" class="absolute inset-0 w-full h-full object-cover hidden">
+                                    <i class="fas fa-camera text-2xl text-slate-400 mb-2" id="icon1"></i>
+                                    <span class="text-xs font-bold text-slate-500" id="text1">Tap untuk Foto 1</span>
+                                    <button type="button" class="absolute top-2 right-2 bg-rose-500 text-white rounded-full w-8 h-8 flex items-center justify-center hidden z-10 hover:bg-rose-600 shadow-sm" id="btnDel1"
+                                onclick="event.stopPropagation(); deletePhoto(1)"><i class="fas fa-trash-alt text-xs"></i></button>
+                                </div>
+                                <div class="w-1/2 h-32 md:h-40 border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:bg-white relative overflow-hidden transition-colors"
+                                onclick="selectPhotoSource(2)">
+                                    <img id="imgPreview2" src="" class="absolute inset-0 w-full h-full object-cover hidden">
+                                    <i class="fas fa-camera text-2xl text-slate-400 mb-2" id="icon2"></i>
+                                    <span class="text-xs font-bold text-slate-500" id="text2">Tap untuk Foto 2</span>
+                                    <button type="button" class="absolute top-2 right-2 bg-rose-500 text-white rounded-full w-8 h-8 flex items-center justify-center hidden z-10 hover:bg-rose-600 shadow-sm" id="btnDel2"
+                                onclick="event.stopPropagation(); deletePhoto(2)"><i class="fas fa-trash-alt text-xs"></i></button>
+                                </div>
+                            </div>
+
+                            <input type="file" id="galleryInput1" accept="image/*" class="hidden" onchange="processGalleryImage(this, 1)">
+                            <input type="file" id="galleryInput2" accept="image/*" class="hidden" onchange="processGalleryImage(this, 2)">
+                            <textarea name="wo_photo_1" id="wo_photo_1" class="hidden"></textarea>
+                            <textarea name="wo_photo_2" id="wo_photo_2" class="hidden"></textarea>
+                        </div>
+                        <div class="flex flex-col md:flex-row justify-end pt-5 border-t border-slate-100">
+                            <button type="button" id="btnSubmit" onclick="confirmSubmit(event)"
+                                class="w-full md:w-auto bg-brand-600 hover:bg-brand-700 text-white px-8 py-3 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2">
+                                <i class="fas fa-paper-plane" id="iconSubmit"></i>
+                                <span id="textSubmit">Submit Laporan</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // =================================================================
+        // SCRIPT SWEETALERT FITUR BARU (SUDAH DIPISAH AGAR LOLOS EDITOR SAP)
+        // =================================================================
+        document.addEventListener("DOMContentLoaded", function() {
+            if (!localStorage.getItem('infoFiturFoto_Seen')) {
+                Swal.fire({
+                    title: '<div class="flex flex-col items-center"><i class="fas fa-bullhorn text-4xl text-brand-500 mb-3"></i><span>Fitur Baru!</span></div>',
+
+                    // STRING DIPECAH MENGGUNAKAN (+) AGAR TIDAK DI-ENTER OTOMATIS OLEH SAP
+                    html: '<p class="text-slate-600 font-medium leading-relaxed mt-2">' +
+                          'Sekarang Anda dapat <b>melampirkan foto bukti kerusakan</b> ' +
+                          '(maksimal 2 foto) langsung dari kamera atau galeri.<br><br>' +
+                          '<span class="text-sm text-brand-600 font-bold">' +
+                          'Ini akan sangat membantu tim teknisi!</span></p>',
+
+                    showConfirmButton: true,
+                    confirmButtonText: '<i class="fas fa-thumbs-up mr-1"></i> Oke, Mengerti',
+                    confirmButtonColor: '#059669',
+                    allowOutsideClick: false,
+                    customClass: {
+                        popup: 'rounded-2xl border border-slate-100 shadow-2xl',
+                        confirmButton: 'rounded-lg px-6 py-2.5 font-bold shadow-md shadow-brand-500/30'
+                    }
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        localStorage.setItem('infoFiturFoto_Seen', 'true');
+                    }
+                });
+            }
+        });
+
+        // =================================================================
+        // VARIABEL DAN SCRIPT SCANNER
+        // =================================================================
+        let html5QrCode = null;
+        let currentTargetPhoto = 1;
+        let videoStream = null;
+
+        function startScanner() {
+            var modal = document.getElementById('scanner-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            html5QrCode = new Html5Qrcode("reader");
+
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                onScanSuccess,
+                onScanFailure
+            ).catch(err => {
+                console.error("Gagal mengakses kamera belakang", err);
+                Swal.fire('Error', 'Tidak dapat mengakses kamera belakang perangkat Anda.', 'error');
+            });
+        }
+
+        function onScanSuccess(decodedText, decodedResult) {
+            html5QrCode.stop().then(() => {
+                var modal = document.getElementById('scanner-modal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+
+                document.getElementById('hidden_equnr').value = decodedText;
+
+                Swal.fire({
+                    title: 'Mencari Data Mesin...',
+                    html: 'Mohon tunggu sebentar',
+                    allowOutsideClick: false,
+                    showConfirmButton: false,
+                    didOpen: () => { Swal.showLoading(); }
+                });
+
+                var form = document.getElementById('notifForm');
+                var inputEvent = document.createElement('input');
+                inputEvent.type = 'hidden';
+                inputEvent.name = 'OnInputProcessing';
+                inputEvent.value = 'cek_equipment';
+                form.appendChild(inputEvent);
+                form.submit();
+
+            }).catch(error => { console.error("Gagal menghentikan scanner.", error); });
+        }
+
+        function onScanFailure(error) {}
+
+        function stopScanner() {
+            if (html5QrCode) {
+                html5QrCode.stop().then(() => {
+                    var modal = document.getElementById('scanner-modal');
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }).catch(err => { console.error(err); });
+            }
+        }
+
+        // =================================================================
+        // SCRIPT KAMERA & FOTO
+        // =================================================================
+        function selectPhotoSource(index) {
+            Swal.fire({
+                title: 'Pilih Metode Lampiran',
+                text: `Silakan tentukan cara mengambil gambar untuk Foto ${index}:`,
+                icon: 'question',
+                showCancelButton: true,
+                showDenyButton: true,
+                confirmButtonText: '<i class="fas fa-camera mr-1"></i> Kamera Langsung',
+                denyButtonText: '<i class="fas fa-image mr-1"></i> Ambil Dari Galeri',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#3b82f6',
+                denyButtonColor: '#10b981',
+                cancelButtonColor: '#94a3b8',
+                customClass: {
+                    popup: 'rounded-2xl',
+                    confirmButton: 'rounded-lg font-bold py-2.5 px-4',
+                    denyButton: 'rounded-lg font-bold py-2.5 px-4',
+                    cancelButton: 'rounded-lg font-bold py-2.5 px-4'
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    openCamera(index);
+                } else if (result.isDenied) {
+                    document.getElementById('galleryInput' + index).click();
+                }
+            });
+        }
+
+        function openCamera(targetIndex) {
+            currentTargetPhoto = targetIndex;
+            document.getElementById('camSubtitle').innerText = `Ambil gambar kerusakan (Lampiran ${targetIndex})`;
+
+            var modal = document.getElementById('cameraModal');
+            var video = document.getElementById('videoElement');
+            modal.style.display = 'flex';
+
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+                .then(function(stream) {
+                    videoStream = stream;
+                    video.srcObject = stream;
+                })
+                .catch(function(err) {
+                    Swal.fire('Akses Kamera Gagal', 'Tidak dapat mengakses perangkat kamera. Pastikan izin telah diberikan.', 'error');
+                    closeCamera();
+                });
+            }
+        }
+
+        function closeCamera() {
+            document.getElementById('cameraModal').style.display = 'none';
+            if (videoStream) { videoStream.getTracks().forEach(track => track.stop()); }
+        }
+
+        function capturePhotoAct() {
+            var video = document.getElementById('videoElement');
+            var canvas = document.getElementById('canvasElement');
+            var context = canvas.getContext('2d');
+
+            var MAX_WIDTH = 800;
+            var scale = 1;
+            if (video.videoWidth > MAX_WIDTH) {
+                scale = MAX_WIDTH / video.videoWidth;
+            }
+
+            canvas.width = video.videoWidth * scale;
+            canvas.height = video.videoHeight * scale;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            var imageDataUrl = canvas.toDataURL('image/jpeg', 0.6);
+            var base64Image = imageDataUrl.split(',')[1];
+
+            closeCamera();
+
+            document.getElementById('imgPreview' + currentTargetPhoto).src = imageDataUrl;
+            document.getElementById('imgPreview' + currentTargetPhoto).classList.remove('hidden');
+            document.getElementById('icon' + currentTargetPhoto).classList.add('hidden');
+            document.getElementById('text' + currentTargetPhoto).classList.add('hidden');
+            document.getElementById('btnDel' + currentTargetPhoto).classList.remove('hidden');
+
+            document.getElementById('wo_photo_' + currentTargetPhoto).value = base64Image;
+        }
+
+        function processGalleryImage(input, index) {
+            if (!input.files || !input.files[0]) return;
+
+            Swal.fire({
+                title: 'Memproses Gambar...',
+                html: '<p class="text-sm text-slate-500 mb-2">Sedang mengompresi ukuran file gambar.</p><i class="fas fa-spinner fa-spin fa-2x text-emerald-500"></i>',
+                allowOutsideClick: false, showConfirmButton: false, customClass: { popup: 'rounded-2xl' }
+            });
+
+            try {
+                const file = input.files[0];
+                if (!file.type.startsWith('image/')) {
+                    throw new Error('File yang Anda pilih bukan format gambar (JPEG/PNG) yang valid.');
+                }
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const img = new Image();
+                        img.onload = function() {
+                            try {
+                                const canvas = document.createElement('canvas');
+                                const context = canvas.getContext('2d');
+
+                                var MAX_WIDTH = 800;
+                                var scale = 1;
+                                if (img.width > MAX_WIDTH) {
+                                    scale = MAX_WIDTH / img.width;
+                                }
+
+                                canvas.width = img.width * scale;
+                                canvas.height = img.height * scale;
+                                context.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                                var imageDataUrl = canvas.toDataURL('image/jpeg', 0.6);
+                                var base64Image = imageDataUrl.split(',')[1];
+
+                                if (!base64Image || base64Image.length === 0) {
+                                    throw new Error('Gagal mengekstrak binary data.');
+                                }
+
+                                document.getElementById('imgPreview' + index).src = imageDataUrl;
+                                document.getElementById('imgPreview' + index).classList.remove('hidden');
+                                document.getElementById('icon' + index).classList.add('hidden');
+                                document.getElementById('text' + index).classList.add('hidden');
+                                document.getElementById('btnDel' + index).classList.remove('hidden');
+
+                                document.getElementById('wo_photo_' + index).value = base64Image;
+                                input.value = '';
+                                Swal.close();
+
+                            } catch (canvasErr) {
+                                handleGalleryError('Kompresi Canvas Gagal: ' + canvasErr.message, input);
+                            }
+                        };
+                        img.onerror = function() { handleGalleryError('File gambar korup/rusak.', input); };
+                        img.src = e.target.result;
+                    } catch (loadErr) { handleGalleryError(loadErr.message, input); }
+                };
+                reader.onerror = function() { handleGalleryError('Gagal membaca storage.', input); };
+                reader.readAsDataURL(file);
+
+            } catch (globalErr) { handleGalleryError(globalErr.message, input); }
+        }
+
+        function handleGalleryError(errorMessage, inputElement) {
+            if (inputElement) inputElement.value = '';
+            Swal.fire({
+                icon: 'error',
+                title: 'Gagal Memuat File',
+                text: errorMessage,
+                confirmButtonColor: '#ef4444',
+                customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-lg font-bold' }
+            });
+        }
+
+        function deletePhoto(index) {
+            document.getElementById('imgPreview' + index).src = '';
+            document.getElementById('imgPreview' + index).classList.add('hidden');
+            document.getElementById('icon' + index).classList.remove('hidden');
+            document.getElementById('text' + index).classList.remove('hidden');
+            document.getElementById('btnDel' + index).classList.add('hidden');
+            document.getElementById('wo_photo_' + index).value = '';
+        }
+
+        // =================================================================
+        // KONFIRMASI & LOADING ANIMASI TOMBOL SUBMIT
+        // =================================================================
+        function switchKategori(kategori) {
+            document.getElementById('kategori_lapor').value = kategori;
+            var tabM = document.getElementById('tabMesin');
+            var tabG = document.getElementById('tabGedung');
+            var secM = document.getElementById('sectionMesin');
+            var secG = document.getElementById('sectionGedung');
+
+            if (kategori === 'GEDUNG') {
+                tabG.className = "py-2.5 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 bg-brand-600 text-white shadow-sm cursor-pointer";
+                tabM.className = "py-2.5 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 bg-transparent text-slate-600 hover:text-slate-800 cursor-pointer";
+                secM.classList.add('hidden');
+                secG.classList.remove('hidden');
+            } else {
+                tabM.className = "py-2.5 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 bg-brand-600 text-white shadow-sm cursor-pointer";
+                tabG.className = "py-2.5 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 bg-transparent text-slate-600 hover:text-slate-800 cursor-pointer";
+                secM.classList.remove('hidden');
+                secG.classList.add('hidden');
+            }
+        }
+
+        function confirmSubmit(e) {
+            e.preventDefault();
+            var form = document.getElementById('notifForm');
+
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            var katVal = document.getElementById('kategori_lapor').value;
+            if (katVal === 'GEDUNG') {
+                var floc = document.getElementById('funct_loc').value;
+                var namaFas = document.getElementById('nama_fasilitas').value;
+                if (!floc || floc.trim() === '') {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Lokasi Belum Dipilih!',
+                        text: 'Silakan pilih Lokasi Area Gedung SAP terlebih dahulu.',
+                        confirmButtonColor: '#059669',
+                        customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg px-6 py-2' }
+                    });
+                    return;
+                }
+                if (!namaFas || namaFas.trim() === '') {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Nama Fasilitas Kosong!',
+                        text: 'Silakan ketik nama fasilitas atau alat yang rusak (contoh: AC Daikin Server).',
+                        confirmButtonColor: '#059669',
+                        customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg px-6 py-2' }
+                    });
+                    return;
+                }
+            } else {
+                var equnrVal = document.getElementById('hidden_equnr').value;
+                if (!equnrVal || equnrVal.trim() === '') {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Data Mesin Kosong!',
+                        text: 'Silakan Scan Barcode Mesin / Equipment terlebih dahulu sebelum mengirim laporan.',
+                        confirmButtonColor: '#059669',
+                        customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg px-6 py-2' }
+                    });
+                    return;
+                }
+            }
+
+            Swal.fire({
+                title: 'Kirim Laporan Kerusakan?',
+                text: "Pastikan data mesin dan penjelasan kerusakan sudah benar. Laporan ini akan diproses ke dalam SAP.",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#059669',
+                cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'Ya, Kirim Laporan',
+                cancelButtonText: 'Batal',
+                customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold' }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    var btn = document.getElementById('btnSubmit');
+                    var icon = document.getElementById('iconSubmit');
+                    var text = document.getElementById('textSubmit');
+
+                    btn.disabled = true;
+                    btn.classList.replace('bg-brand-600', 'bg-brand-400');
+                    btn.classList.replace('hover:bg-brand-700', 'hover:bg-brand-400');
+                    btn.classList.add('cursor-not-allowed');
+
+                    icon.className = 'fas fa-spinner fa-spin';
+                    text.innerText = 'Mengirim Data...';
+
+                    Swal.fire({
+                        title: 'Memproses ke SAP...',
+                        text: 'Mohon tunggu sebentar, sistem sedang membuat Notifikasi M2 dan menyimpan foto.',
+                        allowOutsideClick: false,
+                        showConfirmButton: false,
+                        didOpen: () => { Swal.showLoading(); }
+                    });
+
+                    var hiddenInput = document.createElement('input');
+                    hiddenInput.type = 'hidden';
+                    hiddenInput.name = 'OnInputProcessing';
+                    hiddenInput.value = 'submit_notif';
+                    form.appendChild(hiddenInput);
+
+                    form.submit();
+                }
+            });
+        }
+    </script>
+</body>
+</html>

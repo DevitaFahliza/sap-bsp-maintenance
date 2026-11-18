@@ -70,17 +70,51 @@ IF gv_notif_url IS NOT INITIAL.
   ENDIF.
 
   IF lv_equnr_raw IS NOT INITIAL.
-    SELECT SINGLE iwerk ingrp ppsid INTO (gv_plant, gv_planner_grp, lv_ppsid)
-      FROM v_equi WHERE equnr = lv_equnr_raw AND datbi = '99991231'.
+    SELECT SINGLE iwerk ingrp gewrk
+      INTO (gv_plant, gv_planner_grp, lv_ppsid)
+      FROM v_equi
+      WHERE equnr = lv_equnr_raw AND datbi = '99991231'.
 
     IF lv_ppsid IS NOT INITIAL AND lv_ppsid <> '00000000'.
-      SELECT SINGLE arbpl INTO gv_work_center FROM crhd WHERE objty = 'A' AND objid = lv_ppsid.
+      SELECT SINGLE arbpl INTO gv_work_center
+        FROM crhd
+        WHERE objty = 'A' AND objid = lv_ppsid.
     ENDIF.
   ENDIF.
 
-  IF gv_plant = '3000'. gv_planner_grp = '30'.
-  ELSEIF gv_plant = '2000'. gv_planner_grp = '20'.
-  ELSEIF gv_plant = '1000'. gv_planner_grp = '10'. ENDIF.
+  IF gv_work_center IS INITIAL OR NOT ( gv_work_center CP 'PMKM*' ).
+    IF gv_plant = '1000'. gv_work_center = 'PMKM002'.
+    ELSEIF gv_plant = '2000'. gv_work_center = 'PMKM004'.
+    ELSEIF gv_plant = '3000'. gv_work_center = 'PMKM006'.
+    ELSE. gv_work_center = 'PMKM002'.
+    ENDIF.
+  ENDIF.
+
+  " Fallback jika master equipment di SAP belum diset Planning Plant
+  IF gv_plant IS INITIAL.
+    IF ls_viqmel-iwerk IS NOT INITIAL.
+      gv_plant = ls_viqmel-iwerk.
+    ELSEIF ls_viqmel-swerk IS NOT INITIAL.
+      gv_plant = ls_viqmel-swerk.
+    ENDIF.
+  ENDIF.
+
+  IF gv_plant IS INITIAL AND gv_lokasi IS NOT INITIAL.
+    SELECT SINGLE iwerk FROM iflot INTO gv_plant
+      WHERE tplnr = gv_lokasi.
+  ENDIF.
+
+  IF gv_plant IS INITIAL.
+    gv_plant = lv_active_plant.
+  ENDIF.
+
+  IF gv_plant = '3000'.
+    gv_planner_grp = '30'.
+  ELSEIF gv_plant = '2000'.
+    gv_planner_grp = '20'.
+  ELSEIF gv_plant = '1000'.
+    gv_planner_grp = '10'.
+  ENDIF.
 
   SHIFT gv_notif_url LEFT DELETING LEADING '0'.
 
@@ -101,14 +135,14 @@ ELSE.
         lv_equnr_clean TYPE string,
         lv_display_eq  TYPE string.
 
-  SELECT a~equnr b~eqktx a~tplnr a~iwerk a~ingrp a~ppsid c~invnr d~arbpl
-    INTO TABLE lt_equi
+  SELECT a~equnr, b~eqktx, a~tplnr, a~iwerk, a~ingrp, a~gewrk AS ppsid, c~invnr, d~arbpl
+    INTO CORRESPONDING FIELDS OF TABLE @lt_equi
     FROM v_equi AS a
-    LEFT OUTER JOIN eqkt AS b ON a~equnr = b~equnr AND b~spras = sy-langu
+    LEFT OUTER JOIN eqkt AS b ON a~equnr = b~equnr AND b~spras = @sy-langu
     LEFT OUTER JOIN equi AS c ON a~equnr = c~equnr
-    LEFT OUTER JOIN crhd AS d ON d~objty = 'A' AND d~objid = a~ppsid
+    LEFT OUTER JOIN crhd AS d ON d~objty = 'A' AND d~objid = a~gewrk
     WHERE a~datbi = '99991231'
-      AND a~iwerk = lv_active_plant.
+      AND a~iwerk = @lv_active_plant.
 
   CLEAR gv_equi_options.
 
@@ -118,6 +152,12 @@ ELSE.
 
     IF ls_equi-invnr IS NOT INITIAL. lv_display_eq = ls_equi-invnr.
     ELSE. lv_display_eq = lv_equnr_clean. ENDIF.
+
+    IF ls_equi-arbpl IS INITIAL OR NOT ( ls_equi-arbpl CP 'PMKM*' ).
+      IF ls_equi-iwerk = '2000'. ls_equi-arbpl = 'PMKM004'.
+      ELSEIF ls_equi-iwerk = '3000'. ls_equi-arbpl = 'PMKM006'.
+      ELSE. ls_equi-arbpl = 'PMKM002'. ENDIF.
+    ENDIF.
 
     IF ls_equi-iwerk = '3000'. ls_equi-ingrp = '30'.
     ELSEIF ls_equi-iwerk = '2000'. ls_equi-ingrp = '20'.

@@ -49,6 +49,49 @@ SELECT SINGLE ktext equnr tplnr werks ingpr gstrs qmnum
   INTO (gv_ktext, gv_equnr, gv_tplnr, gv_werks, gv_ingpr, gv_gstrs, gv_qmnum)
   WHERE aufnr = lv_aufnr.
 
+" Normalisasi & Default Planner Group agar tidak kosong dan tampil resmi
+DATA: lv_pln_code TYPE ingrp,
+      lv_pln_inam TYPE innam.
+
+lv_pln_code = gv_ingpr.
+CONDENSE lv_pln_code NO-GAPS.
+
+IF lv_pln_code IS INITIAL.
+  IF gv_werks = '3000'.
+    lv_pln_code = '30'.
+  ELSEIF gv_werks = '2000'.
+    lv_pln_code = '20'.
+  ELSE.
+    lv_pln_code = '10'.
+  ENDIF.
+ENDIF.
+
+CASE lv_pln_code.
+  WHEN '10'. gv_ingpr = '10 - MAINTENANCE KMI 1'.
+  WHEN '20'. gv_ingpr = '20 - MAINTENANCE KMI 2'.
+  WHEN '30'. gv_ingpr = '30 - MAINTENANCE KMI 3'.
+  WHEN '11' OR '21' OR '31'. gv_ingpr = |{ lv_pln_code } - Airmatic Breakdown|.
+  WHEN '12' OR '22' OR '32'. gv_ingpr = |{ lv_pln_code } - Electrical Breakdown|.
+  WHEN '13' OR '23' OR '33'. gv_ingpr = |{ lv_pln_code } - Mechanic Breakdown|.
+  WHEN '14' OR '24' OR '34'. gv_ingpr = |{ lv_pln_code } - Electronic Breakdown|.
+  WHEN '15' OR '25' OR '35'. gv_ingpr = |{ lv_pln_code } - Electrometer Breakdown|.
+  WHEN '16' OR '26' OR '36'. gv_ingpr = |{ lv_pln_code } - Pneumatic Breakdown|.
+  WHEN '17' OR '27' OR '37'. gv_ingpr = |{ lv_pln_code } - Tool Damage Breakdown|.
+  WHEN '18' OR '28' OR '38'. gv_ingpr = |{ lv_pln_code } - Sensor Breakdown|.
+  WHEN OTHERS.
+    IF lv_pln_code IS NOT INITIAL.
+      SELECT SINGLE innam FROM t024i INTO lv_pln_inam
+        WHERE iwerk = gv_werks AND ingrp = lv_pln_code.
+      IF sy-subrc = 0 AND lv_pln_inam IS NOT INITIAL.
+        gv_ingpr = |{ lv_pln_code } - { lv_pln_inam }|.
+      ELSE.
+        gv_ingpr = |{ lv_pln_code } - Maintenance|.
+      ENDIF.
+    ELSE.
+      gv_ingpr = '-'.
+    ENDIF.
+ENDCASE.
+
 IF gv_gstrs IS NOT INITIAL AND gv_gstrs <> '00000000'.
   gv_gstrs_html = |{ gv_gstrs(4) }-{ gv_gstrs+4(2) }-{ gv_gstrs+6(2) }|.
 ELSE.
@@ -107,14 +150,44 @@ ENDLOOP.
 * 3. TIMELINE SUPER LENGKAP: BACA STATUS DARI AUFK, JCDS, AFRU, & JEST
 * =================================================================
 CLEAR gt_history.
-DATA: ls_hist TYPE ty_history,
-      lv_erdat TYPE aufk-erdat, lv_erfzeit TYPE aufk-erfzeit, lv_ernam TYPE aufk-ernam, lv_idat2 TYPE aufk-idat2, lv_objnr TYPE aufk-objnr.
+DATA: ls_hist       TYPE ty_history,
+      lv_erdat      TYPE aufk-erdat,
+      lv_erfzeit    TYPE aufk-erfzeit,
+      lv_ernam      TYPE aufk-ernam,
+      lv_idat2      TYPE aufk-idat2,
+      lv_objnr      TYPE aufk-objnr,
+      lv_qmnum_sap  TYPE qmnum,
+      lv_qmdat      TYPE qmel-qmdat,
+      lv_mzeit      TYPE qmel-mzeit,
+      lv_qmnam      TYPE qmel-qmnam,
+      lv_qmel_ernam TYPE qmel-ernam.
+
+IF gv_qmnum IS NOT INITIAL.
+  lv_qmnum_sap = gv_qmnum.
+  CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_qmnum_sap IMPORTING output = lv_qmnum_sap.
+  SELECT SINGLE qmdat mzeit qmnam ernam FROM qmel INTO (lv_qmdat, lv_mzeit, lv_qmnam, lv_qmel_ernam) WHERE qmnum = lv_qmnum_sap.
+  IF sy-subrc = 0.
+    CLEAR ls_hist.
+    ls_hist-sort_date   = lv_qmdat.
+    ls_hist-sort_time   = lv_mzeit.
+    ls_hist-title       = 'Laporan Kerusakan Dibuat'.
+    ls_hist-status      = 'Reported'.
+    ls_hist-actor       = lv_qmnam.
+    ls_hist-note        = 'Laporan kendala mesin berhasil dicatat di sistem SAP.'.
+    ls_hist-datetime    = |{ lv_qmdat+6(2) }.{ lv_qmdat+4(2) }.{ lv_qmdat(4) } { lv_mzeit(2) }:{ lv_mzeit+2(2) }|.
+    ls_hist-icon        = 'fa-bell'.
+    ls_hist-icon_class  = 'text-purple-500'.
+    ls_hist-badge_class = 'bg-purple-50 text-purple-600 border-purple-200'.
+    APPEND ls_hist TO gt_history.
+  ENDIF.
+ENDIF.
 
 " Ambil Object Number WO
 SELECT SINGLE erdat erfzeit ernam idat2 objnr FROM aufk INTO (lv_erdat, lv_erfzeit, lv_ernam, lv_idat2, lv_objnr) WHERE aufnr = lv_aufnr_clean.
 
 " A. STATUS: CREATED (Dari pembuatan awal)
 IF sy-subrc = 0.
+  CLEAR ls_hist.
   ls_hist-sort_date   = lv_erdat.
   ls_hist-sort_time   = lv_erfzeit.
   ls_hist-title       = 'Work Order Dibuat'.
@@ -291,33 +364,122 @@ DATA: lv_mekanik_name_hist TYPE string,
       lv_req_name_hist     TYPE string,
       lv_actor_upper       TYPE string,
       lv_real_name         TYPE string,
-      lv_qmnam_temp        TYPE qmel-qmnam.
+      lv_clean_qmnam       TYPE string,
+      lv_search_pattern    TYPE string,
+      lv_word1             TYPE string,
+      lv_word2             TYPE string,
+      lv_pernr_temp        TYPE p_pernr,
+      lv_actor_trim        TYPE string.
 
 " A. Tarik Nama Asli Teknisi dari Master Data
 IF gv_pernr IS NOT INITIAL.
   SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_mekanik_name_hist WHERE nik = gv_pernr.
+  IF lv_mekanik_name_hist IS INITIAL.
+    lv_pernr_temp = gv_pernr.
+    CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_pernr_temp IMPORTING output = lv_pernr_temp.
+    SELECT SINGLE ename FROM pa0001 INTO lv_mekanik_name_hist WHERE pernr = lv_pernr_temp AND endda >= sy-datum AND begda <= sy-datum.
+  ENDIF.
 ENDIF.
 
-" B. Tarik Nama Asli Requester (Pelapor Notifikasi)
+" B. Tarik Nama Asli Requester Full Name (Pelapor Notifikasi)
+CLEAR lv_req_name_hist.
 IF gv_qmnum IS NOT INITIAL.
-  " Ambil NIK pelapor dari tabel Notifikasi (QMEL)
-  SELECT SINGLE qmnam FROM qmel INTO lv_qmnam_temp WHERE qmnum = gv_qmnum.
-  IF sy-subrc = 0 AND lv_qmnam_temp IS NOT INITIAL.
-    SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_req_name_hist WHERE nik = lv_qmnam_temp.
-    IF sy-subrc <> 0.
-      lv_req_name_hist = lv_qmnam_temp. " Fallback ke NIK jika nama tidak ada
+  " 1. Cek apakah ERNAM (Creator Notifikasi) adalah NIK user yang terdaftar
+  IF lv_qmel_ernam IS NOT INITIAL AND lv_qmel_ernam <> 'SVC_MAINT' AND lv_qmel_ernam <> 'AUTO_EMAIL' AND lv_qmel_ernam <> 'BASIS'.
+    SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_req_name_hist WHERE nik = lv_qmel_ernam.
+    IF lv_req_name_hist IS INITIAL.
+      lv_pernr_temp = lv_qmel_ernam.
+      CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_pernr_temp IMPORTING output = lv_pernr_temp.
+      SELECT SINGLE ename FROM pa0001 INTO lv_req_name_hist WHERE pernr = lv_pernr_temp AND endda >= sy-datum AND begda <= sy-datum.
+    ENDIF.
+  ENDIF.
+
+  " 2. Jika belum ketemu, cek apakah QMNAM adalah angka NIK
+  IF lv_req_name_hist IS INITIAL AND lv_qmnam IS NOT INITIAL.
+    lv_clean_qmnam = lv_qmnam.
+    CONDENSE lv_clean_qmnam.
+    IF lv_clean_qmnam CO '0123456789'.
+      SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_req_name_hist WHERE nik = lv_clean_qmnam.
+      IF lv_req_name_hist IS INITIAL.
+        lv_pernr_temp = lv_clean_qmnam.
+        CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_pernr_temp IMPORTING output = lv_pernr_temp.
+        SELECT SINGLE ename FROM pa0001 INTO lv_req_name_hist WHERE pernr = lv_pernr_temp AND endda >= sy-datum AND begda <= sy-datum.
+      ENDIF.
+    ENDIF.
+  ENDIF.
+
+  " 3. Jika QMNAM berisi nama terpotong (misal 'Bpk Ragil Ru'), bersihkan sapaan & fuzzy search
+  IF lv_req_name_hist IS INITIAL AND lv_qmnam IS NOT INITIAL.
+    lv_clean_qmnam = lv_qmnam.
+    REPLACE ALL OCCURRENCES OF 'Bpk. '  IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Bpk '   IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Bapak ' IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Ibu '   IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Pak '   IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Mas '   IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Mbak '  IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Sdr. '  IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Sdr '   IN lv_clean_qmnam WITH '' IGNORING CASE.
+    CONDENSE lv_clean_qmnam.
+
+    IF lv_clean_qmnam IS NOT INITIAL.
+      lv_search_pattern = |%{ lv_clean_qmnam }%|.
+      SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_req_name_hist WHERE nama_karyawan LIKE lv_search_pattern.
+      IF lv_req_name_hist IS INITIAL.
+        SELECT SINGLE ename FROM pa0001 INTO lv_req_name_hist WHERE ename LIKE lv_search_pattern AND endda >= sy-datum AND begda <= sy-datum.
+      ENDIF.
+
+      " Jika terpotong di tengah kata kedua (misal 'Ragil Ru'), coba search kata pertama (misal 'Ragil') jika panjang >= 4 huruf
+      IF lv_req_name_hist IS INITIAL AND lv_clean_qmnam CS ' '.
+        SPLIT lv_clean_qmnam AT ' ' INTO lv_word1 lv_word2.
+        IF strlen( lv_word1 ) >= 4.
+          lv_search_pattern = |%{ lv_word1 }%|.
+          SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_req_name_hist WHERE nama_karyawan LIKE lv_search_pattern.
+          IF lv_req_name_hist IS INITIAL.
+            SELECT SINGLE ename FROM pa0001 INTO lv_req_name_hist WHERE ename LIKE lv_search_pattern AND endda >= sy-datum AND begda <= sy-datum.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+  ENDIF.
+
+  " 4. Fallback jika masih belum ketemu
+  IF lv_req_name_hist IS INITIAL.
+    IF lv_qmnam IS NOT INITIAL.
+      lv_req_name_hist = lv_qmnam.
+    ELSE.
+      lv_req_name_hist = 'Requester (User SAP)'.
     ENDIF.
   ENDIF.
 ENDIF.
 
 " C. Looping Translasi Nama Timeline
 LOOP AT gt_history ASSIGNING FIELD-SYMBOL(<fs_hist>).
+  " Status 'Reported' khusus milik Requester Notifikasi
+  IF <fs_hist>-status = 'Reported'.
+    IF lv_req_name_hist IS NOT INITIAL.
+      <fs_hist>-actor = lv_req_name_hist.
+    ELSE.
+      <fs_hist>-actor = 'Requester (User SAP)'.
+    ENDIF.
+    CONTINUE.
+  ENDIF.
+
   lv_actor_upper = <fs_hist>-actor.
   TRANSLATE lv_actor_upper TO UPPER CASE.
 
-  " 1. Coba cari apakah 'actor' ini adalah NIK asli yg terdaftar di ZUSER_MAINT
+  " 1. Coba cari apakah 'actor' ini adalah NIK asli yg terdaftar di ZUSER_MAINT atau PA0001
   CLEAR lv_real_name.
   SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_real_name WHERE nik = <fs_hist>-actor.
+  IF lv_real_name IS INITIAL.
+    lv_actor_trim = <fs_hist>-actor.
+    CONDENSE lv_actor_trim.
+    IF lv_actor_trim IS NOT INITIAL AND lv_actor_trim CO '0123456789'.
+      lv_pernr_temp = lv_actor_trim.
+      CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_pernr_temp IMPORTING output = lv_pernr_temp.
+      SELECT SINGLE ename FROM pa0001 INTO lv_real_name WHERE pernr = lv_pernr_temp AND endda >= sy-datum AND begda <= sy-datum.
+    ENDIF.
+  ENDIF.
 
   IF sy-subrc = 0 AND lv_real_name IS NOT INITIAL.
     " Jika ada di master data, mutlak pakai nama aslinya
@@ -327,14 +489,6 @@ LOOP AT gt_history ASSIGNING FIELD-SYMBOL(<fs_hist>).
     IF lv_actor_upper = 'SVC_MAINT' OR lv_actor_upper = 'AUTO_EMAIL' OR lv_actor_upper = 'BASIS' OR lv_actor_upper IS INITIAL.
 
       CASE <fs_hist>-status.
-        WHEN 'Reported'.
-          " Yang bikin laporan pasti Requester
-          IF lv_req_name_hist IS NOT INITIAL.
-            <fs_hist>-actor = lv_req_name_hist.
-          ELSE.
-            <fs_hist>-actor = 'Requester (User SAP)'.
-          ENDIF.
-
         WHEN 'Created' OR 'Released'.
           " Yang merilis WO pasti Admin
           <fs_hist>-actor = 'Admin Maintenance'.

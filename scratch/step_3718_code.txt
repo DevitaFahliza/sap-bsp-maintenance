@@ -1,0 +1,162 @@
+    navigation->set_parameter( name = 'aufnr' value = gv_aufnr ).
+    navigation->goto_page( 'mekanik_wo_detail.htm' ).
+    RETURN.
+  ENDIF.
+
+* =================================================================
+* EVENT: REASSIGN / OPER TUGAS KE REKAN TEKNISI
+* =================================================================
+ELSEIF lv_event = 'reassign_task'.
+  DATA: lv_target_nik     TYPE string,
+        lv_reassign_note  TYPE string,
+        lv_aufnr_conv     TYPE aufnr,
+        lt_methods        TYPE TABLE OF bapi_alm_order_method,
+        ls_method         TYPE bapi_alm_order_method,
+        lt_operation      TYPE TABLE OF bapi_alm_order_operation,
+        ls_operation      TYPE bapi_alm_order_operation,
+        lt_operation_up   TYPE TABLE OF bapi_alm_order_operation_up,
+        ls_operation_up   TYPE bapi_alm_order_operation_up,
+        lt_return_reass   TYPE TABLE OF bapiret2,
+        ls_return_reass   TYPE bapiret2,
+        lv_target_name    TYPE string,
+        lv_source_name    TYPE string,
+        ls_reass_chat     TYPE zwo_chat,
+        lv_target_sub_end TYPE string,
+        lv_target_p256dh  TYPE string,
+        lv_target_auth    TYPE string.
+
+  lv_target_nik    = request->get_form_field( 'target_nik' ).
+  lv_reassign_note = request->get_form_field( 'reassign_note' ).
+
+  IF lv_target_nik IS INITIAL.
+    gv_message = '⚠️ Silakan pilih rekan teknisi tujuan handover.'.
+    RETURN.
+  ENDIF.
+
+  cl_bsp_server_side_cookie=>get_server_cookie(
+    EXPORTING
+      name                  = 'AUTH_COOKIE'
+      application_name      = runtime->application_name
+      application_namespace = runtime->application_namespace
+      username              = space
+      session_id            = runtime->session_id
+      data_name             = 'USER_NIK'
+    CHANGING
+      data_value            = lv_nik_tek
+  ).
+
+  lv_aufnr_conv = gv_aufnr.
+  CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+    EXPORTING input  = lv_aufnr_conv
+    IMPORTING output = lv_aufnr_conv.
+
+  DATA: lv_nik_8 TYPE pernr_d.
+  lv_nik_8 = lv_target_nik.
+  CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+    EXPORTING input  = lv_nik_8
+    IMPORTING output = lv_nik_8.
+
+  " Ganti Personil Operasi 0010 di SAP ALM
+  CLEAR ls_method.
+  ls_method-refnumber  = '000001'.
+  ls_method-objecttype = 'OPERATION'.
+  ls_method-method     = 'CHANGE'.
+  ls_method-objectkey  = lv_aufnr_conv && '0010'.
+  APPEND ls_method TO lt_methods.
+
+  CLEAR ls_method.
+  ls_method-refnumber  = '000001'.
+  ls_method-objecttype = ''.
+  ls_method-method     = 'SAVE'.
+  ls_method-objectkey  = lv_aufnr_conv.
+  APPEND ls_method TO lt_methods.
+
+  CLEAR ls_operation.
+  ls_operation-activity  = '0010'.
+  ls_operation-person_no = lv_nik_8.
+  APPEND ls_operation TO lt_operation.
+
+  CLEAR ls_operation_up.
+  ls_operation_up-activity  = '0010'.
+  ls_operation_up-person_no = 'X'.
+  APPEND ls_operation_up TO lt_operation_up.
+
+  CALL FUNCTION 'BAPI_ALM_ORDER_MAINTAIN'
+    TABLES
+      it_methods      = lt_methods
+      it_operation    = lt_operation
+      it_operation_up = lt_operation_up
+      return          = lt_return_reass.
+
+  READ TABLE lt_return_reass INTO ls_return_reass WITH KEY type = 'E'.
+
+  IF sy-subrc = 0.
+    gv_message =
+      |⚠️ Gagal mengalihkan tugas! Pesan SAP: { ls_return_reass-message }|.
+  ELSE.
+    CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = 'X'.
+
+    SELECT SINGLE nama_karyawan FROM zuser_maint
+      INTO @lv_source_name WHERE nik = @lv_nik_tek.
+    IF lv_source_name IS INITIAL. lv_source_name = lv_nik_tek. ENDIF.
+
+    SELECT SINGLE nama_karyawan sub_endpoint sub_p256dh sub_auth
+      INTO (lv_target_name, lv_target_sub_end, lv_target_p256dh, lv_target_auth)
+      FROM zuser_maint WHERE nik = lv_target_nik.
+    IF lv_target_name IS INITIAL. lv_target_name = lv_target_nik. ENDIF.
+
+    " Log ke Diskusi WO (ZWO_CHAT)
+    ls_reass_chat-mandt     = sy-mandt.
+    ls_reass_chat-aufnr     = lv_aufnr_conv.
+    ls_reass_chat-timestamp = sy-datum && sy-uzeit.
+    ls_reass_chat-sender    = 'SYSTEM'.
+    ls_reass_chat-role      = 'SYSTEM'.
+    IF lv_reassign_note IS NOT INITIAL.
+      ls_reass_chat-message =
+        |[HANDOVER] Tugas dialihkan oleh { lv_source_name } ke | &&
+        |{ lv_target_name }. Alasan: { lv_reassign_note }|.
+    ELSE.
+      ls_reass_chat-message =
+        |[HANDOVER] Tugas dialihkan oleh { lv_source_name } ke { lv_target_name }.|.
+    ENDIF.
+    MODIFY zwo_chat FROM ls_reass_chat.
+    COMMIT WORK AND WAIT.
+
+    " Tembak Web Push ke Teknisi Baru
+    IF lv_target_sub_end IS NOT INITIAL.
+      DATA: lo_reass_cl TYPE REF TO if_http_client,
+            lv_reass_json TYPE string,
+            lv_wo_num_c TYPE string.
+      lv_wo_num_c = gv_aufnr.
+      SHIFT lv_wo_num_c LEFT DELETING LEADING '0'.
+      CONCATENATE
+        `{`
+        `"endpoint":"` lv_target_sub_end `",`
+        `"p256dh":"` lv_target_p256dh `",`
+        `"auth":"` lv_target_auth `",`
+        `"title":"🔄 Pelimpahan Tugas WO #` lv_wo_num_c `",`
+        `"body":"Anda menerima pengalihan tugas dari ` lv_source_name `. Buka detail untuk mulai pengerjaan.",`
+        `"url":"https://fiori-maintenance.kayumebel.net/` &&
+        `sap/bc/bsp/sap/z_maint_app/mekanik_wo_detail.htm?aufnr=` &&
+        gv_aufnr `"`
+        `}` INTO lv_reass_json.
+
+      CALL METHOD cl_http_client=>create_by_url
+        EXPORTING url = 'http://192.168.254.167:3000/kirim-notif'
+        IMPORTING client = lo_reass_cl
+        EXCEPTIONS OTHERS = 1.
+      IF sy-subrc = 0 AND lo_reass_cl IS BOUND.
+        lo_reass_cl->request->set_method( 'POST' ).
+        lo_reass_cl->request->set_content_type( 'application/json' ).
+        lo_reass_cl->request->set_cdata( lv_reass_json ).
+        CALL METHOD lo_reass_cl->send EXPORTING timeout = 2 EXCEPTIONS OTHERS = 1.
+        IF sy-subrc = 0. CALL METHOD lo_reass_cl->receive EXCEPTIONS OTHERS = 1. ENDIF.
+        lo_reass_cl->close( ).
+      ENDIF.
+    ENDIF.
+
+    navigation->set_parameter( name = 'aufnr' value = gv_aufnr ).
+    navigation->goto_page( 'mekanik_wo_detail.htm' ).
+    RETURN.
+  ENDIF.
+ENDIF.

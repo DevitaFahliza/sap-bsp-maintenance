@@ -1,0 +1,35 @@
+196: gv_message = '⚠️ Anda tidak memiliki otorisasi untuk mengklaim pekerjaan di Plant ini.'.
+197: RETURN.
+198: ENDIF.
+199: ENDIF.
+200: 
+201: IF lv_c_my_nik = '10008976'.
+202: IF lv_claim_n_unit <> 'MOCKUP' AND lv_claim_n_unit <> 'LOBBY' AND lv_claim_n_unit <> 'GENERAL'.
+203: gv_message = '⚠️ Maaf, tugas ini adalah milik unit lain dan tidak dapat Anda klaim.'.
+204: RETURN.
+205: ENDIF.
+206: ELSEIF lv_claim_my_unit IS INITIAL OR lv_claim_n_unit IS INITIAL
+207: OR lv_claim_my_unit <> lv_claim_n_unit.
+208: gv_message = '⚠️ Maaf, tugas ini adalah milik unit lain dan tidak dapat Anda klaim.'.
+209: RETURN.
+210: ENDIF.
+211: 
+212: " b. Work Center dari Master Equipment (GEWRK Maintenance, BUKAN PPSID Produksi!)
+213: IF ls_viqmel-equnr IS NOT INITIAL.
+214: DATA: lv_v_plant TYPE werks_d, lv_v_pln TYPE ingrp, lv_v_gewrk TYPE gewrk.
+215: SELECT SINGLE iwerk ingrp gewrk INTO (lv_v_plant, lv_v_pln, lv_v_gewrk)
+216: FROM v_equi WHERE equnr = ls_viqmel-equnr AND datbi = '99991231'.
+217: 
+218: IF lv_v_plant IS NOT INITIAL. lv_plant = lv_v_plant. ENDIF.
+219: IF lv_v_pln IS NOT INITIAL. lv_planner_grp = lv_v_pln. ENDIF.
+220: 
+221: IF lv_v_gewrk IS NOT INITIAL AND lv_v_gewrk <> '00000000'.
+222: SELECT SINGLE arbpl INTO lv_work_center
+223: FROM crhd WHERE objty = 'A' AND objid = lv_v_gewrk.
+224: ENDIF.
+225: ENDIF.
+226: 
+227: IF lv_plant IS INITIAL. lv_plant = '1000'. ENDIF.
+228: 
+229: IF lv_planner_grp IS INITIAL.
+230: IF lv_plant = '3000'. lv_planner_grp = '30'.

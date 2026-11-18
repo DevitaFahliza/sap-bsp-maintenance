@@ -97,17 +97,40 @@ IF lv_event = 'send_chat'.
           `}` INTO lv_json_payload.
 
         CALL METHOD cl_http_client=>create_by_url
-          EXPORTING url = 'http://192.168.254.167:3000/kirim-notif'
-          IMPORTING client = lo_client.
+          EXPORTING url    = 'http://192.168.254.167:3000/kirim-notif'
+          IMPORTING client = lo_client
+          EXCEPTIONS
+            argument_not_found = 1
+            plugin_not_active  = 2
+            internal_error     = 3
+            OTHERS             = 4.
 
-        lo_client->request->set_method( 'POST' ).
-        lo_client->request->set_content_type( 'application/json' ).
-        lo_client->request->set_cdata( lv_json_payload ).
+        IF sy-subrc = 0 AND lo_client IS BOUND.
+          lo_client->request->set_method( 'POST' ).
+          lo_client->request->set_content_type( 'application/json' ).
+          lo_client->request->set_cdata( lv_json_payload ).
 
-        lo_client->send( ).
-        lo_client->receive( ).
-        lo_client->close( ).
-      ENDIF.
+          CALL METHOD lo_client->send
+            EXPORTING
+              timeout                    = 2
+            EXCEPTIONS
+              http_communication_failure = 1
+              http_invalid_state         = 2
+              http_processing_failed     = 3
+              http_invalid_timeout       = 4
+              OTHERS                     = 5.
+
+          IF sy-subrc = 0.
+            CALL METHOD lo_client->receive
+              EXCEPTIONS
+                http_communication_failure = 1
+                http_invalid_state         = 2
+                http_processing_failed     = 3
+                OTHERS                     = 4.
+          ENDIF.
+
+          lo_client->close( ).
+        ENDIF.
     ENDIF.
 
     " REFRESH ADMIN PAGE

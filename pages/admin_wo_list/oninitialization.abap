@@ -45,7 +45,15 @@ TYPES: BEGIN OF ty_afko_sec,
 TYPES: BEGIN OF ty_resb_sec,
          rsnum TYPE resb-rsnum,
          rspos TYPE resb-rspos,
+         banfn TYPE resb-banfn,
+         xloek TYPE resb-xloek,
        END OF ty_resb_sec.
+
+TYPES: BEGIN OF ty_ebkn_sec,
+         aufnr TYPE ebkn-aufnr,
+         banfn TYPE ebkn-banfn,
+         loekz TYPE ebkn-loekz,
+       END OF ty_ebkn_sec.
 
 TYPES: BEGIN OF ty_pa0002,
          pernr TYPE pa0002-pernr,
@@ -140,6 +148,9 @@ IF lv_action = 'get_data'.
   lv_start_val    = request->get_form_field( 'filter_start' ).
   lv_end_val      = request->get_form_field( 'filter_end' ).
   gv_search_query = request->get_form_field( 'server_search' ).
+  IF gv_search_query IS INITIAL.
+    gv_search_query = request->get_form_field( 'search' ).
+  ENDIF.
 
   IF lv_start_val IS NOT INITIAL AND lv_end_val IS NOT INITIAL.
     lv_temp_start = lv_start_val.
@@ -161,15 +172,16 @@ IF lv_action = 'get_data'.
         WHERE a~auart IN ('Z001', 'Z002', 'Z004')
           AND a~werks = @lv_active_plant
           AND a~erdat BETWEEN @lv_sap_start AND @lv_sap_end
-          AND EXISTS ( SELECT 1 FROM afvc AS b WHERE b~aufpl = a~aufpl AND b~pernr <> @space AND b~pernr <> '00000000' )
+          AND EXISTS ( SELECT 1 FROM afvc AS b
+                         WHERE b~aufpl = a~aufpl AND b~pernr <> @space AND b~pernr <> '00000000' )
           AND ( a~aufnr LIKE @lv_search_pattern OR a~ktext LIKE @lv_search_pattern OR a~equnr LIKE @lv_search_pattern )
         ORDER BY a~erdat DESCENDING, a~aufnr DESCENDING.
     ELSE.
       SELECT * FROM viaufks AS a INTO TABLE @gt_wo UP TO 500 ROWS
         WHERE a~auart IN ('Z001', 'Z002', 'Z004')
           AND a~werks = @lv_active_plant
-          AND a~erdat >= @lv_start_year
-          AND EXISTS ( SELECT 1 FROM afvc AS b WHERE b~aufpl = a~aufpl AND b~pernr <> @space AND b~pernr <> '00000000' )
+          AND EXISTS ( SELECT 1 FROM afvc AS b
+                         WHERE b~aufpl = a~aufpl AND b~pernr <> @space AND b~pernr <> '00000000' )
           AND ( a~aufnr LIKE @lv_search_pattern OR a~ktext LIKE @lv_search_pattern OR a~equnr LIKE @lv_search_pattern )
         ORDER BY a~erdat DESCENDING, a~aufnr DESCENDING.
     ENDIF.
@@ -220,6 +232,7 @@ IF lv_action = 'get_data'.
         lt_afvc_db TYPE TABLE OF ty_afvc_sec,
         lt_afko_db TYPE TABLE OF ty_afko_sec,
         lt_resb_db TYPE TABLE OF ty_resb_sec,
+        lt_ebkn_db TYPE TABLE OF ty_ebkn_sec,
         lt_pa_db   TYPE TABLE OF ty_pa0002.
 
   IF lt_aufnr_keys IS NOT INITIAL.
@@ -242,8 +255,37 @@ IF lv_action = 'get_data'.
   ENDIF.
 
   IF lt_afko_db IS NOT INITIAL.
-    SELECT rsnum, rspos FROM resb INTO CORRESPONDING FIELDS OF TABLE @lt_resb_db
+    SELECT rsnum, rspos, banfn, xloek FROM resb INTO CORRESPONDING FIELDS OF TABLE @lt_resb_db
       FOR ALL ENTRIES IN @lt_afko_db WHERE rsnum = @lt_afko_db-rsnum.
+  ENDIF.
+
+  IF lt_aufnr_keys IS NOT INITIAL.
+    SELECT aufnr, banfn, loekz FROM ebkn INTO CORRESPONDING FIELDS OF TABLE @lt_ebkn_db
+      FOR ALL ENTRIES IN @lt_aufnr_keys WHERE aufnr = @lt_aufnr_keys-aufnr AND loekz = @space.
+  ENDIF.
+
+  TYPES: BEGIN OF ty_afru_txt_adm,
+           aufnr TYPE afru-aufnr,
+           aueru TYPE afru-aueru,
+           ltxa1 TYPE afru-ltxa1,
+         END OF ty_afru_txt_adm.
+  DATA: lt_afru_db_adm TYPE HASHED TABLE OF ty_afru_txt_adm WITH UNIQUE KEY aufnr,
+        lt_afru_raw_a  TYPE TABLE OF ty_afru_txt_adm,
+        ls_afru_raw_a  TYPE ty_afru_txt_adm,
+        lt_breakd_sub  TYPE HASHED TABLE OF ty_aufnr_key WITH UNIQUE KEY aufnr.
+
+  IF lt_aufnr_keys IS NOT INITIAL.
+    SELECT aufnr, aueru, ltxa1 FROM afru INTO TABLE @lt_afru_raw_a
+      FOR ALL ENTRIES IN @lt_aufnr_keys
+      WHERE aufnr = @lt_aufnr_keys-aufnr AND stokz = @space.
+    SORT lt_afru_raw_a BY aufnr.
+    LOOP AT lt_afru_raw_a INTO ls_afru_raw_a.
+      INSERT ls_afru_raw_a INTO TABLE lt_afru_db_adm.
+    ENDLOOP.
+
+    SELECT aufnr FROM zmaint_wo_breakd INTO TABLE @lt_breakd_sub
+      FOR ALL ENTRIES IN @lt_aufnr_keys
+      WHERE aufnr = @lt_aufnr_keys-aufnr.
   ENDIF.
 
   DATA: lt_pa_keys TYPE TABLE OF ty_pa0002,
@@ -260,6 +302,12 @@ IF lv_action = 'get_data'.
   ENDIF.
 
   " BULK FETCH STATUS TEXT (GANTIKAN CALL FUNCTION STATUS_TEXT_EDIT KILAT 100x LIPAT)
+  DATA: lv_langu_stat TYPE spras.
+  lv_langu_stat = sy-langu.
+  IF lv_langu_stat <> 'E' AND lv_langu_stat <> 'D'.
+    lv_langu_stat = 'E'.
+  ENDIF.
+
   DATA: lt_sys_txt    TYPE TABLE OF ty_stat_txt,
         lt_usr_txt    TYPE TABLE OF ty_stat_txt,
         lt_status_map TYPE SORTED TABLE OF ty_status_map WITH UNIQUE KEY objnr.
@@ -267,7 +315,7 @@ IF lv_action = 'get_data'.
   IF lt_objnr_all IS NOT INITIAL.
     SELECT j~objnr, t~txt04
       FROM jest AS j
-      INNER JOIN tj02t AS t ON t~istat = j~stat AND t~spras = @sy-langu
+      INNER JOIN tj02t AS t ON t~istat = j~stat AND t~spras = @lv_langu_stat
       INTO TABLE @lt_sys_txt
       FOR ALL ENTRIES IN @lt_objnr_all
       WHERE j~objnr = @lt_objnr_all-objnr
@@ -277,7 +325,8 @@ IF lv_action = 'get_data'.
     SELECT j~objnr, tt~txt04
       FROM jest AS j
       INNER JOIN jsto AS o ON o~objnr = j~objnr
-      INNER JOIN tj30t AS tt ON tt~stsma = o~stsma AND tt~estat = j~stat AND tt~spras = @sy-langu
+      INNER JOIN tj30t AS tt ON tt~stsma = o~stsma AND tt~estat = j~stat
+                            AND tt~spras = @lv_langu_stat
       INTO TABLE @lt_usr_txt
       FOR ALL ENTRIES IN @lt_objnr_all
       WHERE j~objnr = @lt_objnr_all-objnr
@@ -318,6 +367,7 @@ IF lv_action = 'get_data'.
         lt_idx_eqkt TYPE SORTED TABLE OF ty_eqkt_sec WITH UNIQUE KEY equnr,
         lt_idx_afko TYPE SORTED TABLE OF ty_afko_sec WITH UNIQUE KEY aufnr,
         lt_idx_resb TYPE SORTED TABLE OF ty_resb_sec WITH NON-UNIQUE KEY rsnum,
+        lt_idx_ebkn TYPE SORTED TABLE OF ty_ebkn_sec WITH NON-UNIQUE KEY aufnr,
         lt_idx_afvc TYPE SORTED TABLE OF ty_afvc_sec WITH NON-UNIQUE KEY aufpl,
         lt_idx_pa   TYPE SORTED TABLE OF ty_pa0002 WITH UNIQUE KEY pernr.
 
@@ -326,6 +376,7 @@ IF lv_action = 'get_data'.
   lt_idx_eqkt = lt_eqkt_db.
   lt_idx_afko = lt_afko_db.
   lt_idx_resb = lt_resb_db.
+  lt_idx_ebkn = lt_ebkn_db.
   lt_idx_afvc = lt_afvc_db.
   lt_idx_pa   = lt_pa_db.
 
@@ -342,12 +393,16 @@ IF lv_action = 'get_data'.
         lv_ktext_upper    TYPE string,
         lv_pernr_check    TYPE afvc-pernr,
         lv_mekanik_list   TYPE string,
+        lv_pr_banfn       TYPE string,
+        ls_afko_c         TYPE ty_afko_sec,
         lv_tipe_teks      TYPE string,
         lv_tipe_color     TYPE string,
         lv_tipe_icon      TYPE string,
         lv_kategori       TYPE string,
         lv_row_json       TYPE string,
         lt_json_rows      TYPE TABLE OF string,
+        lt_json_active    TYPE TABLE OF string,
+        lt_json_future    TYPE TABLE OF string,
         lv_data_final     TYPE string,
         lv_tech_final     TYPE string,
         lv_json_output    TYPE string.
@@ -430,20 +485,79 @@ IF lv_action = 'get_data'.
     ENDLOOP.
 
     DATA(lv_has_part_adm) = SPACE.
-    READ TABLE lt_idx_afko INTO DATA(ls_afko_c) WITH KEY aufnr = lv_aufnr_clean.
-    IF sy-subrc = 0 AND ls_afko_c-rsnum IS NOT INITIAL.
+    CLEAR: lv_pr_banfn, ls_afko_c.
+    READ TABLE lt_idx_afko INTO ls_afko_c WITH KEY aufnr = <fs_wo>-aufnr.
+    IF sy-subrc <> 0.
+      READ TABLE lt_idx_afko INTO ls_afko_c WITH KEY aufnr = lv_aufnr_clean.
+    ENDIF.
+
+    IF ls_afko_c-rsnum IS NOT INITIAL.
       READ TABLE lt_idx_resb TRANSPORTING NO FIELDS WITH KEY rsnum = ls_afko_c-rsnum.
       IF sy-subrc = 0. lv_has_part_adm = 'X'. ENDIF.
+
+      " Ambil nomor Purchase Request (PR) dari komponen RESB
+      LOOP AT lt_idx_resb INTO DATA(ls_resb_row) WHERE rsnum = ls_afko_c-rsnum.
+        IF ls_resb_row-banfn IS NOT INITIAL AND ls_resb_row-xloek = space.
+          lv_pr_banfn = ls_resb_row-banfn.
+          SHIFT lv_pr_banfn LEFT DELETING LEADING '0'.
+          CONDENSE lv_pr_banfn NO-GAPS.
+          EXIT.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+
+    " Jika belum ditemukan di RESB, cari dari EBKN (Account Assignment Purchase Requisition)
+    IF lv_pr_banfn IS INITIAL.
+      LOOP AT lt_idx_ebkn INTO DATA(ls_ebkn_row) WHERE aufnr = <fs_wo>-aufnr.
+        IF ls_ebkn_row-banfn IS NOT INITIAL AND ls_ebkn_row-loekz = space.
+          lv_pr_banfn = ls_ebkn_row-banfn.
+          SHIFT lv_pr_banfn LEFT DELETING LEADING '0'.
+          CONDENSE lv_pr_banfn NO-GAPS.
+          EXIT.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+
+    DATA: lv_is_submitted TYPE abap_bool.
+    lv_is_submitted = abap_false.
+
+    " Cek apakah teknisi sudah submit selesai (ZMAINT_WO_BREAKD atau AFRU aueru = X / SELESAI)
+    READ TABLE lt_breakd_sub TRANSPORTING NO FIELDS WITH TABLE KEY aufnr = <fs_wo>-aufnr.
+    IF sy-subrc = 0.
+      lv_is_submitted = abap_true.
+    ELSE.
+      READ TABLE lt_breakd_sub TRANSPORTING NO FIELDS WITH TABLE KEY aufnr = lv_aufnr_clean.
+      IF sy-subrc = 0.
+        lv_is_submitted = abap_true.
+      ENDIF.
+    ENDIF.
+
+    DATA(ls_afru_find) = VALUE ty_afru_txt_adm( ).
+    READ TABLE lt_afru_db_adm INTO ls_afru_find WITH TABLE KEY aufnr = <fs_wo>-aufnr.
+    IF sy-subrc <> 0.
+      READ TABLE lt_afru_db_adm INTO ls_afru_find WITH TABLE KEY aufnr = lv_aufnr_clean.
+    ENDIF.
+
+    IF lv_is_submitted = abap_false AND ls_afru_find-aufnr IS NOT INITIAL.
+      DATA(lv_afru_txt_u) = ls_afru_find-ltxa1.
+      TRANSLATE lv_afru_txt_u TO UPPER CASE.
+      IF ls_afru_find-aueru = 'X' OR lv_afru_txt_u CS 'SELESAI' OR lv_afru_txt_u CS 'COMPLETED'.
+        lv_is_submitted = abap_true.
+      ENDIF.
     ENDIF.
 
     IF <fs_wo>-idat2 IS NOT INITIAL AND <fs_wo>-idat2 <> '00000000'.
       lv_frontend_state = 'TECO'.
     ELSEIF lv_sys_status CS 'TECO'.
       lv_frontend_state = 'TECO'.
-    ELSEIF lv_sys_status CS 'CNF' AND NOT lv_sys_status CS 'PCNF'.
+    ELSEIF ( lv_sys_status CS 'CNF' AND NOT lv_sys_status CS 'PCNF' ) OR lv_is_submitted = abap_true.
       lv_frontend_state = 'MENUNGGU_TECO'.
     ELSEIF lv_user_status CS 'HOLD' OR lv_sys_status CS 'MSPT' OR lv_has_part_adm = 'X'.
-      lv_frontend_state = 'HOLD'.
+      IF ls_afru_find-aufnr IS NOT INITIAL AND ( ls_afru_find-ltxa1 CS 'HOLD-RUN' OR ls_afru_find-ltxa1 CS 'MESIN JALAN' ).
+        lv_frontend_state = 'HOLD_RUN'.
+      ELSE.
+        lv_frontend_state = 'HOLD_STOP'.
+      ENDIF.
     ELSEIF lv_sys_status CS 'PCNF' OR lv_user_status CS 'PROG'.
       lv_frontend_state = 'PROGRESS'.
     ELSE.
@@ -462,12 +576,29 @@ IF lv_action = 'get_data'.
     REPLACE ALL OCCURRENCES OF cl_abap_char_utilities=>newline IN lv_eqktx WITH ` `.
     REPLACE ALL OCCURRENCES OF cl_abap_char_utilities=>horizontal_tab IN lv_eqktx WITH ` `.
 
+    DATA: lv_is_future_prev TYPE c LENGTH 1,
+          lv_gstrs_disp     TYPE string,
+          lv_sort_priority  TYPE c LENGTH 1 VALUE '0'.
+    CLEAR: lv_is_future_prev, lv_gstrs_disp, lv_sort_priority.
+
+    IF <fs_wo>-gstrs IS NOT INITIAL AND <fs_wo>-gstrs <> '00000000'.
+      lv_gstrs_disp = |{ <fs_wo>-gstrs+6(2) }.{ <fs_wo>-gstrs+4(2) }.{ <fs_wo>-gstrs(4) }|.
+    ENDIF.
+
+    IF <fs_wo>-auart = 'Z002' AND <fs_wo>-gstrs IS NOT INITIAL AND <fs_wo>-gstrs > sy-datum.
+      lv_is_future_prev = 'X'.
+      lv_sort_priority  = '1'.
+    ENDIF.
+
     lv_row_json = |\{| &&
                   |"aufnr":"{ <fs_wo>-aufnr }",| &&
                   |"aufnr_clean":"{ lv_aufnr_clean }",| &&
                   |"ktext":"{ <fs_wo>-ktext }",| &&
                   |"erdat_disp":"{ <fs_wo>-erdat+6(2) }.{ <fs_wo>-erdat+4(2) }.{ <fs_wo>-erdat(4) }",| &&
                   |"erfzeit_disp":"{ lv_wo_time(2) }:{ lv_wo_time+2(2) }",| &&
+                  |"gstrs_disp":"{ lv_gstrs_disp }",| &&
+                  |"is_future_prev":"{ lv_is_future_prev }",| &&
+                  |"sort_priority":"{ lv_sort_priority }",| &&
                   |"tipe_teks":"{ lv_tipe_teks }",| &&
                   |"tipe_color":"{ lv_tipe_color }",| &&
                   |"tipe_icon":"{ lv_tipe_icon }",| &&
@@ -477,10 +608,19 @@ IF lv_action = 'get_data'.
                   |"eqktx":"{ lv_eqktx }",| &&
                   |"equnr_clean":"{ lv_equnr_clean }",| &&
                   |"frontend_state":"{ lv_frontend_state }",| &&
-                  |"mekanik_list":"{ lv_mekanik_list }"| &&
+                  |"mekanik_list":"{ lv_mekanik_list }",| &&
+                  |"pr_banfn":"{ lv_pr_banfn }"| &&
                   |\}|.
-    APPEND lv_row_json TO lt_json_rows.
+
+    IF lv_is_future_prev = 'X'.
+      APPEND lv_row_json TO lt_json_future.
+    ELSE.
+      APPEND lv_row_json TO lt_json_active.
+    ENDIF.
   ENDLOOP.
+
+  APPEND LINES OF lt_json_active TO lt_json_rows.
+  APPEND LINES OF lt_json_future TO lt_json_rows.
 
   DATA: lv_d_line TYPE string.
   lv_data_final = '['.

@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Blueprint Pengembangan Sistem Maintenance: Integrasi Pemeliharaan Fasilitas & Gedung (Unified User System)</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 11mm 10mm 11mm 10mm;
+            @bottom-right {
+                content: "Halaman " counter(page);
+                font-size: 7.2pt;
+                color: #64748b;
+                font-family: 'Segoe UI', Arial, sans-serif;
+            }
+        }
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+            color: #0f172a;
+            line-height: 1.35;
+            font-size: 7.4pt;
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+        }
+        .header-box {
+            border-bottom: 2.5px solid #0369a1;
+            padding-bottom: 5px;
+            margin-bottom: 7px;
+        }
+        .doc-classification {
+            font-size: 6.8pt;
+            font-weight: 700;
+            color: #0284c7;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 2px;
+        }
+        .doc-title {
+            font-size: 11.5pt;
+            font-weight: 800;
+            color: #0f172a;
+            margin: 0 0 2px 0;
+            line-height: 1.2;
+            letter-spacing: -0.01em;
+        }
+        .doc-subtitle {
+            font-size: 7.3pt;
+            color: #475569;
+            font-weight: 500;
+            margin: 0;
+        }
+        h2 {
+            font-size: 8.2pt;
+            font-weight: 800;
+            color: #0369a1;
+            border-left: 3.5px solid #0284c7;
+            padding-left: 6px;
+            margin: 8px 0 3px 0;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        h3 {
+            font-size: 7.5pt;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 5px 0 2px 0;
+        }
+        p {
+            margin: 0 0 3.5px 0;
+            text-align: justify;
+        }
+        .highlight-box {
+            background-color: #f0f9ff;
+            border-left: 3.5px solid #0284c7;
+            padding: 4px 7px;
+            border-radius: 0 4px 4px 0;
+            margin: 4px 0;
+            font-size: 7.1pt;
+            line-height: 1.3;
+        }
+        .highlight-box strong {
+            color: #0369a1;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 3.5px 0 5px 0;
+            font-size: 6.7pt;
+        }
+        th, td {
+            border: 1px solid #cbd5e1;
+            padding: 3px 4.5px;
+            text-align: left;
+            vertical-align: middle;
+        }
+        th {
+            background-color: #f1f5f9;
+            color: #1e293b;
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 6.3pt;
+            letter-spacing: 0.03em;
+        }
+        tr:nth-child(even) td {
+            background-color: #f8fafc;
+        }
+        .badge {
+            display: inline-block;
+            padding: 1px 3.5px;
+            border-radius: 2px;
+            font-size: 5.6pt;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+        .badge-green { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .badge-blue { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
+        .badge-amber { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+        .badge-purple { background: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5ff; }
+        .page-break {
+            page-break-before: always;
+        }
+        ul {
+            margin: 2px 0 3.5px 0;
+            padding-left: 12px;
+        }
+        li {
+            margin-bottom: 2px;
+            font-size: 7pt;
+            text-align: justify;
+        }
+
+        /* STYLING UI/UX MOCKUP */
+        .mockup-container {
+            border: 1px solid #cbd5e1;
+            border-radius: 3.5px;
+            background: #ffffff;
+            margin: 3.5px 0 6px 0;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+            overflow: hidden;
+        }
+        .mockup-header {
+            background: #0f172a;
+            color: #ffffff;
+            padding: 3px 5px;
+            font-size: 6.6pt;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .mockup-tag {
+            background: #0284c7;
+            color: #ffffff;
+            padding: 1px 3.5px;
+            border-radius: 2px;
+            font-size: 5.6pt;
+            font-weight: 600;
+        }
+        .mockup-body {
+            padding: 4px 5px;
+            background: #f8fafc;
+        }
+        .ui-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 2.5px;
+            padding: 3.5px 5px;
+            margin-bottom: 2.5px;
+        }
+        .form-label {
+            font-size: 5.8pt;
+            font-weight: 700;
+            color: #475569;
+            text-transform: uppercase;
+            margin-bottom: 1px;
+            display: block;
+        }
+        .form-input-mock {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 2px;
+            padding: 2px 3.5px;
+            font-size: 6.6pt;
+            color: #0f172a;
+            margin-bottom: 2.5px;
+        }
+        .ui-btn-primary {
+            background: #0284c7;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 6pt;
+            padding: 2px 5px;
+            border-radius: 2px;
+            display: inline-block;
+            text-align: center;
+        }
+        .ui-btn-amber {
+            background: #d97706;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 6pt;
+            padding: 2px 5px;
+            border-radius: 2px;
+            display: inline-block;
+            text-align: center;
+        }
+        .ui-btn-green {
+            background: #16a34a;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 6pt;
+            padding: 2px 5px;
+            border-radius: 2px;
+            display: inline-block;
+            text-align: center;
+        }
+        .ui-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3.5px;
+        }
+        .ui-grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 3px;
+        }
+        .stat-card-mock {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 2.5px;
+            padding: 2.5px 3.5px;
+            text-align: center;
+        }
+        .stat-val {
+            font-size: 8.5pt;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .stat-lbl {
+            font-size: 5.3pt;
+            color: #64748b;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        .flow-step {
+            display: flex;
+            margin-bottom: 2.5px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 2.5px;
+            padding: 2.5px 4px;
+        }
+        .step-num {
+            background: #0284c7;
+            color: #ffffff;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 5.8pt;
+            margin-right: 4.5px;
+            flex-shrink: 0;
+        }
+        .step-body h4 {
+            margin: 0 0 1px 0;
+            font-size: 6.8pt;
+            color: #0f172a;
+        }
+        .step-body p {
+            margin: 0;
+            font-size: 6.4pt;
+            color: #475569;
+        }
+        .tab-box-mock {
+            display: flex;
+            gap: 3px;
+            margin-bottom: 3px;
+        }
+        .tab-btn-active {
+            background: #0284c7;
+            color: #ffffff;
+            padding: 2px 5px;
+            border-radius: 2px;
+            font-weight: 700;
+            font-size: 6.3pt;
+        }
+        .tab-btn-inactive {
+            background: #e2e8f0;
+            color: #475569;
+            padding: 2px 5px;
+            border-radius: 2px;
+            font-weight: 600;
+            font-size: 6.3pt;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-box">
+        <div class="doc-classification">Dokumen Rencana Kerja Sistem Informasi</div>
+        <div class="doc-title">CETAK BIRU (BLUEPRINT) PENGEMBANGAN SISTEM MAINTENANCE TERPADU</div>
+        <div class="doc-subtitle">Ekspansi Sistem Maintenance Mesin ke Pemeliharaan Fasilitas & Gedung Pabrik (Model Pengguna Tunggal / User Sama)</div>
+    </div>
+
+    <h2>1. Latar Belakang & Arah Pengembangan Sistem</h2>
+    <p>
+        Aplikasi pemeliharaan yang berjalan saat ini (<strong>Z_MAINT_APP</strong>) dirancang khusus dan saat ini masih <strong>berfokus penuh pada pemeliharaan mesin-mesin produksi</strong> di pabrik (seperti mesin CNC, Sawmill, Woodworking, dan lini mesin lainnya). Semua alur pelaporan, antarmuka layar, dan basis datanya saat ini terkunci untuk membaca nomor serta barcode mesin pabrik.
+    </p>
+    <p>
+        Dalam kenyataan operasional pabrik, pemeliharaan tidak hanya dibutuhkan saat mesin produksi mengalami gangguan (*trouble*), melainkan juga untuk <strong>fasilitas pendukung dan bangunan fisik pabrik (Building Maintenance)</strong>. Contoh kasus nyata adalah ketika AC kantor atau AC ruang server mengalami gangguan, pipa saluran air bocor, atap gudang rusak, atau lampu penerangan padam. Saat ini, sistem belum dapat menampung laporan fasilitas non-mesin tersebut, sehingga pengajuan pembelian suku cadang (seperti kapasitor AC atau freon) harus diinput secara manual melalui SAP GUI backend (<code>IW31</code>).
+    </p>
+    <p>
+        Oleh karena itu, <strong>sistem yang tadinya hanya fokus pada mesin ini dikembangkan agar mampu menangani seluruh siklus pemeliharaan fasilitas gedung secara terpadu</strong>. Karena di lapangan <strong>user pelapor (requester) dan teknisi pelaksana adalah personil yang sama</strong> dengan tim pemeliharaan mesin saat ini, sistem mengadopsi <strong>Arsitektur Pengguna Tunggal Terpadu (Unified Single-User Architecture)</strong>. Karyawan tidak perlu berganti akun atau keluar-masuk sistem (*logout-login*) untuk menangani pekerjaan mesin maupun gedung.
+    </p>
+
+    <div class="highlight-box">
+        <strong>Jaminan Kesinambungan Sistem Lama:</strong> Seluruh alur pelaporan mesin, scan barcode mesin, dan kebiasaan kerja mekanik pabrik yang sudah berjalan saat ini <strong>100% tetap aman, tidak diubah, dan tidak terganggu sama sekali</strong>. Fitur gedung hadir sebagai pelengkap terpadu tanpa menghapus fungsionalitas mesin yang sudah ada.
+    </div>
+
+    <h2>2. Konsep Penerapan Arsitektur: User Sama (Unified Dual-Mode)</h2>
+    <p>
+        Mempertimbangkan efektivitas kerja di mana personil pemeliharaan pabrik merangkap penanganan mesin dan gedung, sistem dirancang dengan prinsip fleksibilitas tinggi:
+    </p>
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 20%;">Peran Pengguna</th>
+                <th style="width: 40%;">Mekanisme Kerja Terpadu (User Sama)</th>
+                <th style="width: 40%;">Manfaat Operasional di Lapangan</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>Akun & Autentikasi (Single Account)</strong></td>
+                <td>Setiap karyawan tetap menggunakan <strong>1 akun NIK yang sama</strong> di tabel <code>ZUSER_MAINT</code>. Tidak ada penambahan username baru di SAP.</td>
+                <td>Karyawan tidak perlu mengingat banyak password dan tidak perlu repot melakukan login berulang kali.</td>
+            </tr>
+            <tr>
+                <td><strong>Layar Pelapor (Requester Form)</strong></td>
+                <td>Di bagian atas formulir pelaporan disediakan tab pilihan cepat: <strong>[ Mesin Produksi ]</strong> (default) dan <strong>[ Fasilitas Gedung ]</strong>.</td>
+                <td>Jika memilih Mesin, muncul kamera scan barcode mesin. Jika memilih Gedung, muncul dropdown Functional Location area gedung.</td>
+            </tr>
+            <tr>
+                <td><strong>Layar Teknisi (Task Board)</strong></td>
+                <td>Seluruh tugas perbaikan mesin maupun gedung tampil dalam satu dasbor terpadu, dibedakan dengan label visual jelas: <span class="badge badge-blue">MESIN</span> dan <span class="badge badge-amber">GEDUNG</span>.</td>
+                <td>Teknisi dapat melihat seluruh prioritas kerja hariannya di satu layar HP, dilengkapi tombol filter cepat jika ingin memisahkan antrean.</td>
+            </tr>
+            <tr>
+                <td><strong>Layar Admin Maintenance</strong></td>
+                <td>Admin memantau antrean laporan masuk dan menerbitkan Work Order dari satu dasbor yang sama, dengan klasifikasi otomatis ke Plant terkait.</td>
+                <td>Sentralisasi kendali pemeliharaan pabrik; tidak ada pekerjaan fasilitas yang terlewat atau tidak terpantau oleh kepala bagian.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>3. Rincian Lengkap Seluruh Fitur Sistem yang Dikembangkan (Feature Breakdown)</h2>
+    <p>
+        Pengembangan modul gedung ini mencakup 9 fitur fungsional utama yang terhubung langsung dengan proses bisnis dan SAP backend:
+    </p>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 22%;">Modul & Nama Fitur</th>
+                <th style="width: 43%;">Cara Kerja Operasional di Sistem</th>
+                <th style="width: 35%;">Manfaat & Nilai Tambah Bagi Pabrik</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>1. Pelaporan Fasilitas Gedung (Notification Z1)</strong></td>
+                <td>Karyawan melapor kerusakan lewat HP dengan memilih area gedung (Functional Location SAP: misal <code>KMI 1-GENERAL</code>), menulis rincian kendala, dan melampirkan foto bukti kondisi fisik.</td>
+                <td>Laporan kerusakan fasilitas langsung tercatat resmi di SAP backend, menghilangkan ketergantungan pada pesan lisan atau chat grup.</td>
+            </tr>
+            <tr>
+                <td><strong>2. Penerbitan Work Order Otomatis (WO Dispatch)</strong></td>
+                <td>Admin memverifikasi laporan masuk dan menerbitkan Work Order digital resmi SAP (tipe <code>Z001</code>). Tiket kerja otomatis mengalir ke dasbor tugas teknisi di lapangan.</td>
+                <td>Instruksi kerja memiliki nomor dokumen resmi di SAP dan penanggung jawab teknisi yang terdata secara transparan.</td>
+            </tr>
+            <tr>
+                <td><strong>3. Cek Stok Gudang Otomatis (Live SAP Stock Check)</strong></td>
+                <td>Saat teknisi memilih material (pipa, stop kontak, lampu, kabel), sistem langsung membaca saldo fisik di gudang pabrik (tabel <code>MARD-LABST</code>). Jika ada (Stok > 0), otomatis dibuat tiket reservasi internal (<code>POSTP = 'L'</code>).</td>
+                <td>Teknisi langsung mengambil barang di gudang tanpa jeda, pekerjaan darurat cepat selesai tanpa birokrasi berbelit.</td>
+            </tr>
+            <tr>
+                <td><strong>4. Integrasi Pengadaan Barang Kosong (Auto PR Purchasing)</strong></td>
+                <td>Jika bahan di gudang kosong (Stok = 0) atau tidak pernah distok (seperti kapasitor AC atau freon), sistem otomatis membentuk Purchase Requisition (PR <code>POSTP = 'N'</code>) ke dasbor Purchasing. Dilengkapi estimasi harga awal (<em>Est. Price</em>).</td>
+                <td>Tim Purchasing dapat langsung memproses pembelian ke toko luar tanpa menunggu teknisi membuat formulir kertas terpisah.</td>
+            </tr>
+            <tr>
+                <td><strong>5. Pelaksanaan & Timer Kerja Lapangan (Mobile Job Sheet)</strong></td>
+                <td>Teknisi menjalankan tiket perbaikan lewat HP menggunakan tombol <em>Start / Pause / Finish</em>. Dilengkapi fitur jeda otomatis saat menunggu kedatangan material dari supplier/toko luar.</td>
+                <td>Waktu pengerjaan tercatat akurat di SAP, dan performa teknisi tidak dinilai lambat saat menunggu pengiriman barang luar.</td>
+            </tr>
+            <tr>
+                <td><strong>6. Verifikasi & Penutupan Resmi SAP (TECO)</strong></td>
+                <td>Setelah perbaikan tuntas dan foto hasil (<em>After</em>) diunggah, Admin memverifikasi hasil kerja dan menutup tiket resmi SAP (<em>Technically Completed / TECO</em>).</td>
+                <td>Seluruh biaya suku cadang dan jam kerja langsung dibukukan secara akurat ke Cost Center gedung/kantor yang bersangkutan.</td>
+            </tr>
+            <tr>
+                <td><strong>7. Manajemen Master Area Gedung (Asset Master)</strong></td>
+                <td>Pusat kendali admin untuk melihat dan memetakan hierarki Functional Location gedung pabrik yang sudah terdaftar di SAP (tabel <code>IFLOT</code>).</td>
+                <td>Data area gedung terstandarisasi dengan data Plant SAP (KMI 1, KMI 2, KMI 3).</td>
+            </tr>
+            <tr>
+                <td><strong>8. Dasbor Monitoring & Evaluasi (Management Viewer)</strong></td>
+                <td>Layar pantauan visual pimpinan yang menampilkan ringkasan status pekerjaan (Pending, In Progress, Selesai), serta rekapitulasi fasilitas yang paling sering rusak.</td>
+                <td>Manajemen memiliki data objektif untuk mengevaluasi kondisi fisik gedung dan menentukan langkah peremajaan aset pabrik.</td>
+            </tr>
+            <tr>
+                <td><strong>9. Audit Trail & Riwayat Terpusat (Facility History)</strong></td>
+                <td>Pencatatan riwayat digital seluruh tindakan perbaikan fasilitas gedung, lengkap dengan tanggal, teknisi pelaksana, dan rincian material yang terpakai.</td>
+                <td>Memenuhi kelengkapan dokumen audit mutu pabrik (ISO), audit keselamatan kerja (K3), dan dasar penyusunan anggaran tahunan.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="page-break"></div>
+
+    <h2>4. Pemanfaatan Data & Tabel Backend SAP (Tanpa Tabel Baru)</h2>
+    <p>
+        Pengembangan ini <strong>tidak memerlukan pembuatan tabel database baru</strong> di SAP SE11, melainkan 100% mendayagunakan struktur tabel dan master data SAP yang sudah ada:
+    </p>
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 25%;">Objek Data SAP</th>
+                <th style="width: 20%;">Nama Tabel SAP</th>
+                <th style="width: 55%;">Penerapan untuk Pemeliharaan Gedung</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>Master Area Fasilitas / Gedung</strong></td>
+                <td><code>IFLOT</code> & <code>IFLOTX</code></td>
+                <td>Mendayagunakan data lokasi fungsional yang sudah terdaftar di SAP: <code>KMI 1-GENERAL</code>, <code>KMI 2-GENERAL</code>, <code>KMI 2-WAREHOUSE</code>, <code>KMI 2-RND</code>, <code>KMI 3-GENERAL</code>, dll.</td>
+            </tr>
+            <tr>
+                <td><strong>Laporan Kerusakan / Notifikasi</strong></td>
+                <td><code>VIQMEL</code></td>
+                <td>Menyimpan tiket laporan keluhan gedung (Notifikasi tipe <code>Z1</code>) lengkap dengan foto kerusakan, teks keluhan, dan pelapor.</td>
+            </tr>
+            <tr>
+                <td><strong>Surat Perintah Kerja (Work Order)</strong></td>
+                <td><code>AUFK</code> / <code>VIAUFKS</code></td>
+                <td>Menyimpan dokumen perintah kerja pemeliharaan gedung (Order Type <code>Z001</code>) lengkap dengan tanggal mulai, status, dan teknisi penanggung jawab.</td>
+            </tr>
+            <tr>
+                <td><strong>Bahan, Sparepart & Estimasi Harga</strong></td>
+                <td><code>RESB</code> & <code>EBAN</code></td>
+                <td>Menyimpan kebutuhan material perbaikan (kategori <code>POSTP = 'L'</code> untuk stok gudang, <code>POSTP = 'N'</code> untuk beli luar / PR Purchasing, lengkap dengan kolom <code>PREIS</code> / Est. Price).</td>
+            </tr>
+            <tr>
+                <td><strong>Otorisasi Pengguna (User Akun)</strong></td>
+                <td><code>ZUSER_MAINT</code></td>
+                <td>Menggunakan akun NIK karyawan eksisting tanpa perlu menambah akun baru di server SAP.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>5. Perbandingan Alur Sistem Baru vs Transaksi Standar SAP Backend (T-Code)</h2>
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 25%;">Aktivitas Pemeliharaan</th>
+                <th style="width: 35%;">Cara Lama (Manual SAP Backend)</th>
+                <th style="width: 40%;">Cara Baru (Web Mobile Terpadu)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>Pelaporan Kerusakan Fasilitas</strong></td>
+                <td>Input transaksi <code>IW21</code> atau lisan/WhatsApp ke teknisi. Sering tidak tercatat resmi di sistem.</td>
+                <td>Cukup buka HP, pilih nama area gedung (misal: Ruang Server), ketik kerusakan, foto bukti. Otomatis masuk SAP backend.</td>
+            </tr>
+            <tr>
+                <td><strong>Penerbitan Work Order</strong></td>
+                <td>Buka transaksi <code>IW31</code> di komputer, ketik kode order <code>Z001</code>, pilih lokasi, dan simpan manual.</td>
+                <td>Admin cukup klik tombol <em>Approve & Create WO</em> di web, dokumen resmi SAP otomatis terbit.</td>
+            </tr>
+            <tr>
+                <td><strong>Pengadaan Sparepart Non-Stock</strong></td>
+                <td>Harus buka tab Components di <code>IW31</code>, isi kode kategori <code>N</code>, isi estimasi harga satu per satu di pop-up purchasing.</td>
+                <td>Teknisi langsung ketik nama barang & estimasi harga di HP saat pengerjaan. Nomor PR Purchasing otomatis terbit seketika.</td>
+            </tr>
+            <tr>
+                <td><strong>Penutupan Pekerjaan</strong></td>
+                <td>Buka transaksi <code>IW32</code>, klik bendera teknis (TECO), input catatan manual di komputer kantor.</td>
+                <td>Teknisi upload foto hasil selesai di HP, Admin klik tombol verifikasi di web. Status SAP langsung TECO otomatis.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>6. Penjelasan Rinci Alur Kerja Operasional (Langkah Demi Langkah)</h2>
+    <div class="flow-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+            <h4>Pelaporan Kerusakan Fasilitas oleh Karyawan (Requester)</h4>
+            <p>Karyawan membuka formulir di HP, memilih tab <strong>[ Fasilitas Gedung ]</strong>, memilih area gedung (misal: <em>KMI 1-GENERAL / Ruang Server</em>), menulis keluhan (misal: <em>AC panas, tidak dingin</em>), mengambil foto bukti, dan mengirim tiket. Sistem membuat Notifikasi resmi di tabel <code>VIQMEL</code>.</p>
+        </div>
+    </div>
+    <div class="flow-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+            <h4>Penerbitan Work Order oleh Admin Maintenance</h4>
+            <p>Admin melihat tiket laporan baru di dasbor web, memverifikasi tingkat kepentingan pekerjaan, menugaskan teknisi pelaksana, dan menekan tombol terbitkan WO. Sistem mengeksekusi pembuatan dokumen Work Order resmi di SAP backend (tabel <code>AUFK</code>).</p>
+        </div>
+    </div>
+    <div class="flow-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+            <h4>Pemeriksaan Lapangan & Pengecekan Bahan Otomatis</h4>
+            <p>Teknisi menerima notifikasi di HP, menekan tombol <strong>Start</strong> di lokasi kerja. Jika membutuhkan penggantian material (misal: stop kontak atau kapasitor), teknisi menginput nama barang. Sistem memeriksa stok gudang: jika ada (Stok > 0) langsung dibuatkan reservasi gudang; jika kosong (Stok = 0) langsung dibuatkan Purchase Requisition (PR non-stock kategori <code>N</code>).</p>
+        </div>
+    </div>
+    <div class="flow-step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+            <h4>Proses Pengadaan oleh Tim Purchasing</h4>
+            <p>Permintaan material non-stock otomatis muncul di dasbor Tim Purchasing (<code>purchasing_dashboard.htm</code>). Selama menunggu barang dibeli dari toko luar, teknisi menekan tombol <strong>Hold/Jeda</strong> sehingga timer kerja berhenti dan performa teknisi tidak dirugikan.</p>
+        </div>
+    </div>
+    <div class="flow-step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+            <h4>Pengerjaan Fisik & Dokumentasi Selesai</h4>
+            <p>Setelah barang tiba, teknisi melanjutkan perbaikan, mengunggah foto bukti hasil pengerjaan (<em>After</em>), menuliskan catatan tindakan teknis, dan menekan tombol <strong>Selesai</strong>.</p>
+        </div>
+    </div>
+    <div class="flow-step">
+        <div class="step-num">6</div>
+        <div class="step-body">
+            <h4>Verifikasi Akhir & Penutupan Resmi SAP (TECO)</h4>
+            <p>Admin memeriksa kesesuaian hasil perbaikan di dasbor. Saat disetujui, sistem otomatis melakukan penutupan status resmi SAP (<em>Technically Completed / TECO</em>) dan membebankan biaya riil ke Cost Center area terkait.</p>
+        </div>
+    </div>
+
+    <div class="page-break"></div>
+
+    <h2>7. Rancangan Lengkap Tampilan Layar Aplikasi (UI/UX Mockups)</h2>
+    <p>
+        Seluruh antarmuka dirancang bersih, modern, dan intuitif mengikuti standar tema visual sistem yang ada:
+    </p>
+
+    <!-- UI 1 & 2 -->
+    <div class="ui-grid-2">
+        <div class="mockup-container">
+            <div class="mockup-header">
+                <span>Layar Formulir Pelaporan (Requester HP)</span>
+                <span class="mockup-tag">Dual-Mode</span>
+            </div>
+            <div class="mockup-body">
+                <div class="tab-box-mock">
+                    <span class="tab-btn-inactive">🏭 Mesin Produksi</span>
+                    <span class="tab-btn-active">🏢 Fasilitas Gedung</span>
+                </div>
+                <div class="ui-card">
+                    <span class="form-label">Plant & Area Fasilitas SAP</span>
+                    <div class="form-input-mock">KMI 1 - GENERAL (Area Kantor & Umum)</div>
+                    <span class="form-label">Rincian Lokasi / Ruangan</span>
+                    <div class="form-input-mock">Ruang Server IT Lantai 2</div>
+                    <span class="form-label">Jenis Masalah / Keluhan</span>
+                    <div class="form-input-mock">AC Tidak Dingin / Suhu Server Naik Panas</div>
+                    <span class="form-label">Lampiran Foto Kerusakan</span>
+                    <div class="form-input-mock">📸 foto_ac_server.jpg [Terlampir]</div>
+                    <div class="ui-btn-primary" style="width: 93%;">Kirim Laporan Kerusakan</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mockup-container">
+            <div class="mockup-header">
+                <span>Layar Antrean Tugas Teknisi (Mobile HP)</span>
+                <span class="mockup-tag">Unified List</span>
+            </div>
+            <div class="mockup-body">
+                <div class="tab-box-mock">
+                    <span class="tab-btn-active">Semua Tugas (4)</span>
+                    <span class="tab-btn-inactive">Mesin (2)</span>
+                    <span class="tab-btn-inactive">Gedung (2)</span>
+                </div>
+                <div class="ui-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge badge-amber">GEDUNG</span>
+                        <span style="font-size: 5.8pt; color: #64748b;">WO #40008892</span>
+                    </div>
+                    <div style="font-weight:700; font-size:6.8pt; margin-top:2px;">Perbaikan AC Ruang Server</div>
+                    <div style="font-size: 6pt; color: #475569;">Lokasi: KMI 1-GENERAL (Server Lt 2)</div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:3px;">
+                        <span class="badge badge-blue">DITUGASKAN</span>
+                        <span class="ui-btn-primary">Buka Lembar Kerja</span>
+                    </div>
+                </div>
+                <div class="ui-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge badge-blue">MESIN</span>
+                        <span style="font-size: 5.8pt; color: #64748b;">WO #40008891</span>
+                    </div>
+                    <div style="font-weight:700; font-size:6.8pt; margin-top:2px;">Penggantian Spindle CNC 02</div>
+                    <div style="font-size: 6pt; color: #475569;">Lokasi: KMI 1-WOODWORKING</div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:3px;">
+                        <span class="badge badge-amber">SEDANG DIKERJAKAN</span>
+                        <span class="ui-btn-primary">Buka Lembar Kerja</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- UI 3 & 4 -->
+    <div class="ui-grid-2">
+        <div class="mockup-container">
+            <div class="mockup-header">
+                <span>Lembar Kerja Pengerjaan & Input Bahan (Teknisi)</span>
+                <span class="mockup-tag">Live Material</span>
+            </div>
+            <div class="mockup-body">
+                <div class="ui-card">
+                    <div style="display:flex; justify-content:space-between;">
+                        <span style="font-weight:700;">WO #40008892 - AC Server</span>
+                        <span style="color:#d97706; font-weight:700;">⏱ 00:24:15</span>
+                    </div>
+                    <div style="display:flex; gap:3px; margin: 3px 0;">
+                        <span class="ui-btn-amber">⏸ Jeda (Tunggu Bahan)</span>
+                        <span class="ui-btn-green">✔ Selesai</span>
+                    </div>
+                    <span class="form-label">Input Kebutuhan Bahan / Pembelian:</span>
+                    <div class="form-input-mock">Kapasitor AC 35uF (Non-Stock / Toko Luar)</div>
+                    <div style="display:flex; gap:3px;">
+                        <div class="form-input-mock" style="width:35%;">Qty: 1 PC</div>
+                        <div class="form-input-mock" style="width:65%;">Est. Price: Rp 150.000</div>
+                    </div>
+                    <div style="font-size: 5.8pt; color:#166534; font-weight:700; background:#dcfce7; padding:2px; border-radius:2px;">
+                        ✔ Otomatis Terhubung ke Dasbor Purchasing (PR Created)
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mockup-container">
+            <div class="mockup-header">
+                <span>Dasbor Pemantauan Admin & Viewer (Komputer)</span>
+                <span class="mockup-tag">Live Control</span>
+            </div>
+            <div class="mockup-body">
+                <div class="ui-grid-4" style="margin-bottom:3px;">
+                    <div class="stat-card-mock"><div class="stat-val" style="color:#0284c7;">14</div><div class="stat-lbl">Total Laporan</div></div>
+                    <div class="stat-card-mock"><div class="stat-val" style="color:#d97706;">5</div><div class="stat-lbl">Dalam Pengerjaan</div></div>
+                    <div class="stat-card-mock"><div class="stat-val" style="color:#dc2626;">2</div><div class="stat-lbl">Tunggu Sparepart</div></div>
+                    <div class="stat-card-mock"><div class="stat-val" style="color:#16a34a;">7</div><div class="stat-lbl">Selesai (TECO)</div></div>
+                </div>
+                <div class="ui-card" style="font-size:6pt;">
+                    <strong>Daftar Pekerjaan Fasilitas Aktif:</strong>
+                    <table style="margin-top:2px;">
+                        <tr><th>No. WO</th><th>Lokasi Gedung</th><th>Kerusakan</th><th>Status</th></tr>
+                        <tr><td>#40008892</td><td>KMI 1 Server</td><td>Perbaikan AC</td><td><span class="badge badge-amber">Tunggu Part</span></td></tr>
+                        <tr><td>#40008895</td><td>KMI 2 Warehouse</td><td>Lampu Gudang Mati</td><td><span class="badge badge-blue">Pengerjaan</span></td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h2>8. Strategi Pelaksanaan Aman di Server Produksi (Zero-Risk Deployment)</h2>
+    <p>
+        Menjamin kelancaran operasional pabrik yang berjalan saat ini adalah prioritas nomor satu. Proses pengembangan modul gedung dilakukan menggunakan metode <strong>Isolasi Berkas Pengujian Mandiri (Standalone Test Pages)</strong> yang telah terbukti aman:
+    </p>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 28%;">Prinsip Keamanan Sistem</th>
+                <th style="width: 72%;">Implementasi Nyata Selama Masa Pengembangan</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>1. Berkas Eksisting 100% Tidak Disentuh</strong></td>
+                <td>Seluruh berkas yang saat ini aktif digunakan operasional pabrik (seperti <code>req_create.htm</code>, <code>admin.htm</code>, <code>mekanik_wo_process.htm</code>, dan <code>sidebar/layout.htm</code>) <strong>sama sekali tidak diedit atau diubah</strong> selama proses pembuatan kode.</td>
+            </tr>
+            <tr>
+                <td><strong>2. Pembuatan Halaman Mandiri Baru (<code>test_*</code>)</strong></td>
+                <td>Fitur baru dibangun pada berkas terpisah di SAP BSP (contoh: <code>test_req_gedung.htm</code>, <code>test_admin_gedung.htm</code>, <code>test_mekanik_gedung.htm</code>) seperti pola pengujian yang biasa dilakukan di SAP.</td>
+            </tr>
+            <tr>
+                <td><strong>3. Pengujian Terisolasi Tanpa Efek Samping</strong></td>
+                <td>Pengembang menguji coba alur sistem secara langsung melalui URL browser atau fitur <em>Test</em> (F8) di SAP GUI. Bila terjadi kesalahan pemrograman (*runtime error/dump*), <strong>pengguna pabrik tidak akan terpengaruh sama sekali</strong> dan tetap bekerja seperti biasa.</td>
+            </tr>
+            <tr>
+                <td><strong>4. Pengalihan Resmi Cepat & Tanpa Risiko</strong></td>
+                <td>Penyatuan ke menu utama pabrik baru dilakukan setelah seluruh fungsionalitas gedung dinyatakan 100% matang, stabil, dan disetujui secara resmi oleh Manajemen.</td>
+            </tr>
+        </tbody>
+    </table>
+
+</body>
+</html>

@@ -28,4 +28,6 @@ GV_STATUS_SYS	TYPE	STRING
 GV_STATUS_USER	TYPE	STRING	
 gv_wc_members_html	TYPE	STRING	
 GV_WORK_CENTER	TYPE	ARBPL	Work Center
-gv_wo_type_desc	TYPE	STRING
+gv_wo_type_desc	TYPE	STRING	
+gv_candidate_opts	TYPE	STRING	
+gv_message	TYPE	STRING

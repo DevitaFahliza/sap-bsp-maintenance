@@ -307,6 +307,31 @@ IF lv_action = 'get_counters'.
         INTO TABLE lt_aufnr_rsnum_map.
     ENDLOOP.
 
+    " AMBIL DATA PENGAJUAN SELESAI DARI ZMAINT_WO_BREAKD & AFRU
+    TYPES: BEGIN OF ty_afru_sub_min,
+             aufnr TYPE afru-aufnr,
+             aueru TYPE afru-aueru,
+             ltxa1 TYPE afru-ltxa1,
+           END OF ty_afru_sub_min.
+    DATA: lt_afru_sub     TYPE HASHED TABLE OF ty_afru_sub_min WITH UNIQUE KEY aufnr,
+          lt_afru_sub_raw TYPE TABLE OF ty_afru_sub_min,
+          ls_afru_s_raw   TYPE ty_afru_sub_min,
+          lt_breakd_sub   TYPE HASHED TABLE OF ty_aufnr_key WITH UNIQUE KEY aufnr.
+
+    IF lt_wo_aufnr_keys IS NOT INITIAL.
+      SELECT aufnr FROM zmaint_wo_breakd INTO TABLE @lt_breakd_sub
+        FOR ALL ENTRIES IN @lt_wo_aufnr_keys
+        WHERE aufnr = @lt_wo_aufnr_keys-aufnr.
+
+      SELECT aufnr, aueru, ltxa1 FROM afru INTO TABLE @lt_afru_sub_raw
+        FOR ALL ENTRIES IN @lt_wo_aufnr_keys
+        WHERE aufnr = @lt_wo_aufnr_keys-aufnr AND stokz = @space.
+      SORT lt_afru_sub_raw BY aufnr.
+      LOOP AT lt_afru_sub_raw INTO ls_afru_s_raw.
+        INSERT ls_afru_s_raw INTO TABLE lt_afru_sub.
+      ENDLOOP.
+    ENDIF.
+
     " BULK FETCH STATUS TEXT
     DATA: lt_sys_txt    TYPE TABLE OF ty_stat_txt,
           lt_usr_txt    TYPE TABLE OF ty_stat_txt,
@@ -317,11 +342,17 @@ IF lv_action = 'get_counters'.
       APPEND VALUE #( objnr = ls_aufk_min-objnr ) TO lt_wo_objnr.
     ENDLOOP.
 
+    DATA: lv_langu_stat TYPE spras.
+    lv_langu_stat = sy-langu.
+    IF lv_langu_stat <> 'E' AND lv_langu_stat <> 'D'.
+      lv_langu_stat = 'E'.
+    ENDIF.
+
     IF lt_wo_objnr IS NOT INITIAL.
 
       SELECT j~objnr, t~txt04
         FROM jest AS j
-        INNER JOIN tj02t AS t ON t~istat = j~stat AND t~spras = @sy-langu
+        INNER JOIN tj02t AS t ON t~istat = j~stat AND t~spras = @lv_langu_stat
         INTO TABLE @lt_sys_txt
         FOR ALL ENTRIES IN @lt_wo_objnr
         WHERE j~objnr = @lt_wo_objnr-objnr
@@ -331,7 +362,8 @@ IF lv_action = 'get_counters'.
       SELECT j~objnr, tt~txt04
         FROM jest AS j
         INNER JOIN jsto AS o ON o~objnr = j~objnr
-        INNER JOIN tj30t AS tt ON tt~stsma = o~stsma AND tt~estat = j~stat AND tt~spras = @sy-langu
+        INNER JOIN tj30t AS tt ON tt~stsma = o~stsma AND tt~estat = j~stat
+                              AND tt~spras = @lv_langu_stat
         INTO TABLE @lt_usr_txt
         FOR ALL ENTRIES IN @lt_wo_objnr
         WHERE j~objnr = @lt_wo_objnr-objnr
@@ -410,12 +442,32 @@ IF lv_action = 'get_counters'.
         ENDIF.
       ENDIF.
 
+      DATA: lv_is_sub_dash TYPE abap_bool.
+      lv_is_sub_dash = abap_false.
+
+      READ TABLE lt_breakd_sub TRANSPORTING NO FIELDS
+        WITH TABLE KEY aufnr = ls_aufk_min-aufnr.
+      IF sy-subrc = 0.
+        lv_is_sub_dash = abap_true.
+      ELSE.
+        READ TABLE lt_afru_sub INTO DATA(ls_asub)
+          WITH TABLE KEY aufnr = ls_aufk_min-aufnr.
+        IF sy-subrc = 0.
+          DATA(lv_asub_note) = ls_asub-ltxa1.
+          TRANSLATE lv_asub_note TO UPPER CASE.
+          IF ls_asub-aueru = 'X' OR lv_asub_note CS 'SELESAI' OR lv_asub_note CS 'COMPLETED'.
+            lv_is_sub_dash = abap_true.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+
       IF ls_aufk_min-idat2 IS NOT INITIAL
          AND ls_aufk_min-idat2 <> '00000000'.
         lv_wo_teco = lv_wo_teco + 1.
       ELSEIF lv_sys_status CS 'TECO'.
         lv_wo_teco = lv_wo_teco + 1.
-      ELSEIF lv_sys_status CS 'CNF' AND NOT lv_sys_status CS 'PCNF'.
+      ELSEIF ( lv_sys_status CS 'CNF' AND NOT lv_sys_status CS 'PCNF' )
+             OR lv_is_sub_dash = abap_true.
         lv_wo_wait = lv_wo_wait + 1.
       ELSEIF lv_user_status CS 'HOLD' OR lv_sys_status CS 'MSPT' OR lv_has_part = 'X'.
         lv_wo_hold = lv_wo_hold + 1.

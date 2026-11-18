@@ -19,6 +19,7 @@
 
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
     <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -130,31 +131,135 @@ margin-bottom: 0.15rem !important; }
                 <div class="flex flex-col sm:flex-row justify-between items-end gap-4 mb-5">
                     <form method="post" action="admin_wo_list.htm" class="flex flex-col sm:flex-row items-start sm:items-end gap-3 m-0 w-full sm:w-auto">
                         <div class="flex flex-col gap-1.5 w-full sm:w-auto">
-                            <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Created Period</label>
-                            <div class="flex items-center bg-slate-50 border border-slate-300 rounded-lg overflow-hidden focus-within:ring-2 ring-brand-500 px-3 w-full sm:w-auto h-[42px]">
-                                <span class="text-slate-400 mr-2"><i class="far fa-calendar-alt"></i></span>
-                                <input type="date" id="filter_start" name="filter_start" value="<%= lv_start_val %>" class="text-xs sm:text-sm font-semibold text-slate-700 outline-none bg-transparent w-full sm:w-32 text-center" required>
-                                <span class="text-slate-400 mx-2">-</span>
-                                <input type="date" id="filter_end" name="filter_end" value="<%= lv_end_val %>" class="text-xs sm:text-sm font-semibold text-slate-700 outline-none bg-transparent w-full sm:w-32 text-center" required>
+                            <label class="text-[10px] font-bold text-slate-500
+                                          uppercase tracking-wide">
+                                Created Period
+                            </label>
+                            <div class="flex items-center bg-white border
+                                        border-slate-300 hover:border-brand-500
+                                        focus-within:border-brand-500
+                                        focus-within:ring-2
+                                        focus-within:ring-brand-100
+                                        rounded-lg shadow-2xs transition-all
+                                        w-full sm:w-auto h-[42px]
+                                        overflow-hidden">
+                                <div class="flex items-center bg-slate-50
+                                            hover:bg-slate-100 border-r
+                                            border-slate-200 px-3 py-2
+                                            h-full transition-colors">
+                                    <i class="far fa-calendar-alt text-brand-600
+                                              mr-2 text-xs"></i>
+                                    <select id="quickPeriodSelect"
+                                            onchange="applyQuickPeriod(this.value)"
+                                            title="Pilih Periode Cepat"
+                                            class="text-xs sm:text-sm
+                                                   font-semibold text-slate-700
+                                                   bg-transparent outline-none
+                                                   cursor-pointer max-w-[150px]
+                                                   truncate">
+                                        <option value="all">
+                                            Semua Tanggal (Default)
+                                        </option>
+                                        <option value="rolling">
+                                            1 Bulan Berjalan
+                                        </option>
+                                        <optgroup label="Pilihan Bulan">
+                                            <option value="m1">Januari</option>
+                                            <option value="m2">Februari</option>
+                                            <option value="m3">Maret</option>
+                                            <option value="m4">April</option>
+                                            <option value="m5">Mei</option>
+                                            <option value="m6">Juni</option>
+                                            <option value="m7">Juli</option>
+                                            <option value="m8">Agustus</option>
+                                            <option value="m9">September</option>
+                                            <option value="m10">Oktober</option>
+                                            <option value="m11">November</option>
+                                            <option value="m12">Desember</option>
+                                        </optgroup>
+                                        <optgroup label="Pilihan Tahun">
+                                            <option value="year">
+                                                1 Tahun (Jan - Des)
+                                            </option>
+                                        </optgroup>
+                                        <option value="custom"
+                                                style="display:none">Kustom</option>
+                                    </select>
+                                </div>
+                                <div class="flex items-center px-2 py-1
+                                            bg-white h-full">
+                                    <input type="date" id="filter_start"
+                                           name="filter_start"
+                                           value="<%= lv_start_val %>"
+                                           onchange="onManualDateChange()"
+                                           title="Tanggal Mulai"
+                                           class="text-xs sm:text-sm
+                                                  font-semibold text-slate-700
+                                                  outline-none bg-transparent
+                                                  w-28 text-center
+                                                  cursor-pointer">
+                                    <span class="text-slate-300 mx-1">-</span>
+                                    <input type="date" id="filter_end"
+                                           name="filter_end"
+                                           value="<%= lv_end_val %>"
+                                           onchange="onManualDateChange()"
+                                           title="Tanggal Akhir"
+                                           class="text-xs sm:text-sm
+                                                  font-semibold text-slate-700
+                                                  outline-none bg-transparent
+                                                  w-28 text-center
+                                                  cursor-pointer">
+                                </div>
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-2 w-full sm:w-auto mt-2 sm:mt-0">
-                            <button type="submit" class="h-[42px] bg-brand-600 hover:bg-brand-700 text-white font-bold px-5 rounded-lg text-sm transition-colors shadow-sm flex-1 sm:flex-none flex justify-center items-center">
+                        <div class="flex items-center gap-2 w-full
+                                    sm:w-auto mt-2 sm:mt-0">
+                            <button type="submit"
+                                    class="h-[42px] bg-brand-600
+                                           hover:bg-brand-700 text-white
+                                           font-bold px-5 rounded-lg text-sm
+                                           transition-colors shadow-sm flex-1
+                                           sm:flex-none flex justify-center
+                                           items-center">
                                 <i class="fas fa-filter mr-1.5"></i> Filter Date
                             </button>
                             <% IF lv_start_val IS NOT INITIAL. %>
-                                <a href="admin_wo_list.htm" class="h-[42px] bg-white hover:bg-slate-100 text-slate-600 font-bold px-4 rounded-lg border border-slate-300 text-sm transition-colors shadow-sm flex-1 sm:flex-none flex justify-center
-items-center">Reset</a>
+                                <a href="admin_wo_list.htm"
+                                   class="h-[42px] bg-white hover:bg-slate-100
+                                          text-slate-600 font-bold px-4
+                                          rounded-lg border border-slate-300
+                                          text-sm transition-colors shadow-sm
+                                          flex-1 sm:flex-none flex
+                                          justify-center items-center">
+                                    Reset
+                                </a>
                             <% ENDIF. %>
                         </div>
                     </form>
 
-                    <% IF lv_user_role = 'ADMINISTRATOR'. %>
-                        <a href="admin_wo_create.htm" class="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2 h-[42px] w-full sm:w-auto">
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                        <button type="button" onclick="exportWoToExcel()"
+                                class="bg-emerald-600 hover:bg-emerald-700 text-white
+                                       px-4 py-2 rounded-lg text-sm
+                                       font-bold shadow-sm
+                                       transition-colors flex items-center
+                                       justify-center gap-2
+                                       h-[42px] w-full sm:w-auto">
+                            <i class="fas fa-file-excel text-base"></i> Export Excel
+                        </button>
+                        <% IF lv_user_role = 'ADMINISTRATOR'. %>
+                        <a href="admin_wo_create.htm"
+                           class="bg-brand-600 hover:bg-brand-700 text-white
+                                  px-5 py-2
+                                  rounded-lg text-sm font-bold
+                                  shadow-sm transition-colors
+                                  flex items-center justify-center gap-2 h-[42px]
+                                  w-full sm:w-auto">
                             <i class="fas fa-plus-circle"></i> Create Work Order
                         </a>
-                    <% ENDIF. %>
+                        <% ENDIF. %>
+                    </div>
                 </div>
 
                 <hr class="border-slate-100 mb-5">
@@ -177,7 +282,9 @@ cursor-pointer">
                             <option value="OUTSTANDING" selected>🟠 Outstanding Only</option>
                             <option value="RELEASED">⚪ Released</option>
                             <option value="PROGRESS">🔵 In Progress</option>
-                            <option value="HOLD">🔴 On Hold</option>
+                            <option value="HOLD">🔴 On Hold (Semua)</option>
+                            <option value="HOLD_STOP">🔴 On Hold (Mesin Mati)</option>
+                            <option value="HOLD_RUN">🟢 On Hold (Mesin Jalan)</option>
                             <option value="MENUNGGU_TECO">🟡 Waiting for TECO</option>
                             <option value="TECO">🟢 TECO (Completed)</option>
                         </select>
@@ -269,10 +376,30 @@ cursor-pointer">
         }
 
         $(document).ready(function() {
+            var urlParams = new URLSearchParams(window.location.search);
+            var searchKeyword = urlParams.get('search') || urlParams.get('server_search') || '';
+            var autoFilter = urlParams.get('autoFilter') || '';
+            var katFilterParam = urlParams.get('katFilter') || '';
+
+            if (searchKeyword) {
+                $('#customSearchBox').val(searchKeyword);
+                $('#statusFilter').val('ALL');
+            }
+            if (autoFilter) {
+                $('#statusFilter').val(autoFilter);
+            }
+            if (katFilterParam) {
+                $('#katFilter').val(decodeURIComponent(katFilterParam));
+            }
+
             var startVal = $('#filter_start').val() || '';
             var endVal = $('#filter_end').val() || '';
             var plantVal = getCookie('ACTIVE_PLANT') || '';
-            var dataUrl = `admin_wo_list.htm?action=get_data&plant=${plantVal}&filter_start=${startVal}&filter_end=${endVal}`;
+            var dataUrl = `admin_wo_list.htm?action=get_data&plant=${plantVal}` +
+                          `&filter_start=${startVal}&filter_end=${endVal}`;
+            if (searchKeyword) {
+                dataUrl += `&server_search=${encodeURIComponent(searchKeyword)}`;
+            }
 
             fetch(dataUrl)
                 .then(response => response.json())
@@ -291,6 +418,9 @@ cursor-pointer">
                         "dom": 'rt<"pt-4 border-t border-slate-200 bg-white flex flex-col sm:flex-row items-center justify-between gap-4"ip>',
                         "pageLength": 10,
                         "ordering": true,
+                        "orderFixed": {
+                            "pre": [[ 9, 'asc' ]]
+                        },
                         "order": [],
                         "info": true,
                         "lengthChange": false,
@@ -314,8 +444,24 @@ cursor-pointer">
                             {
                                 "data": "ktext",
                                 "render": function(data, type, row) {
+                                    var prBadge = '';
+                                    if (row.pr_banfn) {
+                                        prBadge = `<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-md text-xs font-extrabold shadow-sm tracking-wide inline-flex items-center gap-1.5 cursor-default hover:bg-emerald-100 transition-colors" title="Purchase Request Ref: ${row.pr_banfn}">
+                                            <i class="fas fa-file-invoice text-[11px] text-emerald-600"></i> PR: ${row.pr_banfn}
+                                        </span>`;
+                                    }
+                                    var futureBadge = '';
+                                    if (row.is_future_prev === 'X') {
+                                        futureBadge = `<span class="bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-md text-xs font-bold shadow-sm tracking-wide inline-flex items-center gap-1 cursor-default" title="Jadwal Mulai: ${row.gstrs_disp} (Belum Waktunya)">
+                                            <i class="far fa-calendar-alt text-amber-500"></i> Terjadwal: ${row.gstrs_disp}
+                                        </span>`;
+                                    }
                                     return `<a href="admin_wo_detail.htm?aufnr=${row.aufnr_clean}&mode=view" class="text-blue-600 hover:text-blue-800 hover:underline font-extrabold text-[15px] block mb-2 transition-colors">${data}</a>
-                                            <span class="bg-slate-100 text-slate-500 px-2.5 py-1 rounded-md border border-slate-200 text-xs font-extrabold shadow-sm tracking-wide inline-block cursor-default">#${row.aufnr}</span>`;
+                                            <div class="flex items-center flex-wrap gap-1.5">
+                                                <span class="bg-slate-100 text-slate-500 px-2.5 py-1 rounded-md border border-slate-200 text-xs font-extrabold shadow-sm tracking-wide inline-block cursor-default">#${row.aufnr}</span>
+                                                ${prBadge}
+                                                ${futureBadge}
+                                            </div>`;
                                 }
                             },
                             {
@@ -330,9 +476,16 @@ cursor-pointer">
                             {
                                 "data": "tipe_teks",
                                 "render": function(data, type, row) {
-                                    return `<span class="px-2.5 py-1 rounded-md text-[11px] font-extrabold border shadow-sm inline-flex items-center gap-1 ${row.tipe_color}">
-                                                <i class="fas ${row.tipe_icon}"></i> ${data}
-                                            </span>`;
+                                    var futureNotice = '';
+                                    if (row.is_future_prev === 'X') {
+                                        futureNotice = `<span class="text-[10px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded mt-1 inline-flex items-center gap-1"><i class="fas fa-clock text-amber-500"></i> Belum Mulai</span>`;
+                                    }
+                                    return `<div class="flex flex-col items-start">
+                                                <span class="px-2.5 py-1 rounded-md text-[11px] font-extrabold border shadow-sm inline-flex items-center gap-1 ${row.tipe_color}">
+                                                    <i class="fas ${row.tipe_icon}"></i> ${data}
+                                                </span>
+                                                ${futureNotice}
+                                            </div>`;
                                 }
                             },
                             {
@@ -370,7 +523,8 @@ transition-colors inline-flex items-center gap-1.5 shadow-sm">
                                     var badgeClass = 'badge-open'; var statusText = 'Released';
                                     if (data === 'TECO') { badgeClass = 'badge-done'; statusText = 'TECO (Completed)'; }
                                     else if (data === 'MENUNGGU_TECO') { badgeClass = 'badge-wait-teco'; statusText = 'Waiting for TECO'; }
-                                    else if (data === 'HOLD') { badgeClass = 'badge-hold'; statusText = 'On Hold'; }
+                                    else if (data === 'HOLD_RUN') { badgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-300'; statusText = 'On Hold (Mesin Jalan)'; }
+                                    else if (data === 'HOLD_STOP' || data === 'HOLD') { badgeClass = 'badge-hold'; statusText = 'On Hold (Mesin Mati)'; }
                                     else if (data === 'PROGRESS') { badgeClass = 'badge-progress'; statusText = 'In Progress'; }
 
                                     return `<span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 w-max ${badgeClass}">
@@ -421,6 +575,11 @@ text-rose-600 hover:bg-rose-50 font-bold transition-colors"><i class="fas fa-tra
                                     dropdownHTML += `</div></div>`;
                                     return dropdownHTML;
                                 }
+                            },
+                            {
+                                "data": "sort_priority",
+                                "visible": false,
+                                "searchable": false
                             }
                         ]
                     });
@@ -443,6 +602,8 @@ text-rose-600 hover:bg-rose-50 font-bold transition-colors"><i class="fas fa-tra
                         var matchStatus = true;
                         if (statusFilter === 'OUTSTANDING') {
                             matchStatus = (state !== 'TECO');
+                        } else if (statusFilter === 'HOLD') {
+                            matchStatus = (state === 'HOLD' || state === 'HOLD_STOP' || state === 'HOLD_RUN');
                         } else if (statusFilter !== 'ALL') {
                             matchStatus = (state === statusFilter);
                         }
@@ -454,21 +615,24 @@ text-rose-600 hover:bg-rose-50 font-bold transition-colors"><i class="fas fa-tra
                         return matchStatus && matchMekanik && matchKategori && matchTipe;
                     });
 
-                    $('#statusFilter, #mekanikFilter, #katFilter, #tipeFilter').on('change', function() { table.draw(); });
-
-                    const urlParams = new URLSearchParams(window.location.search);
-                    const searchKeyword = urlParams.get('search');
-                    const autoFilter = urlParams.get('autoFilter');
-                    const katFilterParam = urlParams.get('katFilter');
+                    $('#statusFilter, #mekanikFilter, #katFilter, #tipeFilter')
+                        .on('change', function() { table.draw(); });
 
                     if (searchKeyword) {
                         $('#customSearchBox').val(searchKeyword);
                         table.search(searchKeyword);
                     }
-                    if (autoFilter) { $('#statusFilter').val(autoFilter); }
-                    if (katFilterParam) { $('#katFilter').val(decodeURIComponent(katFilterParam)); }
+                    if (autoFilter) {
+                        $('#statusFilter').val(autoFilter);
+                    } else if (searchKeyword) {
+                        $('#statusFilter').val('ALL');
+                    }
+                    if (katFilterParam) {
+                        $('#katFilter').val(decodeURIComponent(katFilterParam));
+                    }
 
-                    setTimeout(function() { table.draw(); }, 200);
+                    window.woDataTable = table;
+                    setTimeout(function() { table.draw(); }, 100);
                 })
                 .catch(error => {
                     console.error("Gagal melakukan client-side fetch data:", error);
@@ -487,6 +651,214 @@ text-rose-600 hover:bg-rose-50 font-bold transition-colors"><i class="fas fa-tra
                 $('.dropdown-menu').addClass('hidden');
             }
         });
+
+                function fmtDateYMD(d) {
+            var y = d.getFullYear();
+            var m = ('0' + (d.getMonth() + 1)).slice(-2);
+            var day = ('0' + d.getDate()).slice(-2);
+            return y + '-' + m + '-' + day;
+        }
+
+        function applyQuickPeriod(val) {
+            if (!val || val === 'custom') return;
+            var fStart = document.getElementById('filter_start');
+            var fEnd = document.getElementById('filter_end');
+            if (!fStart || !fEnd) return;
+
+            if (val === 'all') {
+                fStart.value = '';
+                fEnd.value = '';
+                fStart.form.submit();
+                return;
+            }
+
+            var curYear = new Date().getFullYear();
+            var sStr = '', eStr = '';
+
+            if (val === 'rolling') {
+                var endD = new Date();
+                var startD = new Date();
+                startD.setDate(endD.getDate() - 30);
+                sStr = fmtDateYMD(startD);
+                eStr = fmtDateYMD(endD);
+            } else if (val.indexOf('m') === 0) {
+                var mIdx = parseInt(val.substring(1), 10);
+                var startD = new Date(curYear, mIdx - 1, 1);
+                var endD = new Date(curYear, mIdx, 0);
+                sStr = fmtDateYMD(startD);
+                eStr = fmtDateYMD(endD);
+            } else if (val === 'year') {
+                var startD = new Date(curYear, 0, 1);
+                var endD = new Date(curYear, 11, 31);
+                sStr = fmtDateYMD(startD);
+                eStr = fmtDateYMD(endD);
+            }
+
+            if (sStr && eStr) {
+                fStart.value = sStr;
+                fEnd.value = eStr;
+                fStart.form.submit();
+            }
+        }
+
+        function onManualDateChange() {
+            var sel = document.getElementById('quickPeriodSelect');
+            var fStart = document.getElementById('filter_start');
+            var fEnd = document.getElementById('filter_end');
+            if (!sel) return;
+            if (fStart && fEnd && !fStart.value && !fEnd.value) {
+                sel.value = 'all';
+            } else {
+                sel.value = 'custom';
+            }
+        }
+
+        function syncQuickPeriodDropdown() {
+            var sel = document.getElementById('quickPeriodSelect');
+            var fStart = document.getElementById('filter_start');
+            var fEnd = document.getElementById('filter_end');
+            if (!sel || !fStart || !fEnd) return;
+
+            var s = fStart.value;
+            var e = fEnd.value;
+            if (!s && !e) {
+                sel.value = 'all';
+                return;
+            }
+            if (!s || !e) {
+                sel.value = 'custom';
+                return;
+            }
+
+            var curYear = new Date().getFullYear();
+            if (s === curYear + '-01-01' && e === curYear + '-12-31') {
+                sel.value = 'year';
+                return;
+            }
+
+            for (var m = 1; m <= 12; m++) {
+                var mStr = ('0' + m).slice(-2);
+                var startM = curYear + '-' + mStr + '-01';
+                var lastDay = new Date(curYear, m, 0).getDate();
+                var endM = curYear + '-' + mStr + '-' +
+                    ('0' + lastDay).slice(-2);
+                if (s === startM && e === endM) {
+                    sel.value = 'm' + m;
+                    return;
+                }
+            }
+
+            var endD = new Date();
+            var startD = new Date();
+            startD.setDate(endD.getDate() - 30);
+            if (s === fmtDateYMD(startD) && e === fmtDateYMD(endD)) {
+                sel.value = 'rolling';
+                return;
+            }
+
+            sel.value = 'custom';
+        }
+
+        $(document).ready(function() {
+            syncQuickPeriodDropdown();
+        });
+
+        function exportWoToExcel() {
+            var table = window.woDataTable ||
+                ($.fn.DataTable.isDataTable('#woTable') ?
+                 $('#woTable').DataTable() : null);
+
+            if (!table) {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Memuat Data',
+                    text: 'Tunggu sebentar, data masih dimuat dari SAP...',
+                    confirmButtonColor: '#059669'
+                });
+                return;
+            }
+
+            var rows = table.rows({ search: 'applied' }).data().toArray();
+            if (!rows || rows.length === 0) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Data Kosong',
+                    text: 'Tidak ada data Work Order sesuai filter saat ini.',
+                    confirmButtonColor: '#059669'
+                });
+                return;
+            }
+
+            var excelRows = rows.map(function(r, idx) {
+                var st = r.frontend_state || '';
+                if (st === 'TECO') st = 'TECO (Completed)';
+                else if (st === 'MENUNGGU_TECO') st = 'Waiting for TECO';
+                else if (st === 'HOLD_RUN') st = 'On Hold (Mesin Jalan)';
+                else if (st === 'HOLD_STOP' || st === 'HOLD') st = 'On Hold (Mesin Mati)';
+                else if (st === 'PROGRESS') st = 'In Progress';
+                else if (st === 'RELEASED') st = 'Released';
+
+                return {
+                    'No': idx + 1,
+                    'No. Work Order': r.aufnr ? ('#' + r.aufnr) : '-',
+                    'Deskripsi Pekerjaan': r.ktext || '-',
+                    'Tanggal Dibuat': r.erdat_disp || '-',
+                    'Jam Dibuat': r.erfzeit_disp || '-',
+                    'Jadwal Mulai': r.gstrs_disp || '-',
+                    'Tipe Pekerjaan': r.tipe_teks || '-',
+                    'Kategori': r.kategori || '-',
+                    'Ref. Request': r.qmnum_clean || '-',
+                    'No. Equipment': r.equnr_clean || '-',
+                    'No. Inventaris': r.invnr || '-',
+                    'Nama Equipment': r.eqktx || '-',
+                    'Teknisi PIC': r.mekanik_list || '-',
+                    'Status': st,
+                    'No. PR': r.pr_banfn || '-'
+                };
+            });
+
+            var plantVal = (typeof getCookie === 'function' ?
+                            getCookie('ACTIVE_PLANT') : '') || 'ALL';
+            var dNow = new Date();
+            var dStr = dNow.toISOString().slice(0, 10);
+            var fName = 'Work_Orders_Plant_' + plantVal + '_' + dStr + '.xlsx';
+
+            if (typeof XLSX !== 'undefined') {
+                var ws = XLSX.utils.json_to_sheet(excelRows);
+                ws['!cols'] = [
+                    { wch: 6 },  { wch: 18 }, { wch: 45 }, { wch: 15 },
+                    { wch: 12 }, { wch: 15 }, { wch: 16 }, { wch: 22 }, { wch: 18 },
+                    { wch: 15 }, { wch: 18 }, { wch: 32 }, { wch: 25 },
+                    { wch: 20 }, { wch: 18 }
+                ];
+                var wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Work Orders');
+                XLSX.writeFile(wb, fName);
+            } else {
+                var keys = Object.keys(excelRows[0]);
+                var csv = '\uFEFF' + keys.join(';') + '\r\n';
+                excelRows.forEach(function(row) {
+                    var l = keys.map(function(k) {
+                        var v = '' + (row[k] || '');
+                        return '"' + v.replace(/"/g, '""') + '"';
+                    }).join(';');
+                    csv += l + '\r\n';
+                });
+                var blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = fName.replace('.xlsx', '.csv');
+                a.click();
+            }
+
+            Swal.fire({
+                icon: 'success',
+                title: 'Export Berhasil!',
+                text: rows.length + ' data Work Order berhasil di-export ke Excel.',
+                timer: 2000,
+                showConfirmButton: false
+            });
+        }
 
         function submitAdminAction(woNumber, actionType, titleMsg, textMsg) {
             Swal.fire({

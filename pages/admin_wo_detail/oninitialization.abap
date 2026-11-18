@@ -164,15 +164,16 @@ CLEAR gt_history.
 DATA: ls_hist TYPE ty_history.
 DATA: lv_erdat TYPE aufk-erdat, lv_erfzeit TYPE aufk-erfzeit, lv_ernam TYPE aufk-ernam, lv_idat2 TYPE aufk-idat2, lv_objnr TYPE aufk-objnr.
 
-DATA: lv_qmnum_sap TYPE qmnum,
-      lv_qmdat     TYPE qmel-qmdat,
-      lv_mzeit     TYPE qmel-mzeit,
-      lv_qmnam     TYPE qmel-qmnam.
+DATA: lv_qmnum_sap  TYPE qmnum,
+      lv_qmdat      TYPE qmel-qmdat,
+      lv_mzeit      TYPE qmel-mzeit,
+      lv_qmnam      TYPE qmel-qmnam,
+      lv_qmel_ernam TYPE qmel-ernam.
 
 IF gv_qmnum IS NOT INITIAL.
   lv_qmnum_sap = gv_qmnum.
   CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_qmnum_sap IMPORTING output = lv_qmnum_sap.
-  SELECT SINGLE qmdat mzeit qmnam FROM qmel INTO (lv_qmdat, lv_mzeit, lv_qmnam) WHERE qmnum = lv_qmnum_sap.
+  SELECT SINGLE qmdat mzeit qmnam ernam FROM qmel INTO (lv_qmdat, lv_mzeit, lv_qmnam, lv_qmel_ernam) WHERE qmnum = lv_qmnum_sap.
   IF sy-subrc = 0.
     CLEAR ls_hist.
     ls_hist-sort_date   = lv_qmdat.
@@ -289,27 +290,37 @@ LOOP AT lt_afru INTO ls_afru.
     lv_catatan = ls_afru-ltxa1.
     TRANSLATE lv_catatan TO UPPER CASE.
 
-    IF lv_catatan CS 'COMPLETED' OR lv_catatan CS 'SELESAI'.
+    IF ls_afru-aueru = 'X' OR lv_catatan CS 'COMPLETED' OR lv_catatan CS 'SELESAI'.
       ls_hist-title       = 'Completion Request'.
       ls_hist-status      = 'Pending Review'.
-      ls_hist-note        = |Mechanic requested completion with note: "{ ls_afru-ltxa1 }"|.
+      ls_hist-note        =
+        |Mechanic requested completion with note: "{ ls_afru-ltxa1 }"|.
       ls_hist-icon        = 'fa-flag-checkered'.
       ls_hist-icon_class  = 'text-amber-500'.
       ls_hist-badge_class = 'bg-amber-50 text-amber-600 border-amber-200'.
-    ELSEIF lv_catatan CS 'HOLD' OR lv_catatan CS 'ON_HOLD' OR lv_catatan CS 'TUNDA'.
-      ls_hist-title       = 'Job Delayed'.
+    ELSEIF lv_catatan CS 'HOLD' OR lv_catatan CS 'ON_HOLD'
+        OR lv_catatan CS 'TUNDA' OR lv_catatan CS 'MENUNGGU'
+        OR lv_catatan CS 'TUNGGU' OR lv_catatan CS 'SPAREPART'
+        OR lv_catatan CS 'SPARE PART' OR lv_catatan CS 'SPARE'
+        OR lv_catatan CS 'PENDING'.
+      ls_hist-title       = 'On Hold'.
       ls_hist-status      = 'On Hold'.
-      ls_hist-note        = |Mechanic delayed work: "{ ls_afru-ltxa1 }"|.
+      IF ls_afru-ltxa1 IS NOT INITIAL.
+        ls_hist-note      = |Mechanic work update: "{ ls_afru-ltxa1 }"|.
+      ELSE.
+        ls_hist-note      = 'Mechanic delayed work (On Hold).'.
+      ENDIF.
       ls_hist-icon        = 'fa-pause-circle'.
-      ls_hist-icon_class  = 'text-rose-500'.
-      ls_hist-badge_class = 'bg-rose-50 text-rose-600 border-rose-200'.
+      ls_hist-icon_class  = 'text-amber-500'.
+      ls_hist-badge_class = 'bg-amber-50 text-amber-700 border-amber-200'.
     ELSE.
       ls_hist-title       = 'In Progress'.
       ls_hist-status      = 'In Progress'.
       IF ls_afru-ltxa1 IS NOT INITIAL.
         ls_hist-note      = |Mechanic work update: "{ ls_afru-ltxa1 }"|.
       ELSE.
-        ls_hist-note      = 'Mechanic started repair actions in the field.'.
+        ls_hist-note      =
+          'Mechanic started repair actions in the field.'.
       ENDIF.
       ls_hist-icon        = 'fa-tools'.
       ls_hist-icon_class  = 'text-blue-500'.
@@ -357,35 +368,124 @@ DATA: lv_mekanik_name_hist TYPE string,
       lv_req_name_hist     TYPE string,
       lv_actor_upper       TYPE string,
       lv_real_name         TYPE string,
-      lv_qmnam_temp        TYPE qmel-qmnam.
+      lv_clean_qmnam       TYPE string,
+      lv_search_pattern    TYPE string,
+      lv_word1             TYPE string,
+      lv_word2             TYPE string,
+      lv_pernr_temp        TYPE p_pernr,
+      lv_actor_trim        TYPE string.
 
 " A. Fetch Actual Mechanic Name from Master Data
 IF gv_pernr IS NOT INITIAL.
   SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_mekanik_name_hist WHERE nik = gv_pernr.
+  IF lv_mekanik_name_hist IS INITIAL.
+    lv_pernr_temp = gv_pernr.
+    CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_pernr_temp IMPORTING output = lv_pernr_temp.
+    SELECT SINGLE ename FROM pa0001 INTO lv_mekanik_name_hist WHERE pernr = lv_pernr_temp AND endda >= sy-datum AND begda <= sy-datum.
+  ENDIF.
 ENDIF.
 
-" B. Fetch Actual Requester Name (Notification Reporter)
+" B. Fetch Actual Requester Full Name (Notification Reporter)
+CLEAR lv_req_name_hist.
 IF gv_qmnum IS NOT INITIAL.
-  " Fetch reporter NIK from Notification table (QMEL)
-  SELECT SINGLE qmnam FROM qmel INTO lv_qmnam_temp WHERE qmnum = gv_qmnum.
-  IF sy-subrc = 0 AND lv_qmnam_temp IS NOT INITIAL.
-    SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_req_name_hist WHERE nik = lv_qmnam_temp.
-    IF sy-subrc <> 0.
-      lv_req_name_hist = lv_qmnam_temp. " Fallback to NIK if name doesn't exist
+  " 1. Cek apakah ERNAM (Creator Notifikasi) adalah NIK user yang terdaftar
+  IF lv_qmel_ernam IS NOT INITIAL AND lv_qmel_ernam <> 'SVC_MAINT' AND lv_qmel_ernam <> 'AUTO_EMAIL' AND lv_qmel_ernam <> 'BASIS'.
+    SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_req_name_hist WHERE nik = lv_qmel_ernam.
+    IF lv_req_name_hist IS INITIAL.
+      lv_pernr_temp = lv_qmel_ernam.
+      CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_pernr_temp IMPORTING output = lv_pernr_temp.
+      SELECT SINGLE ename FROM pa0001 INTO lv_req_name_hist WHERE pernr = lv_pernr_temp AND endda >= sy-datum AND begda <= sy-datum.
+    ENDIF.
+  ENDIF.
+
+  " 2. Jika belum ketemu, cek apakah QMNAM adalah angka NIK
+  IF lv_req_name_hist IS INITIAL AND lv_qmnam IS NOT INITIAL.
+    lv_clean_qmnam = lv_qmnam.
+    CONDENSE lv_clean_qmnam.
+    IF lv_clean_qmnam CO '0123456789'.
+      SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_req_name_hist WHERE nik = lv_clean_qmnam.
+      IF lv_req_name_hist IS INITIAL.
+        lv_pernr_temp = lv_clean_qmnam.
+        CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_pernr_temp IMPORTING output = lv_pernr_temp.
+        SELECT SINGLE ename FROM pa0001 INTO lv_req_name_hist WHERE pernr = lv_pernr_temp AND endda >= sy-datum AND begda <= sy-datum.
+      ENDIF.
+    ENDIF.
+  ENDIF.
+
+  " 3. Jika QMNAM berisi nama terpotong (misal 'Bpk Ragil Ru'), bersihkan sapaan & fuzzy search
+  IF lv_req_name_hist IS INITIAL AND lv_qmnam IS NOT INITIAL.
+    lv_clean_qmnam = lv_qmnam.
+    REPLACE ALL OCCURRENCES OF 'Bpk. '  IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Bpk '   IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Bapak ' IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Ibu '   IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Pak '   IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Mas '   IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Mbak '  IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Sdr. '  IN lv_clean_qmnam WITH '' IGNORING CASE.
+    REPLACE ALL OCCURRENCES OF 'Sdr '   IN lv_clean_qmnam WITH '' IGNORING CASE.
+    CONDENSE lv_clean_qmnam.
+
+    IF lv_clean_qmnam IS NOT INITIAL.
+      lv_search_pattern = |%{ lv_clean_qmnam }%|.
+      SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_req_name_hist WHERE nama_karyawan LIKE lv_search_pattern.
+      IF lv_req_name_hist IS INITIAL.
+        SELECT SINGLE ename FROM pa0001 INTO lv_req_name_hist WHERE ename LIKE lv_search_pattern AND endda >= sy-datum AND begda <= sy-datum.
+      ENDIF.
+
+      " Jika terpotong di tengah kata kedua (misal 'Ragil Ru'), coba search kata pertama (misal 'Ragil') jika panjang >= 4 huruf
+      IF lv_req_name_hist IS INITIAL AND lv_clean_qmnam CS ' '.
+        SPLIT lv_clean_qmnam AT ' ' INTO lv_word1 lv_word2.
+        IF strlen( lv_word1 ) >= 4.
+          lv_search_pattern = |%{ lv_word1 }%|.
+          SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_req_name_hist WHERE nama_karyawan LIKE lv_search_pattern.
+          IF lv_req_name_hist IS INITIAL.
+            SELECT SINGLE ename FROM pa0001 INTO lv_req_name_hist WHERE ename LIKE lv_search_pattern AND endda >= sy-datum AND begda <= sy-datum.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+  ENDIF.
+
+  " 4. Fallback jika masih belum ketemu
+  IF lv_req_name_hist IS INITIAL.
+    IF lv_qmnam IS NOT INITIAL.
+      lv_req_name_hist = lv_qmnam.
+    ELSE.
+      lv_req_name_hist = 'Requester (SAP User)'.
     ENDIF.
   ENDIF.
 ENDIF.
 
 " C. Timeline Name Translation Looping
 LOOP AT gt_history ASSIGNING FIELD-SYMBOL(<fs_hist>).
+  " Status 'Reported' khusus milik Requester Notifikasi
+  IF <fs_hist>-status = 'Reported'.
+    IF lv_req_name_hist IS NOT INITIAL.
+      <fs_hist>-actor = lv_req_name_hist.
+    ELSE.
+      <fs_hist>-actor = 'Requester (SAP User)'.
+    ENDIF.
+    CONTINUE.
+  ENDIF.
+
   lv_actor_upper = <fs_hist>-actor.
   TRANSLATE lv_actor_upper TO UPPER CASE.
 
-  " 1. Try to find if this 'actor' is an actual NIK registered in ZUSER_MAINT
+  " 1. Try to find if this 'actor' is an actual NIK registered in ZUSER_MAINT or PA0001
   CLEAR lv_real_name.
   SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_real_name WHERE nik = <fs_hist>-actor.
+  IF lv_real_name IS INITIAL.
+    lv_actor_trim = <fs_hist>-actor.
+    CONDENSE lv_actor_trim.
+    IF lv_actor_trim IS NOT INITIAL AND lv_actor_trim CO '0123456789'.
+      lv_pernr_temp = lv_actor_trim.
+      CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_pernr_temp IMPORTING output = lv_pernr_temp.
+      SELECT SINGLE ename FROM pa0001 INTO lv_real_name WHERE pernr = lv_pernr_temp AND endda >= sy-datum AND begda <= sy-datum.
+    ENDIF.
+  ENDIF.
 
-  IF sy-subrc = 0 AND lv_real_name IS NOT INITIAL.
+  IF lv_real_name IS NOT INITIAL.
     " If exists in master data, absolutely use the actual name
     <fs_hist>-actor = lv_real_name.
   ELSE.
@@ -393,14 +493,6 @@ LOOP AT gt_history ASSIGNING FIELD-SYMBOL(<fs_hist>).
     IF lv_actor_upper = 'SVC_MAINT' OR lv_actor_upper = 'AUTO_EMAIL' OR lv_actor_upper = 'BASIS' OR lv_actor_upper IS INITIAL.
 
       CASE <fs_hist>-status.
-        WHEN 'Reported'.
-          " The one who creates the report must be Requester
-          IF lv_req_name_hist IS NOT INITIAL.
-            <fs_hist>-actor = lv_req_name_hist.
-          ELSE.
-            <fs_hist>-actor = 'Requester (SAP User)'.
-          ENDIF.
-
         WHEN 'Created' OR 'Released'.
           " The one who releases WO must be Admin
           <fs_hist>-actor = 'Maintenance Admin'.
@@ -650,4 +742,548 @@ IF sy-subrc = 0.
   ELSE.
     gv_rec_details = gs_wo_rec-rec_type.
   ENDIF.
+ENDIF.
+
+* =================================================================
+
+* =================================================================
+* 6. FETCH PURCHASE REQUISITION (PR) & PO TRACKING DATA FOR THIS WO
+* =================================================================
+CLEAR: gv_has_pr, gv_pr_card_html, gv_pr_num.
+
+TYPES: BEGIN OF ty_wo_pr_comp,
+         rspos TYPE resb-rspos,
+         matnr TYPE resb-matnr,
+         potx1 TYPE resb-potx1,
+         bdmng TYPE resb-bdmng,
+         meins TYPE resb-meins,
+         saknr TYPE resb-saknr,
+         banfn TYPE resb-banfn,
+         bnfpo TYPE resb-bnfpo,
+       END OF ty_wo_pr_comp.
+DATA: lt_wo_pr_comp TYPE TABLE OF ty_wo_pr_comp,
+      ls_wo_pr_comp TYPE ty_wo_pr_comp.
+
+" 1. Cari komponen / spare part dari RESB
+SELECT rspos, matnr, potx1, bdmng, meins, saknr, banfn, bnfpo
+  FROM resb
+  INTO CORRESPONDING FIELDS OF TABLE @lt_wo_pr_comp
+  WHERE aufnr = @lv_aufnr_clean
+    AND xloek = @space.
+
+" 2. Jika di RESB banfn masih kosong atau tidak ada komponen, cek EBKN
+IF lt_wo_pr_comp IS INITIAL.
+  TYPES: BEGIN OF ty_wo_ebkn_item,
+           banfn TYPE ebkn-banfn,
+           bnfpo TYPE ebkn-bnfpo,
+         END OF ty_wo_ebkn_item.
+  DATA: lt_wo_ebkn_list TYPE TABLE OF ty_wo_ebkn_item,
+        ls_wo_ebkn_item TYPE ty_wo_ebkn_item.
+
+  SELECT banfn, bnfpo
+    FROM ebkn
+    INTO CORRESPONDING FIELDS OF TABLE @lt_wo_ebkn_list
+    WHERE aufnr = @lv_aufnr_clean
+      AND loekz = @space.
+
+  LOOP AT lt_wo_ebkn_list INTO ls_wo_ebkn_item.
+    CLEAR ls_wo_pr_comp.
+    ls_wo_pr_comp-banfn = ls_wo_ebkn_item-banfn.
+    ls_wo_pr_comp-bnfpo = ls_wo_ebkn_item-bnfpo.
+    APPEND ls_wo_pr_comp TO lt_wo_pr_comp.
+  ENDLOOP.
+ELSE.
+  " Lengkapi banfn yang mungkin kosong dari EBKN
+  LOOP AT lt_wo_pr_comp ASSIGNING FIELD-SYMBOL(<fs_pr_c>).
+    IF <fs_pr_c>-banfn IS INITIAL.
+      SELECT SINGLE banfn, bnfpo
+        FROM ebkn
+        INTO (@<fs_pr_c>-banfn, @<fs_pr_c>-bnfpo)
+        WHERE aufnr = @lv_aufnr_clean
+          AND loekz = @space.
+    ENDIF.
+  ENDLOOP.
+ENDIF.
+
+" Hapus baris yang sama sekali tidak memiliki PR
+DELETE lt_wo_pr_comp WHERE banfn IS INITIAL.
+
+IF lt_wo_pr_comp IS NOT INITIAL.
+  gv_has_pr = 'X'.
+
+  READ TABLE lt_wo_pr_comp INTO ls_wo_pr_comp INDEX 1.
+
+  DATA: lv_pr_clean TYPE string,
+        lv_pr_item_clean TYPE string.
+  lv_pr_clean = ls_wo_pr_comp-banfn.
+  SHIFT lv_pr_clean LEFT DELETING LEADING '0'.
+  gv_pr_num = lv_pr_clean.
+
+  lv_pr_item_clean = ls_wo_pr_comp-bnfpo.
+  SHIFT lv_pr_item_clean LEFT DELETING LEADING '0'.
+
+  " Ambil detail dari EBAN
+  DATA: lv_pr_txz01 TYPE eban-txz01,
+        lv_pr_menge TYPE eban-menge,
+        lv_pr_meins TYPE eban-meins,
+        lv_pr_badat TYPE eban-badat,
+        lv_pr_preis TYPE eban-preis,
+        lv_pr_waers TYPE eban-waers,
+        lv_pr_ebeln TYPE eban-ebeln,
+        lv_pr_ebelp TYPE eban-ebelp,
+        lv_pr_ernam TYPE eban-ernam.
+
+  CLEAR: lv_pr_txz01, lv_pr_menge, lv_pr_meins, lv_pr_badat,
+         lv_pr_preis, lv_pr_waers, lv_pr_ebeln, lv_pr_ebelp,
+         lv_pr_ernam.
+
+  SELECT SINGLE txz01, menge, meins, badat, preis, waers, ebeln,
+                ebelp, ernam
+    FROM eban
+    INTO (@lv_pr_txz01, @lv_pr_menge, @lv_pr_meins, @lv_pr_badat,
+          @lv_pr_preis, @lv_pr_waers, @lv_pr_ebeln, @lv_pr_ebelp,
+          @lv_pr_ernam)
+    WHERE banfn = @ls_wo_pr_comp-banfn
+      AND bnfpo = @ls_wo_pr_comp-bnfpo.
+
+  IF lv_pr_txz01 IS INITIAL.
+    lv_pr_txz01 = ls_wo_pr_comp-potx1.
+  ENDIF.
+  IF lv_pr_menge <= 0.
+    lv_pr_menge = ls_wo_pr_comp-bdmng.
+  ENDIF.
+  IF lv_pr_meins IS INITIAL.
+    lv_pr_meins = ls_wo_pr_comp-meins.
+  ENDIF.
+
+  " Format Qty & Unit
+  DATA: lv_qty_str TYPE string.
+  lv_qty_str = lv_pr_menge.
+  CONDENSE lv_qty_str NO-GAPS.
+  IF lv_qty_str CS '.' OR lv_qty_str CS ','.
+    SHIFT lv_qty_str RIGHT DELETING TRAILING '0'.
+    SHIFT lv_qty_str RIGHT DELETING TRAILING '.'.
+    SHIFT lv_qty_str RIGHT DELETING TRAILING ','.
+    CONDENSE lv_qty_str NO-GAPS.
+  ENDIF.
+
+  CALL FUNCTION 'CONVERSION_EXIT_CUNIT_OUTPUT'
+    EXPORTING input  = lv_pr_meins
+    IMPORTING output = lv_pr_meins
+    EXCEPTIONS OTHERS = 1.
+
+  DATA: lv_pr_date_disp TYPE string.
+  IF lv_pr_badat IS NOT INITIAL AND lv_pr_badat <> '00000000'.
+    lv_pr_date_disp =
+      |{ lv_pr_badat+6(2) }.{ lv_pr_badat+4(2) }.{ lv_pr_badat(4) }|.
+  ELSE.
+    lv_pr_date_disp = '-'.
+  ENDIF.
+
+  " Fetch Foto Dokumentasi & Catatan dari ZWO_PHOTO
+  DATA: lt_pr_photos     TYPE TABLE OF zwo_photo,
+        ls_pr_photo      TYPE zwo_photo,
+        lv_pr_photo_1    TYPE string,
+        lv_pr_photo_2    TYPE string,
+        lv_pr_photo_note TYPE string.
+
+  CLEAR: lt_pr_photos, ls_pr_photo, lv_pr_photo_1, lv_pr_photo_2,
+         lv_pr_photo_note.
+
+  " 1. Cari via aufnr dan rspos komponen
+  SELECT * FROM zwo_photo
+    INTO TABLE lt_pr_photos
+    WHERE aufnr = lv_aufnr
+      AND rspos = ls_wo_pr_comp-rspos.
+
+  IF lt_pr_photos IS INITIAL AND lv_aufnr_clean <> lv_aufnr.
+    SELECT * FROM zwo_photo
+      INTO TABLE lt_pr_photos
+      WHERE aufnr = lv_aufnr_clean
+        AND rspos = ls_wo_pr_comp-rspos.
+  ENDIF.
+
+  " 2. Fallback: cari foto pada WO jika rspos tidak spesifik
+  IF lt_pr_photos IS INITIAL.
+    SELECT * FROM zwo_photo
+      INTO TABLE lt_pr_photos
+      WHERE aufnr = lv_aufnr.
+    IF lt_pr_photos IS INITIAL AND lv_aufnr_clean <> lv_aufnr.
+      SELECT * FROM zwo_photo
+        INTO TABLE lt_pr_photos
+        WHERE aufnr = lv_aufnr_clean.
+    ENDIF.
+  ENDIF.
+
+  " 3. Fallback: cek ke nomor notifikasi jika linked
+  IF lt_pr_photos IS INITIAL AND gv_qmnum IS NOT INITIAL.
+    SELECT * FROM zwo_photo
+      INTO TABLE lt_pr_photos
+      WHERE aufnr = gv_qmnum.
+  ENDIF.
+
+  DELETE lt_pr_photos WHERE photo_b64 IS INITIAL.
+
+  LOOP AT lt_pr_photos INTO ls_pr_photo.
+    IF ls_pr_photo-photo_id = '01' OR ls_pr_photo-photo_id IS INITIAL.
+      IF lv_pr_photo_1 IS INITIAL.
+        lv_pr_photo_1 = ls_pr_photo-photo_b64.
+        IF ls_pr_photo-photo_note IS NOT INITIAL.
+          lv_pr_photo_note = ls_pr_photo-photo_note.
+        ENDIF.
+      ELSEIF lv_pr_photo_2 IS INITIAL.
+        lv_pr_photo_2 = ls_pr_photo-photo_b64.
+      ENDIF.
+    ELSEIF ls_pr_photo-photo_id = '02'.
+      lv_pr_photo_2 = ls_pr_photo-photo_b64.
+      IF lv_pr_photo_note IS INITIAL
+        AND ls_pr_photo-photo_note IS NOT INITIAL.
+        lv_pr_photo_note = ls_pr_photo-photo_note.
+      ENDIF.
+    ENDIF.
+  ENDLOOP.
+
+  DATA: lv_pr_photos_html TYPE string.
+  CLEAR lv_pr_photos_html.
+
+  IF lv_pr_photo_1 IS NOT INITIAL OR lv_pr_photo_2 IS NOT INITIAL.
+    lv_pr_photos_html =
+      |<div class="mt-3 pt-3 border-t border-slate-200/70">| &&
+      |  <div class="flex items-center justify-between mb-2">| &&
+      |    <span class="text-[10px] font-extrabold text-slate-600 | &&
+      |uppercase tracking-wider flex items-center gap-1.5">| &&
+      |      <i class="fas fa-camera text-blue-600"></i>| &&
+      |Foto Fisik Spare Part</span>| &&
+      |    <span class="text-[9px] text-slate-400 font-medium">| &&
+      |Klik perbesar</span>| &&
+      |  </div>| &&
+      |  <div class="grid grid-cols-2 gap-2">|.
+
+    IF lv_pr_photo_1 IS NOT INITIAL.
+      lv_pr_photos_html = lv_pr_photos_html &&
+        |    <div class="relative group rounded-xl overflow-hidden | &&
+        |border border-slate-200 bg-slate-100 shadow-2xs aspect-video | &&
+        |cursor-pointer" onclick="openImagePreview(this.querySelector| &&
+        |('img').src)">| &&
+        |      <img src="data:image/jpeg;base64,{ lv_pr_photo_1 }" | &&
+        |class="w-full h-full object-cover group-hover:scale-105 | &&
+        |transition-transform duration-200" alt="Foto Spare Part 1">| &&
+        |      <div class="absolute inset-0 bg-black/20 opacity-0 | &&
+        |group-hover:opacity-100 transition-opacity flex items-center | &&
+        |justify-center text-white text-[11px] font-bold gap-1">| &&
+        |        <i class="fas fa-search-plus text-xs"></i>| &&
+        |      </div>| &&
+        |    </div>|.
+    ENDIF.
+
+    IF lv_pr_photo_2 IS NOT INITIAL.
+      lv_pr_photos_html = lv_pr_photos_html &&
+        |    <div class="relative group rounded-xl overflow-hidden | &&
+        |border border-slate-200 bg-slate-100 shadow-2xs aspect-video | &&
+        |cursor-pointer" onclick="openImagePreview(this.querySelector| &&
+        |('img').src)">| &&
+        |      <img src="data:image/jpeg;base64,{ lv_pr_photo_2 }" | &&
+        |class="w-full h-full object-cover group-hover:scale-105 | &&
+        |transition-transform duration-200" alt="Foto Spare Part 2">| &&
+        |      <div class="absolute inset-0 bg-black/20 opacity-0 | &&
+        |group-hover:opacity-100 transition-opacity flex items-center | &&
+        |justify-center text-white text-[11px] font-bold gap-1">| &&
+        |        <i class="fas fa-search-plus text-xs"></i>| &&
+        |      </div>| &&
+        |    </div>|.
+    ENDIF.
+
+    lv_pr_photos_html = lv_pr_photos_html && |  </div>|.
+
+    IF lv_pr_photo_note IS NOT INITIAL.
+      DATA: lv_esc_note TYPE string.
+      lv_esc_note = lv_pr_photo_note.
+      REPLACE ALL OCCURRENCES OF `'` IN lv_esc_note WITH `&#39;`.
+      REPLACE ALL OCCURRENCES OF `"` IN lv_esc_note WITH `&quot;`.
+      CONDENSE lv_esc_note.
+
+      lv_pr_photos_html = lv_pr_photos_html &&
+        |  <div class="mt-2 p-2 bg-amber-50/80 border | &&
+        |border-amber-200/70 rounded-lg text-[10px] text-amber-900 | &&
+        |leading-snug">| &&
+        |    <span class="font-bold mr-1"><i class="fas | &&
+        |fa-comment-dots text-amber-600 mr-1"></i>Catatan:</span>| &&
+        |{ lv_esc_note }| &&
+        |  </div>|.
+    ENDIF.
+
+    lv_pr_photos_html = lv_pr_photos_html && |</div>|.
+  ENDIF.
+
+  " Ambil Detail PO jika sudah terbentuk di EBAN
+  DATA: lv_po_clean     TYPE string,
+        lv_po_date      TYPE ekko-aedat,
+        lv_po_date_disp TYPE string,
+        lv_po_buyer     TYPE ekko-ernam,
+        lv_po_lifnr     TYPE ekko-lifnr,
+        lv_po_vendor    TYPE string.
+
+  CLEAR: lv_po_clean, lv_po_date, lv_po_date_disp, lv_po_buyer,
+         lv_po_lifnr, lv_po_vendor.
+
+  IF lv_pr_ebeln IS NOT INITIAL.
+    lv_po_clean = lv_pr_ebeln.
+    SHIFT lv_po_clean LEFT DELETING LEADING '0'.
+
+    SELECT SINGLE aedat, ernam, lifnr
+      FROM ekko
+      INTO (@lv_po_date, @lv_po_buyer, @lv_po_lifnr)
+      WHERE ebeln = @lv_pr_ebeln.
+
+    IF lv_po_date IS NOT INITIAL AND lv_po_date <> '00000000'.
+      lv_po_date_disp =
+        |{ lv_po_date+6(2) }.{ lv_po_date+4(2) }.{ lv_po_date(4) }|.
+    ELSE.
+      lv_po_date_disp = '-'.
+    ENDIF.
+
+    IF lv_po_lifnr IS NOT INITIAL.
+      SELECT SINGLE name1 FROM lfa1 INTO @lv_po_vendor
+        WHERE lifnr = @lv_po_lifnr.
+    ENDIF.
+    IF lv_po_vendor IS INITIAL.
+      lv_po_vendor = lv_po_lifnr.
+      SHIFT lv_po_vendor LEFT DELETING LEADING '0'.
+    ENDIF.
+  ENDIF.
+
+  " Cek Penerimaan Barang (Goods Receipt / GR di EKBE)
+  DATA: lv_gr_belnr      TYPE ekbe-belnr,
+        lv_gr_budat      TYPE ekbe-budat,
+        lv_gr_budat_disp TYPE string,
+        lv_gr_bwart      TYPE ekbe-bwart,
+        lv_gr_clean      TYPE string.
+
+  CLEAR: lv_gr_belnr, lv_gr_budat, lv_gr_budat_disp,
+         lv_gr_bwart, lv_gr_clean.
+
+  IF lv_pr_ebeln IS NOT INITIAL.
+    SELECT SINGLE belnr, budat, bwart
+      FROM ekbe
+      INTO (@lv_gr_belnr, @lv_gr_budat, @lv_gr_bwart)
+      WHERE ebeln = @lv_pr_ebeln
+        AND vgabe = '1'.
+
+    IF lv_gr_belnr IS NOT INITIAL.
+      lv_gr_clean = lv_gr_belnr.
+      SHIFT lv_gr_clean LEFT DELETING LEADING '0'.
+      IF lv_gr_budat IS NOT INITIAL AND lv_gr_budat <> '00000000'.
+        lv_gr_budat_disp =
+          |{ lv_gr_budat+6(2) }.{ lv_gr_budat+4(2) }.{ lv_gr_budat(4) }|.
+      ELSE.
+        lv_gr_budat_disp = '-'.
+      ENDIF.
+    ENDIF.
+  ENDIF.
+
+  DATA: lv_stage_badge TYPE string,
+        lv_step1_icon  TYPE string,
+        lv_step1_cls   TYPE string,
+        lv_step2_icon  TYPE string,
+        lv_step2_cls   TYPE string,
+        lv_step2_title TYPE string,
+        lv_step2_desc  TYPE string,
+        lv_step3_icon  TYPE string,
+        lv_step3_cls   TYPE string,
+        lv_step3_title TYPE string,
+        lv_step3_desc  TYPE string.
+
+  lv_step1_icon = 'fa-check'.
+  lv_step1_cls  = 'bg-emerald-500 text-white shadow-xs'.
+
+  IF lv_gr_belnr IS NOT INITIAL.
+    lv_stage_badge =
+      |<span class="px-2.5 py-1 rounded-full text-[10px] font-black | &&
+      |bg-emerald-100 text-emerald-800 border border-emerald-300 | &&
+      |flex items-center gap-1 shadow-2xs">| &&
+      |<i class="fas fa-check-double text-[9px]"></i>| &&
+      |BARANG DITERIMA</span>|.
+
+    lv_step2_icon  = 'fa-check'.
+    lv_step2_cls   = 'bg-emerald-500 text-white shadow-xs'.
+    lv_step2_title = 'PO Diterbitkan ke Vendor'.
+    lv_step2_desc  = |PO #{ lv_po_clean } &bull; { lv_po_vendor }|.
+
+    lv_step3_icon  = 'fa-box-open'.
+    lv_step3_cls   = 'bg-emerald-500 text-white shadow-xs'.
+    lv_step3_title = 'Barang Diterima di Gudang (GR)'.
+    lv_step3_desc  =
+      |MatDoc #{ lv_gr_clean } (Mvt { lv_gr_bwart }) &bull; | &&
+      |Tgl: { lv_gr_budat_disp }|.
+
+  ELSEIF lv_pr_ebeln IS NOT INITIAL.
+    lv_stage_badge =
+      |<span class="px-2.5 py-1 rounded-full text-[10px] font-black | &&
+      |bg-blue-100 text-blue-800 border border-blue-300 | &&
+      |flex items-center gap-1 shadow-2xs">| &&
+      |<i class="fas fa-file-contract text-[9px]"></i>| &&
+      |PO DITERBITKAN</span>|.
+
+    lv_step2_icon  = 'fa-check'.
+    lv_step2_cls   = 'bg-emerald-500 text-white shadow-xs'.
+    lv_step2_title = 'PO Diterbitkan ke Vendor'.
+    lv_step2_desc  = |PO #{ lv_po_clean } &bull; { lv_po_vendor }|.
+
+    lv_step3_icon  = 'fa-truck-fast'.
+    lv_step3_cls   = 'bg-blue-500 text-white shadow-xs animate-pulse'.
+    lv_step3_title = 'Menunggu Pengiriman / GR'.
+    lv_step3_desc  =
+      'PO terbit, menunggu fisik barang tiba di gudang.'.
+
+  ELSE.
+    lv_stage_badge =
+      |<span class="px-2.5 py-1 rounded-full text-[10px] font-black | &&
+      |bg-amber-100 text-amber-800 border border-amber-300 | &&
+      |flex items-center gap-1 shadow-2xs">| &&
+      |<span class="w-1.5 h-1.5 rounded-full bg-amber-500 | &&
+      |animate-pulse"></span>MENUNGGU PO</span>|.
+
+    lv_step2_icon  = 'fa-hourglass-half'.
+    lv_step2_cls   = 'bg-amber-500 text-white shadow-xs animate-pulse'.
+    lv_step2_title = 'Menunggu Pembuatan PO'.
+    lv_step2_desc  =
+      'PR dalam review / proses penawaran oleh Purchasing.'.
+
+    lv_step3_icon  = 'fa-clock'.
+    lv_step3_cls   = 'bg-slate-200 text-slate-400'.
+    lv_step3_title = 'Penerimaan Barang di Gudang'.
+    lv_step3_desc  = 'Menunggu penerbitan PO terlebih dahulu.'.
+  ENDIF.
+
+  DATA: lv_esc_potx1 TYPE string.
+  lv_esc_potx1 = lv_pr_txz01.
+  REPLACE ALL OCCURRENCES OF `'` IN lv_esc_potx1 WITH `&#39;`.
+  REPLACE ALL OCCURRENCES OF `"` IN lv_esc_potx1 WITH `&quot;`.
+  CONDENSE lv_esc_potx1.
+
+  DATA: lv_rspos_clean TYPE string.
+  lv_rspos_clean = ls_wo_pr_comp-rspos.
+  CONDENSE lv_rspos_clean NO-GAPS.
+
+  DATA: lv_pr_po_block TYPE string.
+  IF lv_po_clean IS NOT INITIAL.
+    lv_pr_po_block =
+      |<div class="p-3 bg-blue-50/70 border border-blue-200/80 | &&
+      |rounded-xl mb-3">| &&
+      |  <div class="flex items-center justify-between text-xs | &&
+      |font-bold text-blue-900 mb-1">| &&
+      |    <span><i class="fas fa-file-contract text-blue-600 mr-1.5">| &&
+      |</i>PO #{ lv_po_clean }</span>| &&
+      |    <span class="text-[11px] font-mono text-blue-700">| &&
+      |{ lv_po_date_disp }</span>| &&
+      |  </div>| &&
+      |  <p class="text-[11px] font-semibold text-slate-700 truncate">| &&
+      |    <i class="fas fa-building text-slate-400 mr-1 text-[10px]">| &&
+      |</i>{ lv_po_vendor }| &&
+      |  </p>| &&
+      |</div>|.
+  ENDIF.
+
+  gv_pr_card_html =
+    |<div class="bg-white border border-slate-200/90 rounded-2xl | &&
+    |shadow-2xs overflow-hidden flex flex-col h-full">| &&
+    |  <div class="h-1.5 w-full bg-gradient-to-r from-amber-500 | &&
+    |via-teal-500 to-blue-500"></div>| &&
+    |  <div class="p-5 flex-1 flex flex-col justify-between space-y-4">| &&
+    |    <div>| &&
+    |      <div class="flex items-center justify-between gap-2 | &&
+    |border-b border-slate-100 pb-3 mb-3 flex-wrap">| &&
+    |        <div class="flex items-center gap-2">| &&
+    |          <div class="w-8 h-8 rounded-lg bg-amber-500 text-white | &&
+    |flex items-center justify-center text-sm shadow-xs">| &&
+    |            <i class="fas fa-cart-shopping"></i>| &&
+    |          </div>| &&
+    |          <div>| &&
+    |            <h4 class="text-xs font-black text-slate-800 | &&
+    |uppercase tracking-wide">Detail PR & Pengadaan</h4>| &&
+    |            <p class="text-[10px] text-slate-500 font-medium">| &&
+    |Tracking Status Spare Part</p>| &&
+    |          </div>| &&
+    |        </div>| &&
+    |        { lv_stage_badge }| &&
+    |      </div>| &&
+    |      <div class="p-3.5 bg-slate-50 border border-slate-200/70 | &&
+    |rounded-xl mb-3">| &&
+    |        <div class="flex items-start justify-between gap-2 | &&
+    |mb-1.5">| &&
+    |          <span class="px-2 py-0.5 rounded-md text-[10px] | &&
+    |font-black bg-white border border-slate-200 text-blue-700 | &&
+    |font-mono">PR #{ lv_pr_clean }</span>| &&
+    |          <span class="text-[11px] font-black text-slate-800 | &&
+    |bg-amber-100/70 text-amber-900 border border-amber-200/80 | &&
+    |px-2 py-0.5 rounded-md">| &&
+    |{ lv_qty_str } { lv_pr_meins }</span>| &&
+    |        </div>| &&
+    |        <h5 class="text-xs font-black text-slate-800 | &&
+    |leading-snug mb-1.5">{ lv_esc_potx1 }</h5>| &&
+    |        <div class="flex items-center justify-between text-[10px] | &&
+    |text-slate-500 pt-1.5 border-t border-slate-200/60 flex-wrap | &&
+    |gap-1">| &&
+    |          <span><i class="far fa-calendar mr-1 text-slate-400">| &&
+    |</i>Tgl PR: <strong>{ lv_pr_date_disp }</strong></span>| &&
+    |          <span class="text-slate-400 font-medium font-mono">| &&
+    |Item #{ lv_pr_item_clean }</span>| &&
+    |        </div>| &&
+    |        { lv_pr_photos_html }| &&
+    |      </div>| &&
+    |      { lv_pr_po_block }| &&
+    |      <div class="relative pl-5 border-l-2 border-slate-200 | &&
+    |space-y-4 ml-3 my-2">| &&
+    |        <div class="relative">| &&
+    |          <div class="absolute -left-[27px] w-5 h-5 rounded-full | &&
+    |flex items-center justify-center text-[9px] { lv_step1_cls }">| &&
+    |            <i class="fas { lv_step1_icon }"></i>| &&
+    |          </div>| &&
+    |          <div>| &&
+    |            <div class="flex items-center justify-between">| &&
+    |              <p class="text-xs font-extrabold text-slate-800">| &&
+    |1. PR Diajukan</p>| &&
+    |              <span class="text-[10px] font-bold text-slate-400">| &&
+    |{ lv_pr_date_disp }</span>| &&
+    |            </div>| &&
+    |            <p class="text-[11px] text-slate-600 mt-0.5">| &&
+    |PR #{ lv_pr_clean } diajukan untuk kebutuhan spare part ini.</p>| &&
+    |          </div>| &&
+    |        </div>| &&
+    |        <div class="relative">| &&
+    |          <div class="absolute -left-[27px] w-5 h-5 rounded-full | &&
+    |flex items-center justify-center text-[9px] { lv_step2_cls }">| &&
+    |            <i class="fas { lv_step2_icon }"></i>| &&
+    |          </div>| &&
+    |          <div>| &&
+    |            <div class="flex items-center justify-between">| &&
+    |              <p class="text-xs font-extrabold text-slate-800">| &&
+    |2. { lv_step2_title }</p>| &&
+    |              <span class="text-[10px] font-bold text-slate-400">| &&
+    |{ lv_po_date_disp }</span>| &&
+    |            </div>| &&
+    |            <p class="text-[11px] text-slate-600 mt-0.5">| &&
+    |{ lv_step2_desc }</p>| &&
+    |          </div>| &&
+    |        </div>| &&
+    |        <div class="relative">| &&
+    |          <div class="absolute -left-[27px] w-5 h-5 rounded-full | &&
+    |flex items-center justify-center text-[9px] { lv_step3_cls }">| &&
+    |            <i class="fas { lv_step3_icon }"></i>| &&
+    |          </div>| &&
+    |          <div>| &&
+    |            <div class="flex items-center justify-between">| &&
+    |              <p class="text-xs font-extrabold text-slate-800">| &&
+    |3. { lv_step3_title }</p>| &&
+    |              <span class="text-[10px] font-bold text-slate-400">| &&
+    |{ lv_gr_budat_disp }</span>| &&
+    |            </div>| &&
+    |            <p class="text-[11px] text-slate-600 mt-0.5">| &&
+    |{ lv_step3_desc }</p>| &&
+    |          </div>| &&
+    |        </div>| &&
+    |      </div>| &&
+    |    </div>| &&
+    |  </div>| &&
+    |</div>|.
 ENDIF.

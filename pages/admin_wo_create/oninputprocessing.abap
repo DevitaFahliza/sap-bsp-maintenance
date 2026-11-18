@@ -62,11 +62,15 @@ IF lv_event = 'create_order'.
   lv_time_sap = sy-uzeit.
 
   IF lv_notif_no IS NOT INITIAL.
-    CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_notif_no IMPORTING output = lv_notif_no.
+    CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+      EXPORTING input  = lv_notif_no
+      IMPORTING output = lv_notif_no.
   ENDIF.
 
   IF lv_equipment IS NOT INITIAL.
-    CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_equipment IMPORTING output = lv_equipment.
+    CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+      EXPORTING input  = lv_equipment
+      IMPORTING output = lv_equipment.
   ENDIF.
 
   CONDENSE lv_plant NO-GAPS.
@@ -108,7 +112,8 @@ IF lv_event = 'create_order'.
 
   ELSEIF lv_order_no IS NOT INITIAL AND lv_order_no(1) <> '%'.
 
-    IF ( lv_order_type = 'Z002' OR lv_order_type = 'Z004' ) AND lv_proc_id IS NOT INITIAL.
+    IF ( lv_order_type = 'Z002' OR lv_order_type = 'Z004' )
+       AND lv_proc_id IS NOT INITIAL.
        DATA: ls_wo_map TYPE zpm_wo_map.
        ls_wo_map-mandt   = sy-mandt.
        ls_wo_map-aufnr   = lv_order_no.
@@ -140,32 +145,128 @@ IF lv_event = 'create_order'.
 
     CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = 'X'.
 
+    " AUTO-RELEASE: Pastikan WO baru langsung RELEASED (I0002)
+    DATA: lv_awc_objnr TYPE jsto-objnr,
+          lv_awc_rel   TYPE jest-stat.
+    lv_awc_objnr = 'OR' && lv_order_no.
+    SELECT SINGLE stat FROM jest INTO lv_awc_rel
+      WHERE objnr = lv_awc_objnr AND stat = 'I0002' AND inact = space.
+    IF sy-subrc <> 0 OR lv_awc_rel IS INITIAL.
+      DATA: lt_awc_rel_m TYPE TABLE OF bapi_alm_order_method,
+            ls_awc_rel_m TYPE bapi_alm_order_method,
+            lt_awc_rel_h TYPE TABLE OF bapi_alm_order_headers_i,
+            ls_awc_rel_h TYPE bapi_alm_order_headers_i,
+            lt_awc_rel_r TYPE TABLE OF bapiret2.
+
+      CLEAR: lt_awc_rel_m, lt_awc_rel_h, lt_awc_rel_r.
+      ls_awc_rel_m-refnumber  = '000001'.
+      ls_awc_rel_m-objecttype = 'HEADER'.
+      ls_awc_rel_m-method     = 'RELEASE'.
+      ls_awc_rel_m-objectkey  = lv_order_no.
+      APPEND ls_awc_rel_m TO lt_awc_rel_m.
+
+      ls_awc_rel_m-refnumber  = '000001'.
+      ls_awc_rel_m-objecttype = ''.
+      ls_awc_rel_m-method     = 'SAVE'.
+      ls_awc_rel_m-objectkey  = lv_order_no.
+      APPEND ls_awc_rel_m TO lt_awc_rel_m.
+
+      ls_awc_rel_h-orderid = lv_order_no.
+      APPEND ls_awc_rel_h TO lt_awc_rel_h.
+
+      CALL FUNCTION 'BAPI_ALM_ORDER_MAINTAIN'
+        TABLES
+          it_methods = lt_awc_rel_m
+          it_header  = lt_awc_rel_h
+          return     = lt_awc_rel_r.
+      CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = 'X'.
+    ENDIF.
+
     GET RUN TIME FIELD lv_h4.
 
     DATA: lv_sub_endpoint TYPE string,
           lv_sub_p256dh   TYPE string,
-          lv_sub_auth     TYPE string.
+          lv_sub_auth     TYPE string,
+          lv_mek_clean    TYPE string,
+          lv_mek_alpha    TYPE char10,
+          lo_client       TYPE REF TO if_http_client,
+          lv_json_payload TYPE string,
+          lv_safe_title   TYPE string,
+          lv_safe_body    TYPE string.
+
+    lv_mek_clean = lv_mekanik.
+    SHIFT lv_mek_clean LEFT DELETING LEADING '0'.
+    lv_mek_alpha = lv_mekanik.
+    CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+      EXPORTING input  = lv_mek_alpha
+      IMPORTING output = lv_mek_alpha.
 
     SELECT SINGLE sub_endpoint sub_p256dh sub_auth
       INTO (lv_sub_endpoint, lv_sub_p256dh, lv_sub_auth)
       FROM zuser_maint
-      WHERE nik = lv_mekanik.
+      WHERE nik = lv_mekanik
+         OR nik = lv_mek_clean
+         OR nik = lv_mek_alpha.
 
     IF sy-subrc = 0 AND lv_sub_endpoint IS NOT INITIAL.
-      CALL FUNCTION 'ZFM_SEND_PUSH_NOTIF'
-        STARTING NEW TASK 'PUSHNOTIF'
+      lv_safe_title = |Work Order Baru #{ lv_order_no }|.
+      lv_safe_body  = |Tugas baru: { lv_short_text }|.
+      REPLACE ALL OCCURRENCES OF '\' IN lv_safe_body WITH '\\'.
+      REPLACE ALL OCCURRENCES OF '"' IN lv_safe_body WITH '\"'.
+      REPLACE ALL OCCURRENCES OF cl_abap_char_utilities=>cr_lf
+        IN lv_safe_body WITH ' '.
+      REPLACE ALL OCCURRENCES OF cl_abap_char_utilities=>newline
+        IN lv_safe_body WITH ' '.
+
+      CONCATENATE
+        `{`
+        `"endpoint":"` lv_sub_endpoint `",`
+        `"p256dh":"` lv_sub_p256dh `",`
+        `"auth":"` lv_sub_auth `",`
+        `"title":"` lv_safe_title `",`
+        `"body":"` lv_safe_body `",`
+        `"url":"mekanik_wo_detail.htm?aufnr=` lv_order_no `",`
+        `"aufnr":"` lv_order_no `",`
+        `"tag":"wo-` lv_order_no `"`
+        `}` INTO lv_json_payload.
+
+      CALL METHOD cl_http_client=>create_by_url
         EXPORTING
-          iv_endpoint   = lv_sub_endpoint
-          iv_p256dh     = lv_sub_p256dh
-          iv_auth       = lv_sub_auth
-          iv_order_no   = lv_order_no
-          iv_short_text = lv_short_text
-          iv_mekanik    = lv_mekanik
+          url                = 'http://192.168.254.167:3000/kirim-notif'
+        IMPORTING
+          client             = lo_client
         EXCEPTIONS
-          system_failure        = 1
-          communication_failure = 2
-          resource_failure      = 3
-          OTHERS                = 4.
+          argument_not_found = 1
+          plugin_not_active  = 2
+          internal_error     = 3
+          OTHERS             = 4.
+
+      IF sy-subrc = 0 AND lo_client IS BOUND.
+        lo_client->request->set_method( 'POST' ).
+        lo_client->request->set_content_type( 'application/json' ).
+        lo_client->request->set_cdata( lv_json_payload ).
+
+        CALL METHOD lo_client->send
+          EXPORTING
+            timeout                    = 2
+          EXCEPTIONS
+            http_communication_failure = 1
+            http_invalid_state         = 2
+            http_processing_failed     = 3
+            http_invalid_timeout       = 4
+            OTHERS                     = 5.
+
+        IF sy-subrc = 0.
+          CALL METHOD lo_client->receive
+            EXCEPTIONS
+              http_communication_failure = 1
+              http_invalid_state         = 2
+              http_processing_failed     = 3
+              OTHERS                     = 4.
+        ENDIF.
+
+        lo_client->close( ).
+      ENDIF.
     ENDIF.
 
     GET RUN TIME FIELD lv_h5.

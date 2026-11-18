@@ -36,7 +36,7 @@ IF lv_nik IS NOT INITIAL AND lv_password IS NOT INITIAL.
         session_id            = lv_session
         data_name             = 'USER_NIK'
         data_value            = lv_nik_str
-        expiry_time_rel       = 1800
+        expiry_time_rel       = 86400 " 24 jam / 1 hari
     ).
 
     " =================================================================
@@ -63,7 +63,7 @@ IF lv_nik IS NOT INITIAL AND lv_password IS NOT INITIAL.
       WHEN 'PURCHASING' OR 'Purchasing'.
         navigation->goto_page( 'purchasing_dashboard.htm' ).
 
-      WHEN 'VIEWER' OR 'Viewer' OR 'MANAGER' OR 'Manager'.
+      WHEN 'VIEWER' OR 'Viewer' OR 'MANAGER' OR 'Manager' OR 'KORLINE' OR 'Korline'.
         navigation->goto_page( 'viewer.htm' ).
 
       WHEN OTHERS.

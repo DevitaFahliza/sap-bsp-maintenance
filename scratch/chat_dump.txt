@@ -1,0 +1,24 @@
+=== HUMAN ===
+Buatkan catalog breakdown di cnc center
+-----------------------------------------
+=== ASSISTANT ===
+Baik, Pak Surjantoro. Saya buatkan **catalog breakdown** untuk CNC center yang terstruktur mengikuti konsep SAP PM catalog (code group + code), siap dipakai untuk coding notification **M2** sekaligus bisa di-map ke cause group di suite yang sudah Bapak bangun.
+
+Saya susun mengikuti tipe katalog SAP PM yang relevan untuk breakdown: **Bagian Objek (5), Kerusakan (D), Penyebab (2), dan Aktivitas (A)**. Sekarang saya bangun katalognya.
+-----------------------------------------
+Sudah jadi, Pak. Katalog ini berisi **4 tipe katalog SAP PM** dengan total kode yang sudah terstruktur per subsistem CNC:
+
+- **Type 5 — Bagian Objek** (10 code group): Spindle, ATC, Axis, Vacuum, Pneumatic, Electrical, Controller, Lubrication, Dust, Safety
+- **Type D — Kerusakan** (6 group): Mechanical, Electrical, Control, Pneumatic/Vacuum, Process/Quality, Fluid
+- **Type 2 — Penyebab** (6 group): Wear, Maintenance, Operation, Environmental, Material, Undetermined
+- **Type A — Aktivitas** (repair actions)
+
+Fitur: search lintas kode/deskripsi, tab per tipe, dan klik baris untuk copy kode. Di bagian bawah ada panduan setup SAP (QS41 → Catalog Profile → assign ke M2) plus cara map ke Maintenance Suite Bapak — khususnya `CAU-*` sebagai cause group untuk Pareto, dan `CNC-*` (Type 5) untuk analisa Repeat Failure per subsistem.
+
+Beberapa hal yang perlu dikonfirmasi supaya pas dengan lapangan:
+
+1. Penamaan code group saya pakai prefix `CNC-*` — apakah mau saya sesuaikan dengan konvensi FLOC/section Bapak (10 section)?
+2. Deskripsi saya biarkan English (sesuai konvensi). Mau saya tambahkan glosa Bahasa Indonesia untuk teknisi shop floor?
+
+Kalau mau, saya bisa langsung **generate cause dropdown-nya dalam format JS** agar tinggal di-paste ke tab "Downtime per WC" di suite, atau buat **format upload SAP (LSMW/tab-delimited)** untuk load code group ke QS41 sekaligus.
+-----------------------------------------

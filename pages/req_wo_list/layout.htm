@@ -213,11 +213,12 @@ bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus
                                 EXPORTING objnr = lv_objnr only_active = 'X' spras = sy-langu
                                 IMPORTING line = lv_sys_status.
 
-                              IF gs_wo-idat2 IS NOT INITIAL AND gs_wo-idat2 <> '00000000' OR lv_sys_status CS 'TECO'.
+                              DATA(lv_req_sys_pad) = | { lv_sys_status } |.
+                              IF ( gs_wo-idat2 IS NOT INITIAL AND gs_wo-idat2 <> '00000000' ) OR lv_req_sys_pad CS ' TECO '.
                                 lv_frontend_state = 'TECO'.
-                              ELSEIF lv_sys_status CS 'CNF' AND NOT lv_sys_status CS 'PCNF'.
+                              ELSEIF lv_req_sys_pad CS ' CNF '.
                                 lv_frontend_state = 'MENUNGGU_TECO'.
-                              ELSEIF lv_sys_status CS 'PCNF'.
+                              ELSEIF lv_req_sys_pad CS ' PCNF '.
                                 lv_frontend_state = 'PROGRESS'.
                               ELSE.
                                 lv_frontend_state = 'RELEASED'.

@@ -13,7 +13,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link
+      href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css"
+      rel="stylesheet" />
+    <script
+      src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js">
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
 
@@ -23,6 +30,25 @@
 
     <style>
         [x-cloak] { display: none !important; }
+        .select2-container .select2-selection--single {
+            height: 42px !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 0.5rem !important;
+            display: flex;
+            align-items: center;
+            background-color: #fff;
+        }
+        .select2-container--default
+        .select2-selection--single .select2-selection__arrow {
+            height: 40px !important;
+        }
+        .select2-container--default
+        .select2-selection--single .select2-selection__rendered {
+            color: #1e293b !important;
+            font-size: 0.875rem;
+            font-weight: 600;
+            padding-left: 0.75rem;
+        }
         .ans-badge {
             display: inline-flex;
             align-items: center;
@@ -113,18 +139,178 @@
 
           IF gv_equnr IS NOT INITIAL.
             lv_equnr_sap = gv_equnr.
-            CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_equnr_sap IMPORTING output = lv_equnr_sap.
-            SELECT SINGLE invnr FROM equi INTO lv_invnr WHERE equnr = lv_equnr_sap.
-            SELECT SINGLE eqktx FROM eqkt INTO lv_eqktx WHERE equnr = lv_equnr_sap AND spras = sy-langu.
+            CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+              EXPORTING input  = lv_equnr_sap
+              IMPORTING output = lv_equnr_sap.
+            SELECT SINGLE invnr FROM equi
+              INTO lv_invnr WHERE equnr = lv_equnr_sap.
+            SELECT SINGLE eqktx FROM eqkt
+              INTO lv_eqktx
+              WHERE equnr = lv_equnr_sap AND spras = sy-langu.
           ENDIF.
 
           IF gv_pernr IS NOT INITIAL.
-            SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_mekanik_name WHERE nik = gv_pernr.
+            SELECT SINGLE nama_karyawan FROM zuser_maint
+              INTO lv_mekanik_name WHERE nik = gv_pernr.
+          ENDIF.
+
+          " 1. Plant Description
+          DATA: lv_plant_desc TYPE string.
+          CASE gv_werks.
+            WHEN '1000'. lv_plant_desc = '1000 - KMI 1 Sidoarjo'.
+            WHEN '2000'. lv_plant_desc = '2000 - KMI 2 Sidoarjo'.
+            WHEN '3000'. lv_plant_desc = '3000 - KMI 3 Semarang'.
+            WHEN OTHERS.
+              IF gv_werks IS NOT INITIAL.
+                lv_plant_desc = gv_werks && ' - Plant ' && gv_werks.
+              ELSE.
+                lv_plant_desc = '-'.
+              ENDIF.
+          ENDCASE.
+
+          " 2. Work Center List & Description
+          TYPES: BEGIN OF ty_wc_opt,
+                   arbpl TYPE arbpl,
+                   ktext TYPE ktext,
+                   werks TYPE werks_d,
+                 END OF ty_wc_opt.
+          DATA: lt_wc_opts TYPE TABLE OF ty_wc_opt,
+                ls_wc_opt  TYPE ty_wc_opt,
+                lv_wc_desc TYPE string.
+
+          SELECT c~arbpl, t~ktext, c~werks
+            INTO TABLE @lt_wc_opts
+            FROM crhd AS c
+            LEFT JOIN crtx AS t ON t~objty = c~objty
+                               AND t~objid = c~objid
+                               AND t~spras = @sy-langu
+            WHERE c~objty = 'A'
+              AND c~arbpl LIKE 'PMKM%'.
+          SORT lt_wc_opts BY werks arbpl.
+
+          READ TABLE lt_wc_opts INTO ls_wc_opt
+            WITH KEY arbpl = gv_arbpl.
+          IF sy-subrc = 0 AND ls_wc_opt-ktext IS NOT INITIAL.
+            lv_wc_desc = ls_wc_opt-arbpl && ' - ' && ls_wc_opt-ktext.
+          ELSE.
+            IF gv_arbpl IS NOT INITIAL.
+              lv_wc_desc = gv_arbpl.
+            ELSE.
+              lv_wc_desc = '-'.
+            ENDIF.
+          ENDIF.
+
+          " 3. Planner Group List & Description
+          TYPES: BEGIN OF ty_pln_opt,
+                   werks TYPE werks_d,
+                   ingrp TYPE ingrp,
+                   innam TYPE string,
+                 END OF ty_pln_opt.
+          DATA: lt_pln_opts TYPE TABLE OF ty_pln_opt,
+                ls_pln_opt  TYPE ty_pln_opt,
+                lv_pln_desc TYPE string.
+
+          SELECT iwerk AS werks, ingrp, innam
+            INTO CORRESPONDING FIELDS OF TABLE @lt_pln_opts
+            FROM t024i.
+          SORT lt_pln_opts BY werks ingrp.
+
+          IF lt_pln_opts IS INITIAL.
+            APPEND VALUE #( werks = '1000' ingrp = '10'
+              innam = 'Maintenance KMI 1' ) TO lt_pln_opts.
+            APPEND VALUE #( werks = '2000' ingrp = '20'
+              innam = 'Maintenance KMI 2' ) TO lt_pln_opts.
+            APPEND VALUE #( werks = '3000' ingrp = '30'
+              innam = 'Maintenance KMI 3' ) TO lt_pln_opts.
+            APPEND VALUE #( werks = '1000' ingrp = '11'
+              innam = 'Airmatic Breakdown' ) TO lt_pln_opts.
+            APPEND VALUE #( werks = '1000' ingrp = '12'
+              innam = 'Electrical Breakdown' ) TO lt_pln_opts.
+            APPEND VALUE #( werks = '1000' ingrp = '13'
+              innam = 'Mechanic Breakdown' ) TO lt_pln_opts.
+            APPEND VALUE #( werks = '1000' ingrp = '14'
+              innam = 'Electronic Breakdown' ) TO lt_pln_opts.
+            APPEND VALUE #( werks = '1000' ingrp = '15'
+              innam = 'Electrometer Breakdown' ) TO lt_pln_opts.
+            APPEND VALUE #( werks = '1000' ingrp = '16'
+              innam = 'Pneumatic Breakdown' ) TO lt_pln_opts.
+            APPEND VALUE #( werks = '1000' ingrp = '17'
+              innam = 'Tool Damage Breakdown' ) TO lt_pln_opts.
+            APPEND VALUE #( werks = '1000' ingrp = '18'
+              innam = 'Sensor Breakdown' ) TO lt_pln_opts.
+          ENDIF.
+
+          IF gv_ingpr IS INITIAL.
+            IF gv_werks = '3000'. gv_ingpr = '30'.
+            ELSEIF gv_werks = '2000'. gv_ingpr = '20'.
+            ELSE. gv_ingpr = '10'.
+            ENDIF.
+          ENDIF.
+
+          READ TABLE lt_pln_opts INTO ls_pln_opt
+            WITH KEY ingrp = gv_ingpr.
+          IF sy-subrc = 0 AND ls_pln_opt-innam IS NOT INITIAL.
+            lv_pln_desc = ls_pln_opt-ingrp && ' - ' && ls_pln_opt-innam.
+          ELSE.
+            CASE gv_ingpr.
+              WHEN '10'. lv_pln_desc = '10 - Maintenance KMI 1'.
+              WHEN '20'. lv_pln_desc = '20 - Maintenance KMI 2'.
+              WHEN '30'. lv_pln_desc = '30 - Maintenance KMI 3'.
+              WHEN '11' OR '21' OR '31'.
+                lv_pln_desc = gv_ingpr && ' - Airmatic Breakdown'.
+              WHEN '12' OR '22' OR '32'.
+                lv_pln_desc = gv_ingpr && ' - Electrical Breakdown'.
+              WHEN '13' OR '23' OR '33'.
+                lv_pln_desc = gv_ingpr && ' - Mechanic Breakdown'.
+              WHEN '14' OR '24' OR '34'.
+                lv_pln_desc = gv_ingpr && ' - Electronic Breakdown'.
+              WHEN '15' OR '25' OR '35'.
+                lv_pln_desc = gv_ingpr && ' - Electrometer Breakdown'.
+              WHEN '16' OR '26' OR '36'.
+                lv_pln_desc = gv_ingpr && ' - Pneumatic Breakdown'.
+              WHEN '17' OR '27' OR '37'.
+                lv_pln_desc = gv_ingpr && ' - Tool Damage Breakdown'.
+              WHEN '18' OR '28' OR '38'.
+                lv_pln_desc = gv_ingpr && ' - Sensor Breakdown'.
+              WHEN OTHERS.
+                IF gv_ingpr IS NOT INITIAL.
+                  lv_pln_desc = gv_ingpr && ' - Maintenance'.
+                ELSE.
+                  lv_pln_desc = '-'.
+                ENDIF.
+            ENDCASE.
+          ENDIF.
+
+          " 4. Equipment List for Edit Mode
+          TYPES: BEGIN OF ty_eq_row,
+                   equnr TYPE equnr,
+                   invnr TYPE equi-invnr,
+                   eqktx TYPE ktx01,
+                   tplnr TYPE tplnr,
+                   iwerk TYPE iwerk,
+                   ingrp TYPE ingrp,
+                   arbpl TYPE arbpl,
+                 END OF ty_eq_row.
+          DATA: lt_eq_rows TYPE TABLE OF ty_eq_row,
+                ls_eq_row  TYPE ty_eq_row.
+
+          IF gv_mode <> 'view'.
+            SELECT a~equnr, b~eqktx, a~tplnr, a~iwerk, a~ingrp,
+                   c~invnr, d~arbpl
+              INTO CORRESPONDING FIELDS OF TABLE @lt_eq_rows
+              FROM v_equi AS a
+              LEFT OUTER JOIN eqkt AS b ON a~equnr = b~equnr
+                                       AND b~spras = @sy-langu
+              LEFT OUTER JOIN equi AS c ON a~equnr = c~equnr
+              LEFT OUTER JOIN crhd AS d ON d~objty = 'A'
+                                       AND d~objid = a~ppsid
+              WHERE a~datbi = '99991231'.
+            SORT lt_eq_rows BY invnr eqktx.
           ENDIF.
         %>
 
-        <div class="p-6 md:p-10 pb-24">
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative max-w-5xl mx-auto">
+        <div class="p-4 sm:p-6 lg:p-8 pb-24 w-full">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden relative w-full">
                 <div class="h-1 w-full <%= COND string( WHEN gv_mode = 'edit' THEN 'bg-amber-500' ELSE 'bg-blue-500' ) %>"></div>
 
                 <div class="p-6 md:p-8">
@@ -145,6 +331,241 @@
                         <input type="hidden" name="aufnr" value="<%= gv_aufnr %>">
                         <input type="hidden" name="mode" value="<%= gv_mode %>">
 
+                        <% IF gv_has_pr = 'X'. %>
+                        <!-- 2-COLUMN LAYOUT: WORK ORDER DETAILS (LEFT) + PR PROCUREMENT TRACKING (RIGHT) -->
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+                            <!-- LEFT COLUMN: DETAIL WORK ORDER -->
+                            <div class="lg:col-span-6 space-y-4">
+                                <div class="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-5 shadow-2xs space-y-4">
+                                    <div class="flex items-center justify-between border-b border-slate-200/60 pb-3">
+                                        <h3 class="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                                            <i class="fas fa-clipboard-list text-blue-600"></i> Informasi Work Order
+                                        </h3>
+                                        <span class="text-[11px] font-bold text-slate-400 font-mono">#<%= gv_aufnr %></span>
+                                    </div>
+
+                                    <% IF gv_qmnum IS NOT INITIAL. %>
+                                    <div class="bg-indigo-50 border border-indigo-100 p-3 rounded-xl flex items-center gap-3">
+                                        <i class="fas fa-bell text-indigo-500 text-base"></i>
+                                        <div>
+                                            <p class="text-[10px] font-bold text-indigo-500 uppercase">Linked to Notification</p>
+                                            <p class="text-xs font-bold text-indigo-900"><%= gv_qmnum %></p>
+                                        </div>
+                                    </div>
+                                    <% ENDIF. %>
+
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Breakdown / Job Title <span class="text-red-500">*</span></label>
+                                        <input type="text" name="ktext" value="<%= gv_ktext %>"
+                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium focus:outline-none focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold shadow-sm"
+                                            <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %> required>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                                                                <div>
+                                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Equipment Asset</label>
+                                            <% IF gv_mode = 'view'. %>
+                                                <div class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-100 flex flex-col justify-center min-h-[46px] shadow-sm">
+                                                    <% IF lv_invnr IS NOT INITIAL. %>
+                                                        <span class="font-extrabold text-slate-900 text-xs leading-tight"><%= lv_invnr %> - <%= lv_eqktx %></span>
+                                                        <div class="flex items-center gap-1 mt-0.5 text-slate-500">
+                                                            <i class="fas fa-barcode text-[9px]"></i>
+                                                            <span class="font-bold uppercase text-[10px] tracking-wider">EQU: <%= gv_equnr %></span>
+                                                        </div>
+                                                    <% ELSEIF gv_equnr IS NOT INITIAL. %>
+                                                        <span class="font-extrabold text-slate-900 text-xs leading-tight"><%= lv_eqktx %></span>
+                                                        <div class="flex items-center gap-1 mt-0.5 text-slate-500">
+                                                            <i class="fas fa-cog text-[9px]"></i>
+                                                            <span class="font-bold uppercase text-[10px] tracking-wider">EQU: <%= gv_equnr %></span>
+                                                        </div>
+                                                    <% ELSE. %>
+                                                        <span class="text-slate-400 text-xs font-bold">-</span>
+                                                    <% ENDIF. %>
+                                                </div>
+                                            <% ELSE. %>
+<select name="equnr" id="eqSelectPr"
+  class="eq-select-field w-full px-3 py-2 rounded-xl border
+  border-slate-300 bg-white text-slate-800 text-xs font-semibold
+  focus:outline-none focus:border-brand-500 shadow-sm cursor-pointer"
+  required>
+  <option value="" disabled>-- Select Equipment Asset --</option>
+<%
+  DATA: lv_curr_equnr_c1 TYPE string.
+  lv_curr_equnr_c1 = gv_equnr.
+  SHIFT lv_curr_equnr_c1 LEFT DELETING LEADING '0'.
+  DATA: lv_found_c1 TYPE abap_bool.
+  lv_found_c1 = abap_false.
+
+  LOOP AT lt_eq_rows INTO ls_eq_row.
+    DATA: lv_row_eq_c1 TYPE string,
+          lv_opt_lbl1  TYPE string,
+          lv_is_sel1   TYPE string.
+    lv_row_eq_c1 = ls_eq_row-equnr.
+    SHIFT lv_row_eq_c1 LEFT DELETING LEADING '0'.
+    IF lv_row_eq_c1 = lv_curr_equnr_c1.
+      lv_is_sel1 = ' selected'.
+      lv_found_c1 = abap_true.
+    ELSE.
+      lv_is_sel1 = ''.
+    ENDIF.
+    IF ls_eq_row-invnr IS NOT INITIAL.
+      lv_opt_lbl1 = |{ ls_eq_row-invnr } - { ls_eq_row-eqktx } ({ lv_row_eq_c1 })|.
+    ELSE.
+      lv_opt_lbl1 = |{ lv_row_eq_c1 } - { ls_eq_row-eqktx }|.
+    ENDIF.
+%>
+  <option value="<%= ls_eq_row-equnr %>"
+    data-lokasi="<%= ls_eq_row-tplnr %>"
+    data-plant="<%= ls_eq_row-iwerk %>"
+    data-wc="<%= ls_eq_row-arbpl %>"
+    data-planner="<%= ls_eq_row-ingrp %>"<%= lv_is_sel1 %>>
+    <%= lv_opt_lbl1 %>
+  </option>
+<% ENDLOOP. %>
+<% IF lv_found_c1 = abap_false AND gv_equnr IS NOT INITIAL. %>
+  <option value="<%= gv_equnr %>" selected>
+    <% IF lv_invnr IS NOT INITIAL. %><%= lv_invnr %> - <% ENDIF. %><%= lv_eqktx %> (<%= lv_curr_equnr_c1 %>)
+  </option>
+<% ENDIF. %>
+</select>
+                                            <% ENDIF. %>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Location</label>
+                                            <input type="text" name="tplnr" value="<%= gv_tplnr %>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium focus:outline-none focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Start Date</label>
+                                            <input type="date" name="gstrs" value="<%= gv_gstrs_html %>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium focus:outline-none focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Assign Mechanic</label>
+                                            <% IF gv_mode = 'view'. %>
+                                                <div class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-100 flex flex-col justify-center min-h-[46px] shadow-sm">
+                                                    <% IF gv_pernr IS NOT INITIAL. %>
+                                                        <span class="font-extrabold text-slate-900 text-xs leading-tight"><%= lv_mekanik_name %></span>
+                                                        <div class="flex items-center gap-1 mt-0.5 text-slate-500">
+                                                            <i class="fas fa-id-badge text-[9px]"></i>
+                                                            <span class="font-bold uppercase text-[10px] tracking-wider"><%= gv_pernr %></span>
+                                                        </div>
+                                                    <% ELSE. %>
+                                                        <span class="text-slate-400 text-xs font-bold">No mechanic assigned</span>
+                                                    <% ENDIF. %>
+                                                </div>
+                                            <% ELSE. %>
+                                                <input type="text" name="pernr" value="<%= gv_pernr %>" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium focus:outline-none focus:border-brand-500 shadow-sm">
+                                                <% IF lv_mekanik_name IS NOT INITIAL. %>
+                                                    <p class="text-[11px] text-slate-500 font-semibold mt-1"><i class="fas fa-info-circle text-blue-500"></i> Actual: <%= lv_mekanik_name %></p>
+                                                <% ENDIF. %>
+                                            <% ENDIF. %>
+                                        </div>
+                                    </div>
+
+                                    <div class="p-3.5 bg-blue-50/50 border border-blue-100 rounded-xl">
+                                        <div class="text-[11px] font-extrabold text-blue-950 mb-1.5 flex items-center justify-between flex-wrap gap-1">
+                                            <div class="flex items-center gap-1.5">
+                                                <i class="fas fa-users text-blue-600"></i>
+                                                <span>WORK CENTER CREW (<%= COND string( WHEN gv_arbpl IS NOT INITIAL THEN gv_arbpl ELSE '-' ) %>)</span>
+                                            </div>
+                                            <span class="text-[9px] text-blue-600 font-bold font-mono">Duty PIC in green</span>
+                                        </div>
+                                        <div class="flex flex-wrap gap-1">
+                                            <%= gv_wc_members_html %>
+                                        </div>
+                                    </div>
+
+                                                                        <div class="grid grid-cols-3 gap-2.5 pt-1">
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Plant</label>
+                                            <% IF gv_mode = 'view'. %>
+<div class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-xs font-bold shadow-sm flex items-center gap-1.5 truncate"
+  title="<%= lv_plant_desc %>">
+  <i class="fas fa-industry text-blue-500 text-[10px] shrink-0"></i>
+  <span class="truncate"><%= lv_plant_desc %></span>
+</div>
+                                            <% ELSE. %>
+<select name="werks" id="werksSelectPr"
+  class="werks-select w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-bold focus:outline-none focus:border-brand-500 shadow-sm cursor-pointer">
+  <option value="1000" <%= COND string( WHEN gv_werks = '1000' THEN 'selected' ELSE '' ) %>>1000 - KMI 1 Sidoarjo</option>
+  <option value="2000" <%= COND string( WHEN gv_werks = '2000' THEN 'selected' ELSE '' ) %>>2000 - KMI 2 Sidoarjo</option>
+  <option value="3000" <%= COND string( WHEN gv_werks = '3000' THEN 'selected' ELSE '' ) %>>3000 - KMI 3 Semarang</option>
+</select>
+                                            <% ENDIF. %>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Work Center</label>
+                                            <% IF gv_mode = 'view'. %>
+<div class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-xs font-bold shadow-sm flex items-center gap-1.5 truncate"
+  title="<%= lv_wc_desc %>">
+  <i class="fas fa-tools text-amber-500 text-[10px] shrink-0"></i>
+  <span class="truncate"><%= lv_wc_desc %></span>
+</div>
+                                            <% ELSE. %>
+<select name="arbpl" id="arbplSelectPr"
+  class="arbpl-select w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-bold focus:outline-none focus:border-brand-500 shadow-sm cursor-pointer">
+  <option value="" disabled <% IF gv_arbpl IS INITIAL. %>selected<% ENDIF. %>>-- Select Work Center --</option>
+<%
+  DATA: lv_f_wc1 TYPE abap_bool.
+  lv_f_wc1 = abap_false.
+  LOOP AT lt_wc_opts INTO ls_wc_opt.
+    DATA(lv_is_w1) = COND string( WHEN gv_arbpl = ls_wc_opt-arbpl THEN 'selected' ELSE '' ).
+    IF gv_arbpl = ls_wc_opt-arbpl. lv_f_wc1 = abap_true. ENDIF.
+%>
+  <option value="<%= ls_wc_opt-arbpl %>" data-plant="<%= ls_wc_opt-werks %>"<%= lv_is_w1 %>>
+    <%= ls_wc_opt-arbpl %> - <%= ls_wc_opt-ktext %>
+  </option>
+<% ENDLOOP. %>
+<% IF lv_f_wc1 = abap_false AND gv_arbpl IS NOT INITIAL. %>
+  <option value="<%= gv_arbpl %>" selected><%= lv_wc_desc %></option>
+<% ENDIF. %>
+</select>
+                                            <% ENDIF. %>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Planner Grp</label>
+                                            <% IF gv_mode = 'view'. %>
+<div class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-xs font-bold shadow-sm flex items-center gap-1.5 truncate"
+  title="<%= lv_pln_desc %>">
+  <i class="fas fa-clipboard-check text-emerald-500 text-[10px] shrink-0"></i>
+  <span class="truncate"><%= lv_pln_desc %></span>
+</div>
+                                            <% ELSE. %>
+<select name="ingpr" id="ingprSelectPr"
+  class="ingpr-select w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-bold focus:outline-none focus:border-brand-500 shadow-sm cursor-pointer">
+  <option value="" disabled <% IF gv_ingpr IS INITIAL. %>selected<% ENDIF. %>>-- Select Planner Group --</option>
+<%
+  DATA: lv_f_pln1 TYPE abap_bool.
+  lv_f_pln1 = abap_false.
+  LOOP AT lt_pln_opts INTO ls_pln_opt.
+    DATA(lv_is_p1) = COND string( WHEN gv_ingpr = ls_pln_opt-ingrp THEN 'selected' ELSE '' ).
+    IF gv_ingpr = ls_pln_opt-ingrp. lv_f_pln1 = abap_true. ENDIF.
+%>
+  <option value="<%= ls_pln_opt-ingrp %>" data-plant="<%= ls_pln_opt-werks %>"<%= lv_is_p1 %>>
+    <%= ls_pln_opt-ingrp %> - <%= ls_pln_opt-innam %>
+  </option>
+<% ENDLOOP. %>
+<% IF lv_f_pln1 = abap_false AND gv_ingpr IS NOT INITIAL. %>
+  <option value="<%= gv_ingpr %>" selected><%= lv_pln_desc %></option>
+<% ENDIF. %>
+</select>
+                                            <% ENDIF. %>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- RIGHT COLUMN: DETAIL PR & STATUS HISTORY / PROCUREMENT TRACKING -->
+                            <div class="lg:col-span-6 flex flex-col">
+                                <%= gv_pr_card_html %>
+                            </div>
+                        </div>
+                        <% ELSE. %>
+                        <!-- 1-COLUMN ORIGINAL LAYOUT WHEN NO PR EXISTS -->
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                             <% IF gv_qmnum IS NOT INITIAL. %>
                             <div class="md:col-span-2 bg-indigo-50 border border-indigo-100 p-4 rounded-xl flex items-center gap-3">
@@ -163,39 +584,72 @@
                                     <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %> required>
                             </div>
 
-                            <div>
+                                                        <div>
                                 <label class="block text-sm font-bold text-slate-700 mb-2">Equipment Asset</label>
                                 <% IF gv_mode = 'view'. %>
                                     <div class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 flex flex-col justify-center min-h-[46px] shadow-sm">
                                         <% IF lv_invnr IS NOT INITIAL. %>
-                                            <span class="font-extrabold text-slate-900 text-[13px] whitespace-normal leading-tight"><%= lv_eqktx %></span>
+                                            <span class="font-extrabold text-slate-900 text-[13px] whitespace-normal leading-tight"><%= lv_invnr %> - <%= lv_eqktx %></span>
                                             <div class="flex items-center gap-1.5 mt-1 text-slate-500">
                                                 <i class="fas fa-barcode text-[10px]"></i>
-                                                <span class="font-bold uppercase text-[11px] tracking-wider"><%= lv_invnr %></span>
+                                                <span class="font-bold uppercase text-[11px] tracking-wider">EQU: <%= gv_equnr %></span>
                                             </div>
                                         <% ELSEIF gv_equnr IS NOT INITIAL. %>
                                             <span class="font-extrabold text-slate-900 text-[13px] whitespace-normal leading-tight"><%= lv_eqktx %></span>
                                             <div class="flex items-center gap-1.5 mt-1 text-slate-500">
                                                 <i class="fas fa-cog text-[10px]"></i>
-                                                <span class="font-bold uppercase text-[11px] tracking-wider"><%= gv_equnr %></span>
+                                                <span class="font-bold uppercase text-[11px] tracking-wider">EQU: <%= gv_equnr %></span>
                                             </div>
                                         <% ELSE. %>
                                             <span class="text-slate-400 text-sm font-bold">-</span>
                                         <% ENDIF. %>
                                     </div>
                                 <% ELSE. %>
-                                    <input type="text" name="equnr" value="<%= gv_equnr %>" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-brand-500">
-                                    <% IF lv_invnr IS NOT INITIAL OR lv_eqktx IS NOT INITIAL. %>
-                                        <%
-                                           DATA: lv_aktual_text TYPE string.
-                                           IF lv_invnr IS NOT INITIAL.
-                                             lv_aktual_text = lv_invnr && ' - ' && lv_eqktx.
-                                           ELSE.
-                                             lv_aktual_text = gv_equnr && ' - ' && lv_eqktx.
-                                           ENDIF.
-                                        %>
-                                        <p class="text-xs text-slate-500 font-semibold mt-1.5"><i class="fas fa-info-circle text-blue-500"></i> Actual: <%= lv_aktual_text %></p>
-                                    <% ENDIF. %>
+<select name="equnr" id="eqSelect"
+  class="eq-select-field w-full px-4 py-2.5 rounded-lg border
+  border-slate-300 bg-white text-slate-800 text-sm font-semibold
+  focus:outline-none focus:border-brand-500 shadow-sm cursor-pointer"
+  required>
+  <option value="" disabled>-- Select Equipment Asset --</option>
+<%
+  DATA: lv_curr_equnr_c2 TYPE string.
+  lv_curr_equnr_c2 = gv_equnr.
+  SHIFT lv_curr_equnr_c2 LEFT DELETING LEADING '0'.
+  DATA: lv_found_c2 TYPE abap_bool.
+  lv_found_c2 = abap_false.
+
+  LOOP AT lt_eq_rows INTO ls_eq_row.
+    DATA: lv_row_eq_c2 TYPE string,
+          lv_opt_lbl2  TYPE string,
+          lv_is_sel2   TYPE string.
+    lv_row_eq_c2 = ls_eq_row-equnr.
+    SHIFT lv_row_eq_c2 LEFT DELETING LEADING '0'.
+    IF lv_row_eq_c2 = lv_curr_equnr_c2.
+      lv_is_sel2 = ' selected'.
+      lv_found_c2 = abap_true.
+    ELSE.
+      lv_is_sel2 = ''.
+    ENDIF.
+    IF ls_eq_row-invnr IS NOT INITIAL.
+      lv_opt_lbl2 = |{ ls_eq_row-invnr } - { ls_eq_row-eqktx } ({ lv_row_eq_c2 })|.
+    ELSE.
+      lv_opt_lbl2 = |{ lv_row_eq_c2 } - { ls_eq_row-eqktx }|.
+    ENDIF.
+%>
+  <option value="<%= ls_eq_row-equnr %>"
+    data-lokasi="<%= ls_eq_row-tplnr %>"
+    data-plant="<%= ls_eq_row-iwerk %>"
+    data-wc="<%= ls_eq_row-arbpl %>"
+    data-planner="<%= ls_eq_row-ingrp %>"<%= lv_is_sel2 %>>
+    <%= lv_opt_lbl2 %>
+  </option>
+<% ENDLOOP. %>
+<% IF lv_found_c2 = abap_false AND gv_equnr IS NOT INITIAL. %>
+  <option value="<%= gv_equnr %>" selected>
+    <% IF lv_invnr IS NOT INITIAL. %><%= lv_invnr %> - <% ENDIF. %><%= lv_eqktx %> (<%= lv_curr_equnr_c2 %>)
+  </option>
+<% ENDIF. %>
+</select>
                                 <% ENDIF. %>
                             </div>
 
@@ -246,24 +700,85 @@ disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold shadow-sm"
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-3 gap-4 md:col-span-2">
+                                                        <div class="grid grid-cols-3 gap-4 md:col-span-2">
                                 <div>
                                     <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Plant</label>
-                                    <input type="text" name="werks" value="<%= gv_werks %>" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium disabled:bg-slate-100 disabled:text-slate-900
-disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
+                                    <% IF gv_mode = 'view'. %>
+<div class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-sm font-extrabold shadow-sm flex items-center gap-2 truncate"
+  title="<%= lv_plant_desc %>">
+  <i class="fas fa-industry text-blue-500 text-xs shrink-0"></i>
+  <span class="truncate"><%= lv_plant_desc %></span>
+</div>
+                                    <% ELSE. %>
+<select name="werks" id="werksSelect"
+  class="werks-select w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-bold focus:outline-none focus:border-brand-500 shadow-sm cursor-pointer">
+  <option value="1000" <%= COND string( WHEN gv_werks = '1000' THEN 'selected' ELSE '' ) %>>1000 - KMI 1 Sidoarjo</option>
+  <option value="2000" <%= COND string( WHEN gv_werks = '2000' THEN 'selected' ELSE '' ) %>>2000 - KMI 2 Sidoarjo</option>
+  <option value="3000" <%= COND string( WHEN gv_werks = '3000' THEN 'selected' ELSE '' ) %>>3000 - KMI 3 Semarang</option>
+</select>
+                                    <% ENDIF. %>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Work Center</label>
-                                    <input type="text" name="arbpl" value="<%= gv_arbpl %>" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium disabled:bg-slate-100 disabled:text-slate-900
-disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
+                                    <% IF gv_mode = 'view'. %>
+<div class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-sm font-extrabold shadow-sm flex items-center gap-2 truncate"
+  title="<%= lv_wc_desc %>">
+  <i class="fas fa-tools text-amber-500 text-xs shrink-0"></i>
+  <span class="truncate"><%= lv_wc_desc %></span>
+</div>
+                                    <% ELSE. %>
+<select name="arbpl" id="arbplSelect"
+  class="arbpl-select w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-bold focus:outline-none focus:border-brand-500 shadow-sm cursor-pointer">
+  <option value="" disabled <% IF gv_arbpl IS INITIAL. %>selected<% ENDIF. %>>-- Select Work Center --</option>
+<%
+  DATA: lv_f_wc2 TYPE abap_bool.
+  lv_f_wc2 = abap_false.
+  LOOP AT lt_wc_opts INTO ls_wc_opt.
+    DATA(lv_is_w2) = COND string( WHEN gv_arbpl = ls_wc_opt-arbpl THEN 'selected' ELSE '' ).
+    IF gv_arbpl = ls_wc_opt-arbpl. lv_f_wc2 = abap_true. ENDIF.
+%>
+  <option value="<%= ls_wc_opt-arbpl %>" data-plant="<%= ls_wc_opt-werks %>"<%= lv_is_w2 %>>
+    <%= ls_wc_opt-arbpl %> - <%= ls_wc_opt-ktext %>
+  </option>
+<% ENDLOOP. %>
+<% IF lv_f_wc2 = abap_false AND gv_arbpl IS NOT INITIAL. %>
+  <option value="<%= gv_arbpl %>" selected><%= lv_wc_desc %></option>
+<% ENDIF. %>
+</select>
+                                    <% ENDIF. %>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Planner Grp</label>
-                                    <input type="text" name="ingpr" value="<%= gv_ingpr %>" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium disabled:bg-slate-100 disabled:text-slate-900
-disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
+                                    <% IF gv_mode = 'view'. %>
+<div class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-sm font-extrabold shadow-sm flex items-center gap-2 truncate"
+  title="<%= lv_pln_desc %>">
+  <i class="fas fa-clipboard-check text-emerald-500 text-xs shrink-0"></i>
+  <span class="truncate"><%= lv_pln_desc %></span>
+</div>
+                                    <% ELSE. %>
+<select name="ingpr" id="ingprSelect"
+  class="ingpr-select w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-bold focus:outline-none focus:border-brand-500 shadow-sm cursor-pointer">
+  <option value="" disabled <% IF gv_ingpr IS INITIAL. %>selected<% ENDIF. %>>-- Select Planner Group --</option>
+<%
+  DATA: lv_f_pln2 TYPE abap_bool.
+  lv_f_pln2 = abap_false.
+  LOOP AT lt_pln_opts INTO ls_pln_opt.
+    DATA(lv_is_p2) = COND string( WHEN gv_ingpr = ls_pln_opt-ingrp THEN 'selected' ELSE '' ).
+    IF gv_ingpr = ls_pln_opt-ingrp. lv_f_pln2 = abap_true. ENDIF.
+%>
+  <option value="<%= ls_pln_opt-ingrp %>" data-plant="<%= ls_pln_opt-werks %>"<%= lv_is_p2 %>>
+    <%= ls_pln_opt-ingrp %> - <%= ls_pln_opt-innam %>
+  </option>
+<% ENDLOOP. %>
+<% IF lv_f_pln2 = abap_false AND gv_ingpr IS NOT INITIAL. %>
+  <option value="<%= gv_ingpr %>" selected><%= lv_pln_desc %></option>
+<% ENDIF. %>
+</select>
+                                    <% ENDIF. %>
                                 </div>
                             </div>
                         </div>
+                        <% ENDIF. %>
 
                         <%-- ============== RECURRENCE CONFIGURATION INFO ============== --%>
                         <% IF gv_has_rec = 'X'. %>
@@ -711,7 +1226,70 @@ shrink-0 shadow-sm">
             var chatBox = document.getElementById("chatContainer");
             if (chatBox) { chatBox.scrollTop = chatBox.scrollHeight; }
 
-            if (window.history.replaceState) { window.history.replaceState(null, null, window.location.href); }
+            if (window.history.replaceState) {
+                window.history.replaceState(null, null, window.location.href);
+            }
+        });
+
+        $(document).ready(function() {
+            function initEqSelect(selector) {
+                var $el = $(selector);
+                if ($el.length) {
+                    $el.select2({
+                        placeholder: "-- Type Equipment Name or Code --",
+                        width: '100%',
+                        allowClear: true
+                    });
+                    $el.on('select2:select', function(e) {
+                        var opt = $(this).find(':selected');
+                        var loc = opt.data('lokasi');
+                        var plant = opt.data('plant');
+                        var wc = opt.data('wc');
+                        var pln = opt.data('planner');
+
+                        if (loc) {
+                            $('input[name="tplnr"]').val(loc);
+                        }
+                        if (plant) {
+                            $('.werks-select').val(plant).trigger('change');
+                        }
+                        if (wc) {
+                            $('.arbpl-select').val(wc);
+                        }
+                        if (pln) {
+                            $('.ingpr-select').val(pln);
+                        }
+                    });
+                }
+            }
+
+            initEqSelect('#eqSelect');
+            initEqSelect('#eqSelectPr');
+
+            $('.werks-select').on('change', function() {
+                var selPlant = $(this).val();
+                var $form = $(this).closest('form');
+                var $wc = $form.find('.arbpl-select');
+                var $pln = $form.find('.ingpr-select');
+
+                $wc.find('option').each(function() {
+                    var p = $(this).data('plant');
+                    if (!p || p == selPlant || $(this).val() === '') {
+                        $(this).prop('disabled', false).show();
+                    } else {
+                        $(this).prop('disabled', true).hide();
+                    }
+                });
+
+                $pln.find('option').each(function() {
+                    var p = $(this).data('plant');
+                    if (!p || p == selPlant || $(this).val() === '') {
+                        $(this).prop('disabled', false).show();
+                    } else {
+                        $(this).prop('disabled', true).hide();
+                    }
+                });
+            });
         });
 
         window.openImagePreview = function(src) {

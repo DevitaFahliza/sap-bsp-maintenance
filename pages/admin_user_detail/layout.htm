@@ -163,6 +163,7 @@ shadow-sm"
                                         <option value="MEKANIK" <%= COND string( WHEN gv_role = 'MEKANIK' OR gv_role = 'Mekanik' THEN 'selected' ELSE '' ) %>>Mechanic</option>
                                         <option value="REQUESTER" <%= COND string( WHEN gv_role = 'REQUESTER' OR gv_role = 'Requester' THEN 'selected' ELSE '' ) %>>Requester</option>
                                         <option value="VIEWER" <%= COND string( WHEN gv_role = 'VIEWER' OR gv_role = 'Viewer' THEN 'selected' ELSE '' ) %>>Viewer</option>
+                                        <option value="KORLINE" <%= COND string( WHEN gv_role = 'KORLINE' OR gv_role = 'Korline' THEN 'selected' ELSE '' ) %>>Korline (Machining)</option>
                                     </select>
                                 <% ENDIF. %>
                             </div>

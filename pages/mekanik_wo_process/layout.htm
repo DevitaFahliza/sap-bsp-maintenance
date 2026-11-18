@@ -52,7 +52,7 @@
 
     <%@include file="sidebar.htm" %>
 
-    <div id="cameraModal" class="fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div id="cameraModal" class="fixed inset-0 z-[10005] bg-slate-900/80 backdrop-blur-sm hidden items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md text-center relative border border-slate-200">
             <button type="button" class="absolute top-4 right-4 text-slate-400 hover:text-rose-500 text-xl transition-colors" onclick="closeCamera()"><i class="fas fa-times"></i></button>
             <div id="camTitle" class="text-brand-600 font-bold text-xl mb-1 flex items-center justify-center gap-2"><i class="fas fa-camera text-2xl"></i> Kamera</div>
@@ -73,75 +73,213 @@ onclick="capturePhotoAct()">
     <div id="partDetailModal" class="fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm hidden items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] animate-fade-in">
             <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-                <h3 class="font-bold text-lg text-slate-800"><i class="fas fa-info-circle text-blue-500 mr-2"></i> Component Detail Purch.</h3>
+                <h3 class="font-bold text-lg text-slate-800" id="partDetailModalTitle"><i class="fas fa-info-circle text-blue-500 mr-2"></i> Component Detail Purch.</h3>
                 <button type="button" class="text-slate-400 hover:text-rose-500 transition-colors" onclick="closePartDetail()"><i class="fas fa-times text-xl"></i></button>
             </div>
             <div class="p-6 overflow-y-auto relative">
-                <div class="grid grid-cols-2 gap-y-5 gap-x-6 text-sm">
-                    <div class="col-span-2 bg-slate-50 p-4 rounded-lg border border-slate-200">
-                        <label class="text-xs font-bold text-slate-500 uppercase">Material Description</label>
-                        <div class="font-extrabold text-slate-800 text-lg mt-1" id="mdl_desc">-</div>
-                    </div>
-                    <div>
-                        <label class="text-xs font-bold text-slate-500 uppercase">Requirement Qty</label>
-                        <div class="font-bold text-slate-800 mt-1 bg-amber-50 text-amber-700 px-2 py-1 rounded inline-block" id="mdl_qty">-</div>
-                    </div>
-                    <div>
-                        <label class="text-xs font-bold text-slate-500 uppercase">Item Category</label>
-                        <div class="font-bold text-slate-800 mt-1" id="mdl_cat">-</div>
-                    </div>
-                    <div>
-                        <label class="text-xs font-bold text-slate-500 uppercase">Est. Price</label>
-                        <div class="font-bold text-slate-800 mt-1" id="mdl_price">-</div>
-                    </div>
-                    <div>
-                        <label class="text-xs font-bold text-slate-500 uppercase">G/L Account</label>
-                        <div class="font-bold text-slate-800 mt-1" id="mdl_gl">-</div>
-                    </div>
-                    <div>
-                        <label class="text-xs font-bold text-slate-500 uppercase">Material Group</label>
-                        <div class="font-bold text-slate-800 mt-1" id="mdl_matkl">-</div>
-                    </div>
-                    <div>
-                        <label class="text-xs font-bold text-slate-500 uppercase">Purch. Group</label>
-                        <div class="font-bold text-slate-800 mt-1" id="mdl_purgrp">-</div>
-                    </div>
-                    <div>
-                        <label class="text-xs font-bold text-slate-500 uppercase">Plant</label>
-                        <div class="font-bold text-slate-800 mt-1" id="mdl_plant">-</div>
-                    </div>
-
-                    <div class="col-span-2 border-t border-slate-200 pt-4 mt-2">
-                        <label class="text-xs font-bold text-slate-500 uppercase"><i class="fas fa-file-invoice text-amber-500 mr-1"></i> Actual Data: Purchase Req.</label>
-                        <div class="font-black text-blue-600 text-base mt-1 flex items-center gap-2" id="mdl_pr">-</div>
-                        <p class="text-xs text-slate-400 mt-1" id="mdl_pr_status">-</p>
-                    </div>
-
-                    <div class="col-span-2 border-t border-slate-200 pt-4 mt-2" id="mdl_photo_section" style="display: none;">
-                        <label class="text-xs font-bold text-slate-500 uppercase mb-2 block"><i class="fas fa-camera text-blue-500 mr-1"></i> Foto Spare Part</label>
-                        <div class="flex gap-3 overflow-x-auto pb-2">
-                            <img id="mdl_photo_1" src="" class="h-32 w-48 object-cover rounded-lg border border-slate-300 shadow-sm hidden cursor-pointer hover:opacity-80 transition-opacity" onclick="openImagePreview(this.src)" title="Klik untuk
-memperbesar">
-                            <img id="mdl_photo_2" src="" class="h-32 w-48 object-cover rounded-lg border border-slate-300 shadow-sm hidden cursor-pointer hover:opacity-80 transition-opacity" onclick="openImagePreview(this.src)" title="Klik untuk
-memperbesar">
+                <!-- VIEW MODE -->
+                <div id="partDetailViewMode">
+                    <div class="grid grid-cols-2 gap-y-5 gap-x-6 text-sm">
+                        <div class="col-span-2 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                            <label class="text-xs font-bold text-slate-500 uppercase">Material Description</label>
+                            <div class="font-extrabold text-slate-800 text-lg mt-1" id="mdl_desc">-</div>
                         </div>
-                        <p id="mdl_photo_empty" class="text-xs text-slate-400 italic hidden">Tidak ada foto terlampir di sistem.</p>
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 uppercase">Requirement Qty</label>
+                            <div class="font-bold text-slate-800 mt-1 bg-amber-50 text-amber-700 px-2 py-1 rounded inline-block" id="mdl_qty">-</div>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 uppercase">Item Category</label>
+                            <div class="font-bold text-slate-800 mt-1" id="mdl_cat">-</div>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 uppercase">Est. Price</label>
+                            <div class="font-bold text-slate-800 mt-1" id="mdl_price">-</div>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 uppercase">G/L Account</label>
+                            <div class="font-bold text-slate-800 mt-1" id="mdl_gl">-</div>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 uppercase">Material Group</label>
+                            <div class="font-bold text-slate-800 mt-1" id="mdl_matkl">-</div>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 uppercase">Purch. Group</label>
+                            <div class="font-bold text-slate-800 mt-1" id="mdl_purgrp">-</div>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 uppercase">Plant</label>
+                            <div class="font-bold text-slate-800 mt-1" id="mdl_plant">-</div>
+                        </div>
+
+                        <div class="col-span-2 border-t border-slate-200 pt-4 mt-2">
+                            <label class="text-xs font-bold text-slate-500 uppercase"><i class="fas fa-file-invoice text-amber-500 mr-1"></i> Actual Data: Purchase Req.</label>
+                            <div class="font-black text-blue-600 text-base mt-1 flex items-center gap-2" id="mdl_pr">-</div>
+                            <p class="text-xs text-slate-400 mt-1" id="mdl_pr_status">-</p>
+                        </div>
+
+                        <div class="col-span-2 border-t border-slate-200 pt-4 mt-2" id="mdl_photo_section" style="display: none;">
+                            <label class="text-xs font-bold text-slate-500 uppercase mb-2 block"><i class="fas fa-camera text-blue-500 mr-1"></i> Foto Spare Part</label>
+                            <div class="flex gap-3 overflow-x-auto pb-2">
+                                <img id="mdl_photo_1" src="" class="h-32 w-48 object-cover rounded-lg border border-slate-300 shadow-sm hidden cursor-pointer hover:opacity-80 transition-opacity" onclick="openImagePreview(this.src)" title="Klik untuk memperbesar">
+                                <img id="mdl_photo_2" src="" class="h-32 w-48 object-cover rounded-lg border border-slate-300 shadow-sm hidden cursor-pointer hover:opacity-80 transition-opacity" onclick="openImagePreview(this.src)" title="Klik untuk memperbesar">
+                            </div>
+                            <p id="mdl_photo_empty" class="text-xs text-slate-400 italic hidden">Tidak ada foto terlampir di sistem.</p>
+                        </div>
+
+                        <div class="col-span-2 border-t border-slate-200 pt-4 mt-2" id="mdl_note_section" style="display: none;">
+                            <label class="text-xs font-bold text-slate-500 uppercase mb-2 block"><i class="fas fa-pen text-amber-500 mr-1"></i> Catatan Spesifikasi Part</label>
+                            <div class="bg-amber-50/50 p-3 rounded-lg border border-amber-100 text-slate-700 text-sm font-medium whitespace-pre-wrap" id="mdl_note_text">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- EDIT MODE -->
+                <div id="partDetailEditMode" class="hidden space-y-4 text-sm">
+                    <div class="bg-amber-50/70 border border-amber-200 p-3 rounded-lg flex items-center gap-2 text-xs text-amber-800">
+                        <i class="fas fa-info-circle text-amber-600 text-base flex-shrink-0"></i>
+                        <span>Anda sedang mengubah request komponen. Perubahan akan disinkronkan ke dokumen SAP Maintenance Order.</span>
                     </div>
 
-                    <div class="col-span-2 border-t border-slate-200 pt-4 mt-2" id="mdl_note_section" style="display: none;">
-                        <label class="text-xs font-bold text-slate-500 uppercase mb-2 block"><i class="fas fa-pen text-amber-500 mr-1"></i> Catatan Spesifikasi Part</label>
-                        <div class="bg-amber-50/50 p-3 rounded-lg border border-amber-100 text-slate-700 text-sm font-medium whitespace-pre-wrap" id="mdl_note_text">-</div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+                            Material Description <span class="text-rose-500">*</span>
+                        </label>
+                        <textarea id="edit_part_desc" rows="2" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-bold text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm" placeholder="Nama / deskripsi spare part..."></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                Req. Qty <span class="text-rose-500">*</span>
+                            </label>
+                            <div class="flex">
+                                <input type="number" id="edit_part_qty" min="1" step="1" class="w-full px-3 py-2 rounded-l-lg border border-slate-300 font-bold text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm" placeholder="1">
+                                <select id="edit_part_um" class="px-2 py-2 bg-slate-100 border border-l-0 border-slate-300 rounded-r-lg font-bold text-slate-700 text-xs focus:outline-none">
+                                    <option value="PC">PC</option>
+                                    <option value="KG">KG</option>
+                                    <option value="M">M</option>
+                                    <option value="M2">M2</option>
+                                    <option value="M3">M3</option>
+                                    <option value="L">L</option>
+                                    <option value="SET">SET</option>
+                                    <option value="UN">UN</option>
+                                    <option value="PAI">PAI</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                Est. Price (IDR)
+                            </label>
+                            <div class="flex">
+                                <span class="inline-flex items-center px-2.5 rounded-l-lg border border-r-0 border-slate-300 bg-slate-100 text-slate-500 text-xs font-bold">Rp</span>
+                                <input type="number" id="edit_part_price" class="w-full px-3 py-2 rounded-r-lg border border-slate-300 font-bold text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm" placeholder="1">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                G/L Account
+                            </label>
+                            <select id="edit_part_gl" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-800 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm">
+                                <option value="5214000004">5214000004 - Consumptive</option>
+                                <option value="5214000002">5214000002 - Preventive</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                Material Group
+                            </label>
+                            <select id="edit_part_matkl" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-800 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm">
+                                <%= gv_matkl_options %>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+                            <i class="fas fa-pen text-amber-500 mr-1"></i> Catatan Spesifikasi Part
+                        </label>
+                        <textarea id="edit_part_note" rows="2" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm" placeholder="Tambahan catatan spesifikasi atau info vendor..."></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                            <i class="fas fa-camera text-blue-500 mr-1"></i> Foto Spare Part
+                        </label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="border border-dashed border-slate-300 rounded-lg p-2.5 bg-slate-50 flex flex-col items-center justify-center relative min-h-[110px]">
+                                <img id="edit_img_preview_1" src="" class="h-20 w-full object-cover rounded border border-slate-200 hidden mb-1.5">
+                                <div id="edit_placeholder_1" class="text-center py-2">
+                                    <i class="fas fa-image text-slate-400 text-2xl mb-1"></i>
+                                    <p class="text-[11px] text-slate-500 font-semibold">Foto 1 (Utama)</p>
+                                </div>
+                                <div class="flex items-center gap-1.5 mt-auto">
+                                    <button type="button" onclick="selectPhotoSourceForEdit(1)" class="text-[11px] bg-blue-600 hover:bg-blue-700 text-white font-bold px-2.5 py-1 rounded shadow-sm flex items-center gap-1 transition-colors">
+                                        <i class="fas fa-camera"></i> <span id="edit_btn_txt_1">Ambil Foto</span>
+                                    </button>
+                                    <button type="button" id="edit_btn_del_1" onclick="removeEditPhoto(1)" class="text-[11px] bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold px-2 py-1 rounded border border-rose-200 hidden transition-colors" title="Hapus Foto">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                                <input type="hidden" id="edit_photo_1_b64" value="">
+                                <input type="hidden" id="delete_photo_1" value="">
+                                <input type="file" id="edit_galleryInput1" accept="image/*" class="hidden" onchange="processEditGalleryImage(this, 1)">
+                            </div>
+
+                            <div class="border border-dashed border-slate-300 rounded-lg p-2.5 bg-slate-50 flex flex-col items-center justify-center relative min-h-[110px]">
+                                <img id="edit_img_preview_2" src="" class="h-20 w-full object-cover rounded border border-slate-200 hidden mb-1.5">
+                                <div id="edit_placeholder_2" class="text-center py-2">
+                                    <i class="fas fa-image text-slate-400 text-2xl mb-1"></i>
+                                    <p class="text-[11px] text-slate-500 font-semibold">Foto 2 (Tambahan)</p>
+                                </div>
+                                <div class="flex items-center gap-1.5 mt-auto">
+                                    <button type="button" onclick="selectPhotoSourceForEdit(2)" class="text-[11px] bg-blue-600 hover:bg-blue-700 text-white font-bold px-2.5 py-1 rounded shadow-sm flex items-center gap-1 transition-colors">
+                                        <i class="fas fa-camera"></i> <span id="edit_btn_txt_2">Ambil Foto</span>
+                                    </button>
+                                    <button type="button" id="edit_btn_del_2" onclick="removeEditPhoto(2)" class="text-[11px] bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold px-2 py-1 rounded border border-rose-200 hidden transition-colors" title="Hapus Foto">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                                <input type="hidden" id="edit_photo_2_b64" value="">
+                                <input type="hidden" id="delete_photo_2" value="">
+                                <input type="file" id="edit_galleryInput2" accept="image/*" class="hidden" onchange="processEditGalleryImage(this, 2)">
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
-            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 text-right flex justify-between items-center">
-                <button type="button" id="btnFetchLive" class="text-blue-600 hover:text-blue-800 font-bold text-sm hidden transition-colors"><i class="fas fa-sync-alt mr-1"></i> Fetch Live PR</button>
-                <button type="button" class="bg-slate-800 hover:bg-slate-900 text-white px-6 py-2 rounded-lg font-bold transition-colors ml-auto" onclick="closePartDetail()">Tutup</button>
+
+            <!-- FOOTER -->
+            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+                <!-- View Mode Footer -->
+                <div id="partDetailViewFooter" class="w-full flex items-center justify-between">
+                    <div>
+                        <button type="button" id="btnFetchLive" class="text-blue-600 hover:text-blue-800 font-bold text-sm hidden transition-colors"><i class="fas fa-sync-alt mr-1"></i> Fetch Live PR</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="badgePoLocked" class="hidden text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5"><i class="fas fa-lock"></i> PO Terbit</span>
+                        <button type="button" id="btnOpenEditPart" onclick="enablePartEdit()" class="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-sm transition-colors"><i class="fas fa-edit"></i> Edit Request</button>
+                        <button type="button" class="bg-slate-800 hover:bg-slate-900 text-white px-5 py-2 rounded-lg font-bold text-xs transition-colors" onclick="closePartDetail()">Tutup</button>
+                    </div>
+                </div>
+
+                <!-- Edit Mode Footer -->
+                <div id="partDetailEditFooter" class="w-full hidden items-center justify-between">
+                    <button type="button" onclick="cancelPartEdit()" class="px-4 py-2 border border-slate-300 rounded-lg text-slate-700 font-bold text-xs hover:bg-slate-100 transition-colors">Batal</button>
+                    <button type="button" id="btnSavePartEdit" onclick="submitPartEdit()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-sm transition-colors"><i class="fas fa-save"></i> Simpan Perubahan</button>
+                </div>
             </div>
         </div>
     </div>
 
-    <div id="imagePreviewModal" class="fixed inset-0 z-[10000] bg-slate-900/95 backdrop-blur-sm hidden items-center justify-center p-4" onclick="closeImagePreview()">
+    <div id="imagePreviewModal" class="fixed inset-0 z-[10010] bg-slate-900/95 backdrop-blur-sm hidden items-center justify-center p-4" onclick="closeImagePreview()">
         <button type="button" class="absolute top-6 right-6 text-white hover:text-rose-500 text-3xl transition-colors bg-black/30 hover:bg-black/60 w-12 h-12 rounded-full flex items-center justify-center" onclick="closeImagePreview()">
             <i class="fas fa-times"></i>
         </button>
@@ -225,6 +363,8 @@ transition-all shadow-sm placeholder-slate-400 disabled:cursor-not-allowed disab
                                             <option value="PC">PC</option>
                                             <option value="KG">KG</option>
                                             <option value="M">M</option>
+                                            <option value="M2">M2</option>
+                                            <option value="M3">M3</option>
                                             <option value="L">L</option>
                                             <option value="SET">SET</option>
                                             <option value="UN">UN</option>
@@ -455,11 +595,22 @@ focus:bg-white transition-all shadow-sm" placeholder="Ketik spesifikasi detail p
                                              lv_item_b64_2 = ls_photo_row-photo_b64.
                                            ENDIF.
                                          ENDLOOP.
-                                    %>
-                                    <div class="flex justify-between items-center bg-white p-4 rounded-lg border-l-4 border-l-blue-500 shadow-sm border border-slate-200 cursor-pointer hover:bg-blue-50 transition-colors group"
-                                         data-rsnum="<%= ls_history-rsnum %>" data-rspos="<%= ls_history-rspos %>"
-                                         onclick="showPartDetail('<%= ls_history-rsnum %>', '<%= ls_history-rspos %>', '<%= lv_full_desc_layout %>', '<%= lv_qty_int %>', '<%= lv_meins_disp %>', '<%= lv_price_str %>', '<%= ls_history-matkl %>', '<%=
-ls_history-ekgrp %>', '<%= lv_saknr_clean %>', '<%= ls_history-werks %>', '<%= lv_banfn_clean %>', '<%= lv_bnfpo_clean %>', '<%= ls_history-postp %>', '<%= lv_item_b64_1 %>', '<%= lv_item_b64_2 %>', '<%= lv_item_note %>')">
+
+                                          DATA: lv_ebeln_clean   TYPE string,
+                                                lv_full_desc_esc TYPE string,
+                                                lv_item_note_esc TYPE string.
+                                          lv_ebeln_clean = ls_history-ebeln.
+                                          SHIFT lv_ebeln_clean LEFT DELETING LEADING '0'.
+                                          CONDENSE lv_ebeln_clean NO-GAPS.
+
+                                          lv_full_desc_esc = lv_full_desc_layout.
+                                          REPLACE ALL OCCURRENCES OF `'` IN lv_full_desc_esc WITH `'`.
+                                          lv_item_note_esc = lv_item_note.
+                                          REPLACE ALL OCCURRENCES OF `'` IN lv_item_note_esc WITH `'`.
+                                     %>
+                                     <div class="flex justify-between items-center bg-white p-4 rounded-lg border-l-4 border-l-blue-500 shadow-sm border border-slate-200 cursor-pointer hover:bg-blue-50 transition-colors group"
+                                          data-rsnum="<%= ls_history-rsnum %>" data-rspos="<%= ls_history-rspos %>"
+                                          onclick="showPartDetail('<%= ls_history-rsnum %>', '<%= ls_history-rspos %>', '<%= lv_full_desc_esc %>', '<%= lv_qty_int %>', '<%= lv_meins_disp %>', '<%= lv_price_str %>', '<%= ls_history-matkl %>', '<%= ls_history-ekgrp %>', '<%= lv_saknr_clean %>', '<%= ls_history-werks %>', '<%= lv_banfn_clean %>', '<%= lv_bnfpo_clean %>', '<%= ls_history-postp %>', '<%= lv_item_b64_1 %>', '<%= lv_item_b64_2 %>', '<%= lv_item_note_esc %>', '<%= lv_ebeln_clean %>')">
                                         <div>
                                             <p class="text-sm font-extrabold text-slate-800"><%= lv_full_desc_layout %></p>
                                             <p class="text-xs text-slate-500 font-medium mt-1">
@@ -713,6 +864,8 @@ onclick="triggerSelesai()">
                                 <option value="PC">PC</option>
                                 <option value="KG">KG</option>
                                 <option value="M">M</option>
+                                <option value="M2">M2</option>
+                                <option value="M3">M3</option>
                                 <option value="L">L</option>
                                 <option value="SET">SET</option>
                                 <option value="UN">UN</option>
@@ -835,7 +988,31 @@ group"
             document.getElementById("partsDataField").value = stringData;
         }
 
-        function showPartDetail(rsnum, rspos, desc, qty, um, price, matkl, purgrp, gl, plant, banfn, bnfpo, postp, itemPhoto1, itemPhoto2, itemNote) {
+        var currentPartDetail = {};
+
+        function showPartDetail(rsnum, rspos, desc, qty, um, price, matkl, purgrp, gl, plant, banfn, bnfpo, postp, itemPhoto1, itemPhoto2, itemNote, ebeln) {
+            currentPartDetail = {
+                rsnum: rsnum || '',
+                rspos: rspos || '',
+                desc: desc || '',
+                qty: qty || '1',
+                um: um || 'PC',
+                price: price || '0',
+                matkl: matkl || '',
+                purgrp: purgrp || '',
+                gl: gl || '',
+                plant: plant || '',
+                banfn: banfn || '',
+                bnfpo: bnfpo || '',
+                postp: postp || 'N',
+                itemPhoto1: itemPhoto1 || '',
+                itemPhoto2: itemPhoto2 || '',
+                itemNote: itemNote || '',
+                ebeln: ebeln || ''
+            };
+
+            cancelPartEdit();
+
             var parsedPrice = parseFloat(price);
             var formattedPrice = isNaN(parsedPrice) ? price : new Intl.NumberFormat('id-ID').format(parsedPrice);
 
@@ -849,13 +1026,28 @@ group"
             document.getElementById('mdl_plant').innerText = plant || '-';
 
             var btnFetch = document.getElementById('btnFetchLive');
+            var btnEdit = document.getElementById('btnOpenEditPart');
+            var badgePo = document.getElementById('badgePoLocked');
             var cleanBanfn = (banfn || '').replace(/^0+/, '').trim();
+            var cleanEbeln = (ebeln || '').replace(/^0+/, '').trim();
 
-            if (cleanBanfn !== '' && cleanBanfn !== '0') {
+            if (cleanEbeln !== '' && cleanEbeln !== '0') {
+                document.getElementById('mdl_pr').innerHTML = cleanBanfn + ' <span class="text-slate-400 font-normal">/ ' + parseInt(bnfpo || 1, 10) + '</span>';
+                document.getElementById('mdl_pr_status').innerHTML = '<span class="text-emerald-600 font-bold"><i class="fas fa-check-circle mr-1"></i> PO Diterbitkan ke Vendor (#' + cleanEbeln + ')</span>';
+                document.getElementById('mdl_pr').className = "font-black text-blue-600 text-base mt-1 flex items-center gap-2";
+                if(btnFetch) btnFetch.classList.add('hidden');
+                if(btnEdit) btnEdit.classList.add('hidden');
+                if(badgePo) {
+                    badgePo.innerHTML = '<i class="fas fa-lock mr-1"></i> PO: #' + cleanEbeln;
+                    badgePo.classList.remove('hidden');
+                }
+            } else if (cleanBanfn !== '' && cleanBanfn !== '0') {
                 document.getElementById('mdl_pr').innerHTML = cleanBanfn + ' <span class="text-slate-400 font-normal">/ ' + parseInt(bnfpo, 10) + '</span>';
                 document.getElementById('mdl_pr_status').innerText = "Sudah diteruskan ke tim Purchasing";
                 document.getElementById('mdl_pr').className = "font-black text-blue-600 text-base mt-1 flex items-center gap-2";
                 if(btnFetch) btnFetch.classList.add('hidden');
+                if(btnEdit) btnEdit.classList.remove('hidden');
+                if(badgePo) badgePo.classList.add('hidden');
             } else {
                 document.getElementById('mdl_pr').innerHTML = 'Sedang Diproses <i class="fas fa-spinner fa-spin ml-1 text-sm"></i>';
                 document.getElementById('mdl_pr_status').innerText = "SAP butuh waktu untuk mencetak PR. Klik Fetch Live PR untuk mengecek.";
@@ -865,6 +1057,8 @@ group"
                     btnFetch.classList.remove('hidden');
                     btnFetch.onclick = function() { fetchLivePR(rsnum, rspos); };
                 }
+                if(btnEdit) btnEdit.classList.remove('hidden');
+                if(badgePo) badgePo.classList.add('hidden');
             }
 
             var photoSec = document.getElementById('mdl_photo_section');
@@ -906,6 +1100,282 @@ group"
             document.getElementById('partDetailModal').style.display = 'flex';
         }
 
+        function enablePartEdit() {
+            document.getElementById('partDetailModalTitle').innerHTML = '<i class="fas fa-edit text-amber-500 mr-2"></i> Edit Request Komponen';
+            document.getElementById('partDetailViewMode').classList.add('hidden');
+            document.getElementById('partDetailEditMode').classList.remove('hidden');
+            document.getElementById('partDetailViewFooter').classList.add('hidden');
+            document.getElementById('partDetailEditFooter').classList.remove('hidden');
+
+            document.getElementById('edit_part_desc').value = currentPartDetail.desc || '';
+            document.getElementById('edit_part_qty').value = currentPartDetail.qty || '1';
+
+            var umSel = document.getElementById('edit_part_um');
+            if (umSel) {
+                var foundUm = false;
+                for (var i = 0; i < umSel.options.length; i++) {
+                    if (umSel.options[i].value === currentPartDetail.um) {
+                        umSel.selectedIndex = i;
+                        foundUm = true;
+                        break;
+                    }
+                }
+                if (!foundUm && currentPartDetail.um) {
+                    var opt = document.createElement('option');
+                    opt.value = currentPartDetail.um;
+                    opt.text = currentPartDetail.um;
+                    opt.selected = true;
+                    umSel.appendChild(opt);
+                }
+            }
+
+            var rawPrice = (currentPartDetail.price || '0').replace(/[^0-9]/g, '');
+            document.getElementById('edit_part_price').value = rawPrice || '1';
+
+            var glSel = document.getElementById('edit_part_gl');
+            if (glSel && currentPartDetail.gl) {
+                for (var j = 0; j < glSel.options.length; j++) {
+                    if (glSel.options[j].value === currentPartDetail.gl) {
+                        glSel.selectedIndex = j;
+                        break;
+                    }
+                }
+            }
+
+            var matklSel = document.getElementById('edit_part_matkl');
+            if (matklSel && currentPartDetail.matkl) {
+                for (var k = 0; k < matklSel.options.length; k++) {
+                    if (matklSel.options[k].value === currentPartDetail.matkl) {
+                        matklSel.selectedIndex = k;
+                        break;
+                    }
+                }
+            }
+
+            document.getElementById('edit_part_note').value = currentPartDetail.itemNote || '';
+
+            setupEditPhotoSlot(1, currentPartDetail.itemPhoto1);
+            setupEditPhotoSlot(2, currentPartDetail.itemPhoto2);
+        }
+
+        function setupEditPhotoSlot(index, photoB64) {
+            var prevImg = document.getElementById('edit_img_preview_' + index);
+            var placeholder = document.getElementById('edit_placeholder_' + index);
+            var btnTxt = document.getElementById('edit_btn_txt_' + index);
+            var btnDel = document.getElementById('edit_btn_del_' + index);
+            var b64Inp = document.getElementById('edit_photo_' + index + '_b64');
+            var delInp = document.getElementById('delete_photo_' + index);
+
+            b64Inp.value = '';
+            delInp.value = '';
+
+            if (photoB64 && photoB64.trim() !== '') {
+                prevImg.src = "data:image/jpeg;base64," + photoB64;
+                prevImg.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+                btnTxt.innerText = 'Ganti Foto';
+                btnDel.classList.remove('hidden');
+            } else {
+                prevImg.classList.add('hidden');
+                prevImg.src = '';
+                placeholder.classList.remove('hidden');
+                btnTxt.innerText = 'Ambil Foto';
+                btnDel.classList.add('hidden');
+            }
+        }
+
+        function cancelPartEdit() {
+            document.getElementById('partDetailModalTitle').innerHTML = '<i class="fas fa-info-circle text-blue-500 mr-2"></i> Component Detail Purch.';
+            document.getElementById('partDetailViewMode').classList.remove('hidden');
+            document.getElementById('partDetailEditMode').classList.add('hidden');
+            document.getElementById('partDetailViewFooter').classList.remove('hidden');
+            document.getElementById('partDetailEditFooter').classList.add('hidden');
+        }
+
+        function closePartDetail() {
+            cancelPartEdit();
+            document.getElementById('partDetailModal').style.display = 'none';
+        }
+
+        function selectPhotoSourceForEdit(index) {
+            Swal.fire({
+                title: 'Pilih Metode Lampiran',
+                text: `Silakan tentukan cara mengambil gambar untuk Foto Spare Part ${index}:`,
+                icon: 'question',
+                showCancelButton: true,
+                showDenyButton: true,
+                confirmButtonText: '<i class="fas fa-camera mr-1"></i> Kamera Langsung',
+                denyButtonText: '<i class="fas fa-image mr-1"></i> Ambil Dari Galeri',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#3b82f6',
+                denyButtonColor: '#10b981',
+                cancelButtonColor: '#94a3b8',
+                customClass: {
+                    popup: 'rounded-2xl',
+                    confirmButton: 'rounded-lg font-bold py-2.5 px-4',
+                    denyButton: 'rounded-lg font-bold py-2.5 px-4',
+                    cancelButton: 'rounded-lg font-bold py-2.5 px-4'
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    openCamera('EDIT_PHOTO', index);
+                } else if (result.isDenied) {
+                    document.getElementById('edit_galleryInput' + index).click();
+                }
+            });
+        }
+
+        function processEditGalleryImage(input, index) {
+            if (!input.files || !input.files[0]) return;
+
+            Swal.fire({
+                title: 'Memproses Gambar...',
+                html: '<p class="text-sm text-slate-500 mb-2">Sedang membaca dan mengompresi gambar.</p><i class="fas fa-spinner fa-spin fa-2x text-emerald-500"></i>',
+                allowOutsideClick: false, showConfirmButton: false, customClass: { popup: 'rounded-2xl' }
+            });
+
+            try {
+                const file = input.files[0];
+                if (!file.type.startsWith('image/')) {
+                    throw new Error('File yang dipilih bukan format gambar yang valid.');
+                }
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const img = new Image();
+                        img.onload = function() {
+                            try {
+                                const canvas = document.createElement('canvas');
+                                const context = canvas.getContext('2d');
+                                var MAX_WIDTH = 500;
+                                var scale = 1;
+                                if (img.width > MAX_WIDTH) {
+                                    scale = MAX_WIDTH / img.width;
+                                }
+                                canvas.width = img.width * scale;
+                                canvas.height = img.height * scale;
+                                context.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                                var imageDataUrl = canvas.toDataURL('image/jpeg', 0.3);
+                                var base64Image = imageDataUrl.split(',')[1];
+
+                                var prevImg = document.getElementById('edit_img_preview_' + index);
+                                prevImg.src = imageDataUrl;
+                                prevImg.classList.remove('hidden');
+                                document.getElementById('edit_placeholder_' + index).classList.add('hidden');
+                                document.getElementById('edit_btn_txt_' + index).innerText = 'Ganti Foto';
+                                document.getElementById('edit_btn_del_' + index).classList.remove('hidden');
+                                document.getElementById('edit_photo_' + index + '_b64').value = base64Image;
+                                document.getElementById('delete_photo_' + index).value = '';
+
+                                input.value = '';
+                                Swal.close();
+                            } catch (canvasErr) {
+                                Swal.fire({ icon: 'error', title: 'Gagal Kompresi', text: canvasErr.message });
+                            }
+                        };
+                        img.src = e.target.result;
+                    } catch (loadErr) {
+                        Swal.fire({ icon: 'error', title: 'Gagal Load Gambar', text: loadErr.message });
+                    }
+                };
+                reader.readAsDataURL(file);
+            } catch (err) {
+                Swal.fire({ icon: 'error', title: 'Gagal Membaca File', text: err.message });
+            }
+        }
+
+        function removeEditPhoto(index) {
+            document.getElementById('edit_img_preview_' + index).classList.add('hidden');
+            document.getElementById('edit_img_preview_' + index).src = '';
+            document.getElementById('edit_placeholder_' + index).classList.remove('hidden');
+            document.getElementById('edit_btn_txt_' + index).innerText = 'Ambil Foto';
+            document.getElementById('edit_btn_del_' + index).classList.add('hidden');
+            document.getElementById('edit_photo_' + index + '_b64').value = '';
+            document.getElementById('delete_photo_' + index).value = 'X';
+        }
+
+        function submitPartEdit() {
+            var desc = document.getElementById('edit_part_desc').value.trim();
+            var qty = parseFloat(document.getElementById('edit_part_qty').value);
+
+            if (!desc) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Deskripsi Kosong',
+                    text: 'Material description wajib diisi!',
+                    confirmButtonColor: '#f59e0b'
+                });
+                return;
+            }
+            if (isNaN(qty) || qty <= 0) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Jumlah Tidak Valid',
+                    text: 'Requirement quantity harus lebih besar dari 0!',
+                    confirmButtonColor: '#f59e0b'
+                });
+                return;
+            }
+
+            Swal.fire({
+                title: 'Simpan Perubahan?',
+                text: 'Data request komponen di SAP Maintenance Order akan diperbarui.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: '<i class="fas fa-save mr-1"></i> Ya, Simpan',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#059669',
+                cancelButtonColor: '#64748b',
+                customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold' }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Menyimpan Perubahan...',
+                        text: 'Mengirim data pembaruan komponen ke SAP...',
+                        allowOutsideClick: false,
+                        showConfirmButton: false,
+                        didOpen: () => { Swal.showLoading(); }
+                    });
+
+                    localStorage.setItem('OPEN_MODAL_RSNUM', currentPartDetail.rsnum);
+                    localStorage.setItem('OPEN_MODAL_RSPOS', currentPartDetail.rspos);
+
+                    var form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = 'mekanik_wo_process.htm?aufnr=<%= gv_aufnr %>&nik=<%= gv_pernr %>';
+
+                    function addField(name, val) {
+                        var inp = document.createElement('input');
+                        inp.type = 'hidden';
+                        inp.name = name;
+                        inp.value = val;
+                        form.appendChild(inp);
+                    }
+
+                    addField('OnInputProcessing', 'edit_part');
+                    addField('aufnr', '<%= gv_aufnr %>');
+                    addField('edit_rsnum', currentPartDetail.rsnum);
+                    addField('edit_rspos', currentPartDetail.rspos);
+                    addField('edit_desc', desc);
+                    addField('edit_qty', qty);
+                    addField('edit_um', document.getElementById('edit_part_um').value);
+                    addField('edit_price', document.getElementById('edit_part_price').value);
+                    addField('edit_gl', document.getElementById('edit_part_gl').value);
+                    addField('edit_matkl', document.getElementById('edit_part_matkl').value);
+                    addField('edit_note', document.getElementById('edit_part_note').value.trim());
+                    addField('edit_photo_1', document.getElementById('edit_photo_1_b64').value);
+                    addField('edit_photo_2', document.getElementById('edit_photo_2_b64').value);
+                    addField('delete_photo_1', document.getElementById('delete_photo_1').value);
+                    addField('delete_photo_2', document.getElementById('delete_photo_2').value);
+
+                    document.body.appendChild(form);
+                    form.submit();
+                }
+            });
+        }
+
         function fetchLivePR(rsnum, rspos) {
             Swal.fire({
                 title: 'Mengecek Database SAP...', text: 'Mencari nomor Purchase Requisition terbaru.',
@@ -919,10 +1389,6 @@ group"
             inputEvent.type = 'hidden'; inputEvent.name = 'OnInputProcessing'; inputEvent.value = 'refresh_page';
             form.appendChild(inputEvent);
             form.submit();
-        }
-
-        function closePartDetail() {
-            document.getElementById('partDetailModal').style.display = 'none';
         }
 
         function openCamera(mode, targetIndex) {
@@ -990,7 +1456,16 @@ group"
 
             closeCamera();
 
-            if (currentCameraMode === 'AI') {
+            if (currentCameraMode === 'EDIT_PHOTO') {
+                var prevImg = document.getElementById('edit_img_preview_' + currentTargetPhoto);
+                prevImg.src = imageDataUrl;
+                prevImg.classList.remove('hidden');
+                document.getElementById('edit_placeholder_' + currentTargetPhoto).classList.add('hidden');
+                document.getElementById('edit_btn_txt_' + currentTargetPhoto).innerText = 'Ganti Foto';
+                document.getElementById('edit_btn_del_' + currentTargetPhoto).classList.remove('hidden');
+                document.getElementById('edit_photo_' + currentTargetPhoto + '_b64').value = base64Image;
+                document.getElementById('delete_photo_' + currentTargetPhoto).value = '';
+            } else if (currentCameraMode === 'AI') {
                 document.getElementById('imgPreview1').src = imageDataUrl;
                 document.getElementById('imgPreview1').classList.remove('hidden');
                 document.getElementById('icon1').classList.add('hidden');
@@ -1327,61 +1802,92 @@ group"
            var photo1 = document.getElementById("wo_photo_1").value.trim();
            var photo2 = document.getElementById("wo_photo_2").value.trim();
            var hasHistory = document.getElementById("has_history_flag") ? document.getElementById("has_history_flag").value : "";
+           var modalTitle = (hasHistory === "X") ? 'Status Mesin On Hold (Part Tambahan)' : 'Status Mesin On Hold';
+           var defaultReason = (hasHistory === "X") ? 'Menunggu spare part tambahan' : '';
 
-           if (hasHistory === "X") {
-               Swal.fire({
-                   title: 'Kirim Request Part Tambahan?',
-                   text: `Sistem akan membuat PR untuk ${cartParts.length} komponen tambahan ke dalam WO ini.`,
-                   icon: 'question',
-                   showCancelButton: true,
-                   confirmButtonColor: '#f59e0b',
-                   cancelButtonColor: '#94a3b8',
-                   confirmButtonText: 'Ya, Request Part',
-                   cancelButtonText: 'Batal',
-                   customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold' },
-                   showLoaderOnConfirm: true,
-                   preConfirm: () => {
-                       return true;
-                   }
-               }).then((result) => {
-                   if (result.isConfirmed) {
-                       processSubmitPR("SKIP_UPDATE");
-                   }
-               });
-           } else {
-               Swal.fire({
-                   title: 'Kirim Request & Hold WO?',
-                   text: `Sistem akan membuat PR untuk ${cartParts.length} komponen. Silakan tuliskan alasan mengapa WO ini di-Hold:`,
-                   icon: 'question',
-                   input: 'textarea',
-                   inputPlaceholder: 'Misal: Menunggu spare part bearing dari vendor...',
-                   showCancelButton: true,
-                   confirmButtonColor: '#f59e0b',
-                   cancelButtonColor: '#94a3b8',
-                   confirmButtonText: 'Ya, Hold & Request',
-                   cancelButtonText: 'Batal',
-                   customClass: {
-                       popup: 'rounded-2xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold',
-                       input: 'rounded-lg border-slate-300 focus:ring-amber-500 focus:border-amber-500'
-                   },
-                   showLoaderOnConfirm: true,
-                   preConfirm: (reason) => {
-                       if (!reason || reason.trim() === '') {
-                           Swal.showValidationMessage('Alasan On Hold wajib diisi!');
-                           return false;
+           Swal.fire({
+               title: modalTitle,
+               html: `
+                   <div class="text-left space-y-3 pt-1">
+                       <div class="grid grid-cols-2 gap-2.5">
+                           <div id="btnHoldStop" onclick="window.pickMachCond('STOPPED')"
+                                class="flex flex-col items-center justify-center p-3 border-2
+                                        border-amber-500 bg-amber-50/70 rounded-xl
+                                        cursor-pointer transition text-center select-none shadow-sm">
+                               <div class="w-8 h-8 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-sm mb-1 font-black">
+                                   <i class="fas fa-power-off"></i>
+                               </div>
+                               <span class="text-xs font-bold text-slate-800">Mesin Berhenti</span>
+                               <span class="text-[10px] text-rose-600 font-semibold mt-0.5">Downtime Aktif</span>
+                           </div>
+                           <div id="btnHoldRun" onclick="window.pickMachCond('RUNNING')"
+                                class="flex flex-col items-center justify-center p-3 border-2
+                                        border-slate-200 bg-white rounded-xl
+                                        cursor-pointer transition text-center select-none hover:border-slate-300">
+                               <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-sm mb-1 font-black">
+                                   <i class="fas fa-play"></i>
+                               </div>
+                               <span class="text-xs font-bold text-slate-800">Mesin Berjalan</span>
+                               <span class="text-[10px] text-emerald-600 font-semibold mt-0.5">Downtime Stop</span>
+                           </div>
+                       </div>
+                       <input type="hidden" id="swal_mach_cond_val" value="STOPPED">
+                       <div class="mt-2">
+                           <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Catatan / Alasan</label>
+                           <textarea id="swal_hold_reason" rows="2"
+                                      class="w-full text-xs rounded-xl border border-slate-300 p-2.5
+                                             focus:ring-2 focus:ring-amber-500 focus:outline-none transition"
+                                      placeholder="Tulis alasan hold...">${defaultReason}</textarea>
+                       </div>
+                   </div>
+               `,
+               showCancelButton: true,
+               confirmButtonColor: '#f59e0b',
+               cancelButtonColor: '#94a3b8',
+               confirmButtonText: '<i class="fas fa-check-circle mr-1"></i> Simpan & Hold',
+               cancelButtonText: 'Batal',
+               customClass: {
+                   popup: 'rounded-2xl max-w-sm',
+                   confirmButton: 'rounded-xl font-bold px-4 py-2.5 text-xs',
+                   cancelButton: 'rounded-xl font-bold px-4 py-2.5 text-xs'
+               },
+               didOpen: () => {
+                   window.pickMachCond = function(val) {
+                       var hid = document.getElementById('swal_mach_cond_val');
+                       if (hid) hid.value = val;
+                       var stopEl = document.getElementById('btnHoldStop');
+                       var runEl = document.getElementById('btnHoldRun');
+                       if (!stopEl || !runEl) return;
+                       if (val === 'RUNNING') {
+                           var bCls = 'flex flex-col items-center justify-center p-3 border-2 rounded-xl cursor-pointer transition text-center select-none ';
+                           stopEl.className = bCls + 'border-slate-200 bg-white hover:border-slate-300';
+                           runEl.className = bCls + 'border-emerald-500 bg-emerald-50/70 shadow-sm';
+                       } else {
+                           var bCls = 'flex flex-col items-center justify-center p-3 border-2 rounded-xl cursor-pointer transition text-center select-none ';
+                           stopEl.className = bCls + 'border-amber-500 bg-amber-50/70 shadow-sm';
+                           runEl.className = bCls + 'border-slate-200 bg-white hover:border-slate-300';
                        }
-                       Swal.getInput().setAttribute('readonly', true);
-                       return reason;
+                   };
+               },
+               showLoaderOnConfirm: true,
+               preConfirm: () => {
+                   var condVal = document.getElementById('swal_mach_cond_val') ? document.getElementById('swal_mach_cond_val').value : 'STOPPED';
+                   var reasonInput = document.getElementById('swal_hold_reason');
+                   var reasonVal = reasonInput ? reasonInput.value.trim() : '';
+                   if (!reasonVal) {
+                       Swal.showValidationMessage('Alasan hold wajib diisi!');
+                       return false;
                    }
-               }).then((result) => {
-                   if (result.isConfirmed) {
-                       processSubmitPR(result.value);
-                   }
-               });
-           }
+                   return { condition: condVal, reason: reasonVal };
+               }
+           }).then((result) => {
+               if (result.isConfirmed) {
+                   processSubmitPR(result.value.reason, result.value.condition);
+               }
+           });
         }
 
-        function processSubmitPR(reasonValue) {
+        function processSubmitPR(reasonValue, conditionValue) {
             var btn = document.getElementById('btnCreatePR');
             if (btn) {
                 btn.disabled = true;
@@ -1396,6 +1902,12 @@ group"
             hiddenReason.name = 'hold_reason';
             hiddenReason.value = reasonValue;
             form.appendChild(hiddenReason);
+
+            let hiddenCond = document.createElement('input');
+            hiddenCond.type = 'hidden';
+            hiddenCond.name = 'machine_condition';
+            hiddenCond.value = conditionValue || 'STOPPED';
+            form.appendChild(hiddenCond);
 
             Swal.fire({
                 title: 'Mengirim Data ke SAP...',
@@ -1547,7 +2059,11 @@ group"
                                 <button type="button" onclick="document.getElementById('photo_grp_${f.id}').classList.remove('hidden'); this.classList.add('hidden')">+ Tambah Foto/File</button>
                             </div>
 
-                            <div id="photo_grp_${f.id}" class="hidden border border-blue-200 border-dashed bg-blue-50 rounded-lg p-4 text-center cursor-pointer hover:bg-blue-100 transition-colors" onclick="document.getElementById('file_${f.id}').click()">
+                            <div id="photo_grp_${f.id}"
+                                 class="hidden border border-blue-200 border-dashed bg-blue-50
+                                        rounded-lg p-4 text-center cursor-pointer hover:bg-blue-100
+                                        transition-colors"
+                                 onclick="document.getElementById('file_${f.id}').click()">
                                 <i class="fas fa-image text-blue-500 text-xl mb-1"></i>
                                 <div class="text-xs font-bold text-blue-600">Tambah Foto/File</div>
                                 <img id="prev_img_${f.id}" class="hidden w-full mt-2 rounded border border-slate-200 object-contain max-h-32">
@@ -1771,90 +2287,306 @@ placeholder="Ketik jawaban...">`;
         }
 
         function confirmSelesai() {
-           var woNumber = document.getElementById("aufnrField").value;
-           var defaultVal = "<%= gv_plant %>" === "1000" ? "10" :
-                            "<%= gv_plant %>" === "2000" ? "20" :
-                            "<%= gv_plant %>" === "3000" ? "30" : "";
+            var woNumber = document.getElementById("aufnrField").value;
+            var subKatMap = {
+                '3': [ // Mechanic Breakdown
+                    'SPDL-02 - Spindle Bearing Aus / Macet',
+                    'SPDL-04 - Drawbar / Clamping Unit Macet',
+                    'AXIS-02 - Ball Screw / Nut Aus / Backlash',
+                    'AXIS-03 - Linear Guide / Rail Aus / Macet',
+                    'AXIS-04 - Rack & Pinion Aus / Rompal',
+                    'AXIS-05 - Coupling Poros Aus / Pecah',
+                    'ATC-01 - Tool Magazine / Carousel Macet',
+                    'ATC-02 - Gripper Arm / Cam Box Rompal',
+                    'ATC-03 - Tool Clamp Cylinder Bocor/Macet',
+                    'V-Belt Spindle Kendor / Putus',
+                    'Gearbox Bocor / Suara Kasar',
+                    'LUBE-01 - Central Lube Pump / Jalur Tersumbat',
+                    'Baut / Dudukan / Bracket Mesin Patah',
+                    'Kerusakan Mekanik Lainnya'
+                ],
+                '2': [ // Electrical Breakdown
+                    'ELEC-01 - Main Supply / MCB Utama Trip',
+                    'ELEC-02 - Servo Drive / Amplifier Alarm',
+                    'ELEC-03 - VFD / Inverter Spindle Error',
+                    'ELEC-04 - Magnetic Contactor / Relay Rusak',
+                    'ELEC-05 - Wiring / Terminal Terbakar / Putus',
+                    'ELEC-06 - Power Supply 24V Drop / Rusak',
+                    'ELEC-07 - Panel Cooling Fan / AC Rusak',
+                    'SPDL-01 - Spindle Motor Overheat / Terbakar',
+                    'AXIS-01 - Servo Motor X/Y/Z Overheat/Error',
+                    'Kerusakan Elektrikal Lainnya'
+                ],
+                '6': [ // Pneumatic Breakdown
+                    'PNEU-01 - Air Supply Line Bocor / Drop',
+                    'PNEU-02 - FRL Unit / Regulator Tersumbat',
+                    'PNEU-03 - Solenoid Valve Macet / Terbakar',
+                    'PNEU-04 - Silinder Pneumatik Bocor / Macet',
+                    'PNEU-05 - Selang Angin / Quick Fitting Pecah',
+                    'PNEU-06 - Pressure Switch Error',
+                    'VAC-01 - Vacuum Pump Rusak / Overheat',
+                    'VAC-02 - Vacuum Valve / Manifold Bocor',
+                    'VAC-03 - Vacuum Table / Pods Bocor',
+                    'VAC-04 - Seal / Gasket Meja Vacuum Rusak',
+                    'Kerusakan Pneumatik Lainnya'
+                ],
+                '1': [ // Airmatic Breakdown
+                    'PNEU-01 - Suplai Angin Utama Kompresor Drop',
+                    'PNEU-02 - Air Dryer Rusak / Angin Basah',
+                    'FRL Unit Banjir Oli / Filter Mampet',
+                    'Main Valve Airmatic Problem',
+                    'Kerusakan Airmatic Lainnya'
+                ],
+                '7': [ // Tool Damage Breakdown
+                    'DPRC-03 - Tool Breakage (Endmill/Pisau Patah)',
+                    'SPDL-03 - Collet / Tool Holder (HSK/ISO) Rusak',
+                    'Pahat Bubut / Insert Tumpul / Aus',
+                    'Insert Carbide Gompal / Pecah',
+                    'Mata Bor (Drill Bit) Patah / Terbakar',
+                    'Kerusakan Tooling Lainnya'
+                ],
+                '8': [ // Sensor Breakdown
+                    'AXIS-06 - Encoder / Linear Scale Error',
+                    'AXIS-07 - Limit Switch / Home Sensor Macet',
+                    'ATC-04 - Tool Sensor / Proximity Switch Rusak',
+                    'SPDL-06 - Spindle Speed Encoder Error',
+                    'SAFE-02 - Safety Door / Interlock Switch Rusak',
+                    'SAFE-03 - Light Curtain / Laser Sensor Error',
+                    'VAC-05 - Vacuum Pressure Sensor Error',
+                    'Kerusakan Sensor Lainnya'
+                ],
+                'A': [ // CNC Error
+                    'CTRL-01 - CNC Controller (NC Unit) Fault',
+                    'CTRL-02 - HMI / Touchscreen Panel Freeze/Blank',
+                    'CTRL-03 - PLC / I/O Board Error',
+                    'CTRL-05 - Network / Fieldbus Comm Error',
+                    'CTRL-06 - NC Program / G-Code / Parameter Error',
+                    'DCTL-02 - Servo Alarm / Overload Limit',
+                    'DCTL-04 - Axis Following / Position Error',
+                    'Kerusakan CNC Lainnya'
+                ],
+                '4': [ // Electronic Breakdown
+                    'CTRL-04 - Module I/O Digital / Analog Rusak',
+                    'Main Board / PCB Rusak / Jalur Korosi',
+                    'Display / HMI Touchscreen Blank',
+                    'Noise / Gangguan Sinyal Kontrol (Interferensi)',
+                    'Komponen Elektronik Terbakar',
+                    'Kerusakan Elektronik Lainnya'
+                ],
+                '5': [ // Electrometer Breakdown
+                    'LUBE-04 - Level Sensor / Float Switch Rusak',
+                    'Thermocouple / Sensor Suhu Spindle Error',
+                    'Loadcell / Timbangan Digital Melenceng',
+                    'Pressure Transmitter Melenceng',
+                    'Alat Ukur / Gauge Perlu Kalibrasi Ulang',
+                    'Kerusakan Elektrometer Lainnya'
+                ],
+                '9': [ // Power Interruption
+                    'Listrik PLN Padam Total',
+                    'Genset Trip / Gagal Sinkron',
+                    'Tegangan Drop / Voltage Sag',
+                    'Fasa Listrik Hilang (Single Phasing)',
+                    'Masalah Suplai Listrik Lainnya'
+                ],
+                'B': [ // Human Error
+                    'OPR-01 - Operator Misuse / Salah SOP',
+                    'OPR-02 - Overload / Wrong Feed-Speed Rate',
+                    'OPR-03 - Machine Collision / Crash (Tabrakan)',
+                    'OPR-04 - Wrong Setup / Benda Kerja Lepas',
+                    'MNT-02 - Keterlambatan Pelumasan / Grease',
+                    'Masalah Human Error Lainnya'
+                ]
+            };
 
-           Swal.fire({
-               title: '<div class="text-lg font-bold text-slate-800 border-b pb-2"><i class="fas fa-clipboard-check text-brand-500 mr-2"></i>Konfirmasi Penyelesaian Pekerjaan</div>',
-               html: `
-                   <div class="text-left mt-4">
-                       <p class="text-sm text-slate-600 mb-4">Pastikan perbaikan sudah <b>100% selesai</b> dan mesin siap beroperasi.</p>
-                       <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4">
-                           <label class="block text-xs font-bold text-slate-600 mb-2 uppercase">
-                               <i class="fas fa-tag text-amber-500 mr-1"></i> Kategori Kerusakan <span class="text-rose-500">*</span>
-                           </label>
-                           <select id="kategoriSelect" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer">
-                               <%= gv_kategori_opts %>
-                           </select>
-                           <p class="text-xs text-slate-500 mt-2 font-medium">
-                               Default kategori sesuai plant. Ubah jika kerusakan berbeda dari yang ditugaskan.
-                           </p>
-                       </div>
-                   </div>
-               `,
-               showCancelButton: true,
-               confirmButtonColor: '#10b981',
-               cancelButtonColor: '#94a3b8',
-               confirmButtonText: '<i class="fas fa-check-double mr-1"></i> Ya, Ajukan Selesai',
-               cancelButtonText: 'Batal',
-               customClass: {
-                   popup: 'rounded-2xl',
-                   confirmButton: 'rounded-lg font-bold',
-                   cancelButton: 'rounded-lg font-bold'
-               },
-               didOpen: () => {
-                   var sel = document.getElementById('kategoriSelect');
-                   if (sel && "<%= gv_plant %>" !== "") {
-                       sel.value = defaultVal;
-                   }
-               },
-               preConfirm: () => {
-                   var kategori = document.getElementById('kategoriSelect').value;
-                   if (!kategori) {
-                       Swal.showValidationMessage('Kategori kerusakan wajib dipilih!');
-                       return false;
-                   }
-                   return kategori;
-               }
-           }).then((result) => {
-               if (result.isConfirmed) {
-                   var btn = document.getElementById('btnSelesai');
-                   if (btn) {
-                       btn.disabled = true;
-                       btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sedang Memproses...';
-                       btn.classList.add('opacity-50', 'cursor-not-allowed');
-                   }
+            Swal.fire({
+                title: '<div class="text-lg font-bold text-slate-800 border-b pb-2"><i class="fas fa-clipboard-check text-emerald-500 mr-2"></i>Konfirmasi Penyelesaian Pekerjaan</div>',
+                html: `
+                    <div class="text-left mt-3">
+                        <p class="text-xs text-slate-600 mb-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg p-2.5">
+                            <i class="fas fa-info-circle mr-1 text-emerald-600"></i> Pastikan mesin telah selesai diperbaiki dan siap uji coba operasi.
+                        </p>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">
+                                    <i class="fas fa-layer-group text-amber-500 mr-1"></i> 1. Kategori Utama <span class="text-rose-500">*</span>
+                                </label>
+                                <select id="kategoriSelect" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm cursor-pointer">
+                                    <%= gv_kategori_opts %>
+                                </select>
+                            </div>
 
-                   Swal.fire({
-                       title: 'Mengirim ke SAP...',
-                       html: 'Mohon tunggu, memproses penyelesaian WO.',
-                       allowOutsideClick: false,
-                       allowEscapeKey: false,
-                       showConfirmButton: false,
-                       didOpen: () => { Swal.showLoading(); }
-                   });
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">
+                                    <i class="fas fa-tags text-indigo-500 mr-1"></i> 2. Sub-Kategori / Komponen Rusak <span class="text-rose-500">*</span>
+                                </label>
+                                <select id="subKategoriSelect" disabled
+                                        class="w-full px-3 py-2.5 rounded-lg border border-slate-300
+                                               bg-slate-100 text-xs font-semibold text-slate-700
+                                               focus:outline-none focus:ring-2 focus:ring-indigo-500
+                                               shadow-sm cursor-not-allowed">
+                                    <option value="">-- Pilih Kategori Utama Dahulu --</option>
+                                </select>
+                            </div>
 
-                   var form = document.getElementById('processForm');
+                            <div id="wrapperLainnya" style="display: none;" class="transition-all duration-300">
+                                <div class="bg-amber-50 border border-amber-300 rounded-xl p-3">
+                                    <label class="block text-xs font-bold text-amber-800 mb-1 uppercase tracking-wider">
+                                        <i class="fas fa-exclamation-circle text-amber-500 mr-1"></i> 3. Rincian Kerusakan Lainnya <span class="text-rose-500">*</span>
+                                    </label>
+                                    <textarea id="catatanDetail" rows="2"
+                                              placeholder="Wajib diisi: Sebutkan nama komponen atau masalah..."
+                                              class="w-full px-3 py-2 rounded-lg border border-amber-300
+                                                     bg-white text-xs text-slate-800 focus:outline-none
+                                                     focus:ring-2 focus:ring-amber-500 shadow-sm resize-none"></textarea>
+                                    <p class="text-[11px] text-amber-700 mt-1 font-semibold flex items-center">
+                                        <i class="fas fa-info-circle mr-1 text-amber-500"></i> Wajib diisi karena Anda memilih opsi 'Lainnya'.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `,
+                showCancelButton: true,
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#94a3b8',
+                confirmButtonText: '<i class="fas fa-check-double mr-1"></i> Ya, Ajukan Selesai',
+                cancelButtonText: 'Batal',
+                customClass: {
+                    popup: 'rounded-2xl',
+                    confirmButton: 'rounded-lg font-bold px-4 py-2.5 text-sm',
+                    cancelButton: 'rounded-lg font-bold px-4 py-2.5 text-sm'
+                },
+                didOpen: () => {
+                    var selKat = document.getElementById('kategoriSelect');
+                    var selSub = document.getElementById('subKategoriSelect');
+                    var wrapLain = document.getElementById('wrapperLainnya');
+                    var txtDetail = document.getElementById('catatanDetail');
 
-                   var inputKategori = document.createElement('input');
-                   inputKategori.type = 'hidden';
-                   inputKategori.name = 'planner_grp';
-                   inputKategori.value = result.value;
-                   form.appendChild(inputKategori);
+                    function checkLainnya() {
+                        var subVal = selSub ? selSub.value : '';
+                        if (subVal && subVal.toLowerCase().indexOf('lainnya') !== -1) {
+                            if (wrapLain) wrapLain.style.display = 'block';
+                            if (txtDetail) txtDetail.focus();
+                        } else {
+                            if (wrapLain) wrapLain.style.display = 'none';
+                            if (txtDetail) txtDetail.value = '';
+                        }
+                    }
 
-                   form.action = 'mekanik_wo_process.htm?aufnr=<%= gv_aufnr %>&nik=<%= gv_pernr %>';
+                    function updateSubCategories() {
+                        var catVal = selKat ? selKat.value : '';
+                        if (catVal && catVal.length >= 2) {
+                            var suffix = catVal.charAt(1).toUpperCase();
+                            var list = subKatMap[suffix] || [];
+                            selSub.innerHTML = '<option value="">-- Pilih Sub-Kategori Kerusakan --</option>';
+                            if (list.length > 0) {
+                                list.forEach(function(item) {
+                                    var opt = document.createElement('option');
+                                    opt.value = item;
+                                    opt.textContent = item;
+                                    selSub.appendChild(opt);
+                                });
+                                selSub.disabled = false;
+                                selSub.classList.remove('bg-slate-100', 'cursor-not-allowed');
+                                selSub.classList.add('bg-white');
+                            } else {
+                                selSub.disabled = true;
+                                selSub.classList.add('bg-slate-100', 'cursor-not-allowed');
+                            }
+                        } else {
+                            selSub.innerHTML = '<option value="">-- Pilih Kategori Utama Dahulu --</option>';
+                            selSub.disabled = true;
+                            selSub.classList.add('bg-slate-100', 'cursor-not-allowed');
+                        }
+                        checkLainnya();
+                    }
 
-                   var inputEvent = document.createElement('input');
-                   inputEvent.type = 'hidden';
-                   inputEvent.name = 'OnInputProcessing';
-                   inputEvent.value = 'ajukan_selesai';
-                   form.appendChild(inputEvent);
+                    if (selKat) {
+                        selKat.addEventListener('change', updateSubCategories);
+                        if (selKat.value) {
+                            updateSubCategories();
+                        }
+                    }
+                    if (selSub) {
+                        selSub.addEventListener('change', checkLainnya);
+                    }
+                },
+                preConfirm: () => {
+                    var kat = document.getElementById('kategoriSelect').value;
+                    var sub = document.getElementById('subKategoriSelect').value;
+                    var catTxt = document.getElementById('catatanDetail') ? document.getElementById('catatanDetail').value.trim() : '';
 
-                   form.submit();
-               }
-           });
+                    if (!kat) {
+                        Swal.showValidationMessage('Kategori utama wajib dipilih!');
+                        return false;
+                    }
+                    if (!sub) {
+                        Swal.showValidationMessage('Sub-kategori kerusakan wajib dipilih!');
+                        return false;
+                    }
+                    if (sub.toLowerCase().indexOf('lainnya') !== -1) {
+                        if (!catTxt) {
+                            Swal.showValidationMessage('Rincian kerusakan wajib diisi jika memilih opsi Lainnya!');
+                            var txtEl = document.getElementById('catatanDetail');
+                            if (txtEl) txtEl.focus();
+                            return false;
+                        }
+                    }
+                    return {
+                        planner_grp: kat,
+                        sub_kat: sub,
+                        catatan: catTxt
+                    };
+                }
+            }).then((result) => {
+                if (result.isConfirmed && result.value) {
+                    var btn = document.getElementById('btnSelesai');
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Sedang Memproses...';
+                        btn.classList.add('opacity-50', 'cursor-not-allowed');
+                    }
+
+                    Swal.fire({
+                        title: 'Menyimpan ke SAP...',
+                        html: 'Mohon tunggu, mencatat klasifikasi & verifikasi selesai.',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        showConfirmButton: false,
+                        didOpen: () => { Swal.showLoading(); }
+                    });
+
+                    var form = document.getElementById('processForm');
+
+                    var inputKategori = document.createElement('input');
+                    inputKategori.type = 'hidden';
+                    inputKategori.name = 'planner_grp';
+                    inputKategori.value = result.value.planner_grp;
+                    form.appendChild(inputKategori);
+
+                    var inputSubKat = document.createElement('input');
+                    inputSubKat.type = 'hidden';
+                    inputSubKat.name = 'sub_kat';
+                    inputSubKat.value = result.value.sub_kat;
+                    form.appendChild(inputSubKat);
+
+                    var inputCatatan = document.createElement('input');
+                    inputCatatan.type = 'hidden';
+                    inputCatatan.name = 'catatan_selesai';
+                    inputCatatan.value = result.value.catatan;
+                    form.appendChild(inputCatatan);
+
+                    form.action = 'mekanik_wo_process.htm?aufnr=<%= gv_aufnr %>&nik=<%= gv_pernr %>';
+
+                    var inputEvent = document.createElement('input');
+                    inputEvent.type = 'hidden';
+                    inputEvent.name = 'OnInputProcessing';
+                    inputEvent.value = 'ajukan_selesai';
+                    form.appendChild(inputEvent);
+
+                    form.submit();
+                }
+            });
         }
 
         window.openImagePreview = function(src) {
@@ -2096,9 +2828,31 @@ text-lg\'></i>Mencari referensi dari AI...</div>'; fetchExternalSuggestion('${sa
              autocompleteResults.innerHTML = html;
          }
 
-        window.selectSuggestedPart = function(matnr, desc) {
+        window.selectSuggestedPart = function(matnr, desc, meins) {
             document.getElementById('matnrField').value = matnr;
             document.getElementById('sparepartField').value = desc;
+
+            if (meins) {
+                var umSelect = document.getElementById('umField');
+                if (umSelect) {
+                    var found = false;
+                    for (var i = 0; i < umSelect.options.length; i++) {
+                        if (umSelect.options[i].value === meins) {
+                            umSelect.selectedIndex = i;
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) {
+                        var opt = document.createElement('option');
+                        opt.value = meins;
+                        opt.innerText = meins;
+                        opt.selected = true;
+                        umSelect.appendChild(opt);
+                    }
+                }
+            }
+
             autocompleteResults.classList.add('hidden');
 
             document.getElementById("btnScanCam").classList.add("opacity-80", "bg-slate-500", "hover:bg-slate-600");

@@ -256,9 +256,10 @@ items-center justify-center" title="Refresh Data">
                                     EXIT.
                                   ENDSELECT.
 
-                                  IF lv_sys_stat_wo CS 'TECO' OR ( lv_sys_stat_wo CS 'CNF' AND NOT lv_sys_stat_wo CS 'PCNF' ).
+                                  DATA(lv_wo_sys_pad) = | { lv_sys_stat_wo } |.
+                                  IF lv_wo_sys_pad CS ' TECO ' OR lv_wo_sys_pad CS ' CNF '.
                                       lv_wo_state = 'SELESAI'.
-                                  ELSEIF lv_sys_stat_wo CS 'PCNF'.
+                                  ELSEIF lv_wo_sys_pad CS ' PCNF '.
                                       IF lv_last_conf_text = 'STARTED' OR lv_last_conf_text = 'RESUMED'.
                                           lv_wo_state = 'PROGRESS'.
                                       ELSE.

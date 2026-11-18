@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PWID Maintenance - Dashboard (Mobile Preview)</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' }
+                    },
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['"Plus Jakarta Sans"', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Enforce Plus Jakarta Sans globally */
+        html, body, table, th, td, input, button, select, textarea, .dataTables_wrapper {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+        }
+        *:not(i):not([class*="fa"]):not([class*="fa-"]) {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Protect FontAwesome icons */
+        .fa, .fas, .far, .fab, .fad, .fal, [class*="fa-"], [class*="fa-"]::before, [class*="fa-"]::after {
+            font-family: "Font Awesome 6 Free" !important;
+        }
+        .fab, .fab::before {
+            font-family: "Font Awesome 6 Brands" !important;
+        }
+
+        /* Default scale 90% view (Desktop) */
+        html {
+            zoom: 0.9;
+        }
+
+        /* Custom Scrollbar */
+        .custom-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Minimalist DataTables - COMPACT MODE */
+        .dataTables_wrapper .dataTables_filter, .dataTables_wrapper .dataTables_length { display: none; }
+        table.dataTable { border-bottom: none !important; margin-top: 0 !important; width: 100% !important; border-collapse: collapse; }
+        table.dataTable thead th { border-bottom: 1px solid #e2e8f0 !important; background: #f8fafc; color: #475569; font-size: 0.65rem; text-transform: uppercase; padding: 0.5rem 0.75rem; text-align: left; font-weight: 700; letter-spacing: 0.05em; }
+        table.dataTable tbody td { padding: 0.5rem 0.75rem; border-bottom: 1px solid #f1f5f9; font-size: 0.75rem; color: #334155; font-weight: 500; }
+        table.dataTable tbody tr:hover { background-color: #f8fafc; }
+
+        /* === KANBAN LAYOUT FIX - FIT SCREEN (no horizontal scroll) === */
+        body.kanban-mode {
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+        #kanbanWrapper {
+            flex: 1;
+            overflow-x: auto;
+            overflow-y: auto;
+            padding: 0.75rem 1rem 1rem 1rem;
+            background: #f1f5f9;
+        }
+        #kanbanBoard {
+            display: flex;
+            gap: 0.5rem;
+            align-items: flex-start;
+            min-height: 100%;
+            width: max-content;
+            min-width: 100%;
+        }
+        .kanban-col {
+            flex: 1 1 230px;
+            min-width: 230px;
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 220px);
+            min-height: 300px;
+        }
+        .col-container {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .col-container::-webkit-scrollbar { width: 4px; }
+        .col-container::-webkit-scrollbar-track { background: transparent; }
+        .col-container::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        /* Custom dropdown search */
+        .dropdown-search-wrapper { position: relative; }
+        .custom-select-wrapper { position: relative; display: inline-block; width: 100%; }
+        .custom-select-display { display: flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.5rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 0.4rem; cursor: pointer; font-size: 0.75rem; font-weight: 600; color: #334155; user-select: none; transition: all 0.15s; }
+        .custom-select-display:hover { border-color: #94a3b8; background: white; }
+        .custom-select-dropdown { display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 90; background: white; border: 1px solid #cbd5e1; border-radius: 0.4rem; box-shadow: 0 10px 25px rgba(0,0,0,0.12); overflow: hidden; }
+        .custom-select-dropdown.open { display: block; }
+        .custom-select-options { overflow-y: auto; max-height: 200px; }
+        .custom-select-option { padding: 0.4rem 0.5rem; font-size: 0.75rem; cursor: pointer; color: #334155; font-weight: 500; transition: background 0.1s; }
+        .custom-select-option:hover, .custom-select-option.selected { background: #ecfdf5; color: #059669; font-weight: 700; }
+        .custom-select-search { width: 100%; padding: 0.5rem 0.5rem; border-bottom: 1px solid #f1f5f9; font-size: 0.75rem; outline: none; color: #334155; }
+        .custom-select-search::placeholder { color: #94a3b8; }
+        #customMekanikWrapper, #customKategoriWrapper, #customOrderTypeWrapper { position: relative; z-index: 90; }
+
+        /* ============================================================ */
+        /* MOBILE RESPONSIVE ENGINE (Strictly Max-Width: 768px)         */
+        /* Tampilan Desktop TIDAK DISENTUH SAMA SEKALI                 */
+        /* ============================================================ */
+        @media screen and (max-width: 768px) {
+            html {
+                zoom: 1 !important;
+            }
+            body {
+                padding: 0 !important;
+                background-color: #f8fafc !important;
+            }
+            .max-w-\[1600px\] {
+                border-radius: 0 !important;
+                border: none !important;
+                min-height: 100vh !important;
+                box-shadow: none !important;
+            }
+
+            /* Header on Mobile */
+            .header-bar {
+                padding: 0.5rem 0.75rem !important;
+                gap: 0.4rem !important;
+            }
+            .plant-switcher-container {
+                width: 100% !important;
+                display: flex !important;
+                justify-content: space-between !important;
+                gap: 0.5rem !important;
+                padding-bottom: 0 !important;
+            }
+            .plant-btn-group {
+                flex: 1 !important;
+                display: flex !important;
+                width: 100% !important;
+            }
+            .plant-btn-group a {
+                flex: 1 !important;
+                text-align: center !important;
+                justify-content: center !important;
+                padding: 0.35rem 0.2rem !important;
+                font-size: 9.5px !important;
+            }
+
+            /* KPI Stats Bar: 3x2 Grid */
+            .kpi-stats-grid {
+                display: grid !important;
+                grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                border-bottom: 1px solid #e2e8f0 !important;
+            }
+            .kpi-stats-grid > div {
+                padding: 0.35rem 0.45rem !important;
+                border-right: 1px solid #f1f5f9 !important;
+                border-bottom: 1px solid #f1f5f9 !important;
+                text-align: center !important;
+            }
+            .kpi-stats-grid > div:nth-child(3n) {
+                border-right: none !important;
+            }
+            .kpi-stats-grid p.kpi-num {
+                font-size: 1.05rem !important;
+                font-weight: 800 !important;
+                line-height: 1.15 !important;
+            }
+            .kpi-stats-grid p.kpi-label {
+                font-size: 7.5px !important;
+                letter-spacing: 0.05em !important;
+                margin-top: 0.15rem !important;
+            }
+
+            /* Tab Navigation Bar */
+            .tab-nav-wrapper {
+                padding: 0.35rem 0.5rem !important;
+            }
+            .tab-nav-container {
+                width: 100% !important;
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                gap: 0.25rem !important;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                padding-bottom: 0.15rem !important;
+            }
+            .tab-nav-container::-webkit-scrollbar {
+                display: none;
+            }
+            .tab-nav-container a {
+                padding: 0.25rem 0.55rem !important;
+                font-size: 9.5px !important;
+                border-radius: 9999px !important;
+                flex-shrink: 0 !important;
+            }
+
+            /* Top Filter Bar */
+            .filter-form-mobile {
+                width: 100% !important;
+                display: flex !important;
+                flex-wrap: wrap !important;
+                gap: 0.35rem !important;
+                margin-top: 0.25rem !important;
+            }
+            .filter-search-box {
+                width: 100% !important;
+            }
+            .filter-search-box input {
+                width: 100% !important;
+                font-size: 10px !important;
+                padding-top: 0.35rem !important;
+                padding-bottom: 0.35rem !important;
+            }
+            .filter-date-cluster {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                justify-content: space-between !important;
+            }
+            .filter-date-cluster select {
+                max-width: 85px !important;
+                font-size: 9px !important;
+            }
+            .filter-date-cluster input[type="date"] {
+                width: 68px !important;
+                font-size: 8.5px !important;
+            }
+            .filter-actions {
+                display: flex !important;
+                gap: 0.25rem !important;
+            }
+            .filter-actions button {
+                padding: 0.35rem 0.55rem !important;
+                font-size: 9.5px !important;
+            }
+
+            /* Plant Area Horizontal Pill Carousel */
+            .area-filter-scroll {
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                gap: 0.3rem !important;
+                padding-bottom: 0.25rem !important;
+            }
+            .area-filter-scroll::-webkit-scrollbar {
+                display: none;
+            }
+            .status-filter-btn {
+                font-size: 9px !important;
+                padding: 0.25rem 0.6rem !important;
+                white-space: nowrap !important;
+                flex-shrink: 0 !important;
+            }
+
+            /* Sub-filters 2x2 Grid */
+            .subfilters-grid {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 0.35rem !important;
+                width: 100% !important;
+            }
+            .subfilters-grid > div {
+                width: 100% !important;
+            }
+            .custom-select-display {
+                padding: 0.3rem 0.45rem !important;
+                font-size: 10px !important;
+                border-radius: 0.4rem !important;
+            }
+            .show-limit-box {
+                margin-left: 0 !important;
+                width: 100% !important;
+                justify-content: space-between !important;
+                padding: 0.3rem 0.5rem !important;
+            }
+
+            /* Kanban Board on Mobile */
+            #kanbanWrapper {
+                padding: 0.5rem 0.65rem 1rem 0.65rem !important;
+                overflow-x: auto !important;
+                scroll-snap-type: x mandatory;
+                -webkit-overflow-scrolling: touch;
+                background: #f8fafc !important;
+            }
+            #kanbanBoard {
+                display: flex !important;
+                gap: 0.65rem !important;
+                width: max-content !important;
+                min-width: 100% !important;
+                align-items: stretch !important;
+            }
+            .kanban-col {
+                flex: 0 0 calc(100vw - 2.5rem) !important;
+                max-width: 380px !important;
+                min-width: 285px !important;
+                scroll-snap-align: center;
+                height: auto !important;
+                max-height: calc(100vh - 275px) !important;
+                border-radius: 0.85rem !important;
+                box-shadow: 0 2px 6px -1px rgba(0,0,0,0.06), 0 1px 4px -2px rgba(0,0,0,0.04) !important;
+                border: 1px solid #e2e8f0 !important;
+                background-color: #f8fafc !important;
+                display: flex !important;
+                flex-direction: column !important;
+            }
+            /* Single Column Mode (When an Area is clicked) */
+            #kanbanBoard.single-col-mode .kanban-col {
+                flex: 1 1 100% !important;
+                max-width: 100% !important;
+                min-width: 100% !important;
+            }
+            .kanban-col > div:first-child {
+                padding: 0.5rem 0.75rem !important;
+                border-top-left-radius: 0.85rem !important;
+                border-top-right-radius: 0.85rem !important;
+            }
+            .col-container {
+                padding: 0.5rem !important;
+                flex: 1 !important;
+                overflow-y: auto !important;
+                max-height: calc(100vh - 335px) !important;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            /* Recruitment / Approval Request Style Mobile Cards */
+            .wo-card, .req-card {
+                padding: 0.65rem 0.75rem !important;
+                border-radius: 0.75rem !important;
+                border: 1px solid #e2e8f0 !important;
+                background: #ffffff !important;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.03), 0 1px 2px rgba(0,0,0,0.02) !important;
+                margin-bottom: 0.5rem !important;
+                transition: transform 0.12s ease, box-shadow 0.12s ease !important;
+                cursor: pointer !important;
+                -webkit-tap-highlight-color: transparent !important;
+            }
+            .wo-card:active, .req-card:active {
+                transform: scale(0.985) !important;
+                background-color: #f8fafc !important;
+                box-shadow: 0 1px 1px rgba(0,0,0,0.05) !important;
+            }
+            .wo-card p.card-title, .req-card p.card-title {
+                font-size: 11px !important;
+                font-weight: 700 !important;
+                line-height: 1.35 !important;
+                color: #0f172a !important;
+                min-height: auto !important;
+                margin-bottom: 0.35rem !important;
+            }
+            .wo-card span.card-id, .req-card span.card-id {
+                font-size: 11px !important;
+                font-weight: 800 !important;
+                color: #0f172a !important;
+                letter-spacing: -0.01em !important;
+                font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+            }
+            .wo-card span.badge-pill, .req-card span.badge-pill {
+                font-size: 8px !important;
+                padding: 0.12rem 0.45rem !important;
+                border-radius: 9999px !important;
+                font-weight: 800 !important;
+                letter-spacing: 0.04em !important;
+            }
+            .wo-card .req-name {
+                font-size: 9.5px !important;
+                color: #64748b !important;
+                margin-bottom: 0.2rem !important;
+            }
+            .wo-card .asset-tag {
+                display: inline-flex !important;
+                align-items: center !important;
+                gap: 0.25rem !important;
+                background: #f8fafc !important;
+                border: 1px solid #e2e8f0 !important;
+                border-radius: 0.35rem !important;
+                padding: 0.15rem 0.4rem !important;
+                font-size: 8.5px !important;
+                color: #475569 !important;
+                max-width: 100% !important;
+                margin-bottom: 0.25rem !important;
+            }
+            .wo-card .location-tag {
+                font-size: 9px !important;
+                color: #d97706 !important;
+                margin-bottom: 0.25rem !important;
+            }
+            .wo-card .card-footer, .req-card .card-footer {
+                padding-top: 0.35rem !important;
+                margin-top: 0.35rem !important;
+                border-top: 1px solid #f1f5f9 !important;
+            }
+            .wo-card .footer-tech, .req-card .footer-tech {
+                font-size: 9.5px !important;
+                font-weight: 700 !important;
+                color: #334155 !important;
+            }
+            .wo-card .footer-time, .req-card .footer-time {
+                font-size: 7.5px !important;
+                font-weight: 700 !important;
+                color: #94a3b8 !important;
+            }
+            .wo-card .footer-dur, .req-card .footer-dur {
+                font-size: 10px !important;
+                font-weight: 800 !important;
+                color: #d97706 !important;
+            }
+
+            /* Detail Sidebar */
+            #woSidebar {
+                width: 100% !important;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-slate-100 text-slate-800 flex flex-col font-sans antialiased p-2 md:p-3 min-h-screen kanban-mode">
+
+    <div class="max-w-[1600px] mx-auto w-full flex-1 flex flex-col bg-white rounded-xl shadow-xl border border-slate-200 relative min-h-[calc(100vh-1.5rem)]">
+
+        <!-- HEADER -->
+        <div class="header-bar bg-white border-b border-slate-200 px-3 sm:px-4 py-2.5 flex flex-col xl:flex-row justify-between items-center shrink-0 z-[50] gap-3 xl:gap-0 rounded-t-xl">
+            <div class="flex items-center gap-2 sm:gap-3 w-full xl:w-auto justify-between xl:justify-start">
+                <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center text-sm font-extrabold shadow-sm shrink-0">PW</div>
+                    <div>
+                        <h1 class="text-sm font-extrabold text-slate-800 leading-none flex items-center gap-2">
+                            PWID Central
+                            <span class="text-[9px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200 uppercase tracking-widest hidden sm:inline-block">VIEWER</span>
+                        </h1>
+                        <p class="text-[9px] text-slate-500 font-semibold mt-0.5">Snap: 30.09.2026</p>
+                    </div>
+                </div>
+                <button class="xl:hidden bg-rose-50 hover:bg-rose-100 text-rose-600 px-2.5 py-1.5 rounded-md text-[10px] font-bold transition-colors flex items-center gap-1.5 border border-rose-200 shadow-sm shrink-0">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
+            </div>
+
+            <div class="plant-switcher-container flex items-center gap-2 xl:gap-3 w-full xl:w-auto overflow-x-auto hide-scroll justify-start xl:justify-end pb-1 xl:pb-0">
+                <div class="plant-btn-group flex items-center gap-1 bg-slate-100 p-1 rounded-md border border-slate-200 shrink-0">
+                    <a href="#" class="px-2.5 py-1 text-[10px] font-extrabold rounded transition-all flex items-center gap-1 text-slate-500 hover:bg-slate-200">
+                        <i class="fas fa-industry text-slate-400"></i> KMI 1
+                    </a>
+                    <a href="#" class="px-2.5 py-1 text-[10px] font-extrabold rounded transition-all flex items-center gap-1 bg-white text-blue-600 shadow-sm border border-slate-200 ring-1 ring-blue-500/50">
+                        <i class="fas fa-industry text-blue-500"></i> KMI 2
+                    </a>
+                    <a href="#" class="px-2.5 py-1 text-[10px] font-extrabold rounded transition-all flex items-center gap-1 text-slate-500 hover:bg-slate-200">
+                        <i class="fas fa-industry text-slate-400"></i> KMI 3
+                    </a>
+                </div>
+
+                <div class="h-4 w-px bg-slate-300 hidden xl:block"></div>
+
+                <button class="bg-blue-50 hover:bg-blue-100 text-blue-600 px-2.5 py-1.5 rounded-md text-[10px] font-bold transition-colors flex items-center gap-1.5 border border-blue-200 shadow-sm shrink-0">
+                    <i class="fas fa-bell"></i> Notify
+                </button>
+                <button class="hidden xl:flex bg-rose-50 hover:bg-rose-100 text-rose-600 px-2.5 py-1.5 rounded-md text-[10px] font-bold transition-colors items-center gap-1.5 border border-rose-200 shadow-sm shrink-0">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
+            </div>
+        </div>
+
+        <!-- STATS BAR -->
+        <div class="kpi-stats-grid grid grid-cols-2 lg:grid-cols-6 bg-white border-b border-slate-200 shrink-0 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 z-[50]">
+            <div class="p-2.5 lg:p-3 flex flex-col justify-center">
+                <p class="kpi-num text-xl lg:text-2xl font-extrabold text-slate-800 tracking-tight leading-none">128</p>
+                <p class="kpi-label text-[9px] text-slate-400 font-extrabold uppercase tracking-wide mt-1">Total WO</p>
+            </div>
+            <div class="p-2.5 lg:p-3 flex flex-col justify-center bg-blue-50/20">
+                <p class="kpi-num text-xl lg:text-2xl font-extrabold text-blue-600 tracking-tight leading-none">14</p>
+                <p class="kpi-label text-[9px] text-slate-400 font-extrabold uppercase tracking-wide mt-1">Outstanding</p>
+            </div>
+            <div class="p-2.5 lg:p-3 flex flex-col justify-center">
+                <p class="kpi-num text-xl lg:text-2xl font-extrabold text-slate-800 tracking-tight leading-none">114</p>
+                <p class="kpi-label text-[9px] text-slate-400 font-extrabold uppercase tracking-wide mt-1">Completed</p>
+            </div>
+            <div class="p-2.5 lg:p-3 flex flex-col justify-center">
+                <p class="kpi-num text-xl lg:text-2xl font-extrabold text-amber-500 tracking-tight leading-none">246.5 h</p>
+                <p class="kpi-label text-[9px] text-slate-400 font-extrabold uppercase tracking-wide mt-1">Work Hrs</p>
+            </div>
+            <div class="p-2.5 lg:p-3 flex flex-col justify-center">
+                <p class="kpi-num text-xl lg:text-2xl font-extrabold text-rose-500 tracking-tight leading-none">1.9 h</p>
+                <p class="kpi-label text-[9px] text-slate-400 font-extrabold uppercase tracking-wide mt-1">Avg Dur/WO</p>
+            </div>
+            <div class="p-2.5 lg:p-3 flex flex-col justify-center bg-emerald-50/30">
+                <div class="flex items-baseline justify-center lg:justify-start gap-1">
+                    <p class="kpi-num text-xl lg:text-2xl font-extrabold text-emerald-500 tracking-tight leading-none">2.4</p>
+                    <span class="text-[9px] text-emerald-600 font-bold">h/WO</span>
+                </div>
+                <p class="kpi-label text-[9px] text-slate-400 font-extrabold uppercase tracking-wide mt-1">Avg Purch</p>
+            </div>
+        </div>
+
+        <!-- TAB NAV & FILTER BAR -->
+        <div class="tab-nav-wrapper px-2.5 sm:px-3 py-1.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-1.5 shrink-0 z-10">
+            <div class="tab-nav-container flex items-center gap-1 shrink-0 overflow-x-auto hide-scroll">
+                <a href="#" class="px-2.5 py-1 text-[10.5px] font-bold rounded-md bg-blue-50 text-blue-600 border border-blue-200 shadow-2xs whitespace-nowrap shrink-0">
+                    <i class="fas fa-th-large mr-1 text-[10px]"></i>Dashboard
+                </a>
+                <a href="#" class="px-2.5 py-1 text-[10.5px] font-bold rounded-md bg-slate-100 text-slate-500 hover:bg-slate-200 border border-slate-100 whitespace-nowrap shrink-0">
+                    <i class="fas fa-tasks mr-1 text-[10px]"></i>Work Order
+                </a>
+                <a href="#" class="px-2.5 py-1 text-[10.5px] font-bold rounded-md bg-slate-100 text-slate-500 hover:bg-slate-200 border border-slate-100 whitespace-nowrap shrink-0">
+                    <i class="fas fa-bell mr-1 text-[10px]"></i>Requests
+                </a>
+                <a href="#" class="px-2.5 py-1 text-[10.5px] font-bold rounded-md bg-slate-100 text-slate-500 hover:bg-slate-200 border border-slate-100 whitespace-nowrap shrink-0">
+                    <i class="fas fa-file-invoice-dollar mr-1 text-[10px]"></i>Financial
+                </a>
+                <a href="#" class="px-2.5 py-1 text-[10.5px] font-bold rounded-md bg-slate-100 text-slate-500 hover:bg-slate-200 border border-slate-100 whitespace-nowrap shrink-0">
+                    <i class="fas fa-industry mr-1 text-[10px]"></i>Reliability
+                </a>
+                <a href="#" class="px-2.5 py-1 text-[10.5px] font-bold rounded-md bg-slate-100 text-slate-500 hover:bg-slate-200 border border-slate-100 whitespace-nowrap shrink-0">
+                    <i class="fas fa-tachometer-alt mr-1 text-[10px]"></i>Performance
+                </a>
+                <a href="#" class="px-2.5 py-1 text-[10.5px] font-bold rounded-md bg-slate-100 text-slate-500 hover:bg-slate-200 border border-slate-100 whitespace-nowrap shrink-0">
+                    <i class="fas fa-microchip mr-1 text-[10px]"></i>CNC Suite
+                </a>
+            </div>
+
+            <form class="filter-form-mobile flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
+                <div class="filter-search-box relative w-[125px] sm:w-[135px]">
+                    <i class="fas fa-search absolute left-2.5 top-2 text-slate-400 text-[10px]"></i>
+                    <input type="text" placeholder="Search..." class="w-full pl-6 pr-2 py-1 rounded-md border border-slate-300 bg-slate-50 text-[10px] font-medium focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div class="filter-date-cluster flex items-center bg-white border border-slate-300 rounded-lg shadow-2xs overflow-hidden">
+                    <div class="flex items-center bg-slate-50 border-r border-slate-200 px-1.5 py-0.5">
+                        <i class="far fa-calendar-alt text-blue-600 mr-1 text-[10px]"></i>
+                        <select class="bg-transparent text-[10px] font-bold text-slate-700 outline-none cursor-pointer">
+                            <option>Rolling Month</option>
+                            <option>September</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center px-1 py-0.5 bg-white">
+                        <input type="date" value="2026-09-01" class="py-0.5 text-[10px] font-bold text-slate-700 outline-none w-[78px] bg-transparent text-center">
+                        <span class="text-slate-300 mx-0.5 text-[10px]">-</span>
+                        <input type="date" value="2026-09-30" class="py-0.5 text-[10px] font-bold text-slate-700 outline-none w-[78px] bg-transparent text-center">
+                    </div>
+                </div>
+
+                <div class="filter-actions flex items-center gap-1">
+                    <button type="button" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-md text-[10.5px] font-bold flex items-center gap-1">
+                        <i class="fas fa-filter text-[10px]"></i> Apply
+                    </button>
+                    <button type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-md text-[10.5px] font-bold flex items-center gap-1">
+                        <i class="fas fa-file-excel text-[10px]"></i> Excel
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- SUB-FILTER BAR -->
+        <div class="px-3 sm:px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-col gap-2 shrink-0">
+            <!-- Row 1: Plant Area filter chips -->
+            <div class="area-filter-scroll flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-slate-600">
+                <button onclick="window.filterStatus('ALL')" class="status-filter-btn px-3 py-1 rounded-full shadow-sm border border-slate-300 bg-slate-100 text-slate-800 ring-2 ring-offset-1 ring-slate-700">All</button>
+                <button onclick="window.filterStatus('sawmill')" class="status-filter-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 bg-white text-amber-700"><div class="w-2 h-2 rounded-full bg-amber-500"></div> Sawmill</button>
+                <button onclick="window.filterStatus('paneling')" class="status-filter-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 bg-white text-teal-700"><div class="w-2 h-2 rounded-full bg-teal-500"></div> Paneling</button>
+                <button onclick="window.filterStatus('WW')" class="status-filter-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 bg-white text-blue-700"><div class="w-2 h-2 rounded-full bg-blue-500"></div> WW</button>
+                <button onclick="window.filterStatus('metal')" class="status-filter-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 bg-white text-slate-700"><div class="w-2 h-2 rounded-full bg-slate-500"></div> Metal</button>
+                <button onclick="window.filterStatus('casegood')" class="status-filter-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 bg-white text-indigo-700"><div class="w-2 h-2 rounded-full bg-indigo-500"></div> Casegood</button>
+                <button onclick="window.filterStatus('chair')" class="status-filter-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 bg-white text-pink-700"><div class="w-2 h-2 rounded-full bg-pink-500"></div> Chair</button>
+                <button onclick="window.filterStatus('finishing')" class="status-filter-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 bg-white text-violet-700"><div class="w-2 h-2 rounded-full bg-violet-500"></div> Finishing</button>
+                <button onclick="window.filterStatus('packing')" class="status-filter-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 bg-white text-cyan-700"><div class="w-2 h-2 rounded-full bg-cyan-500"></div> Packing</button>
+            </div>
+
+            <!-- Row 2: Dropdowns 2x2 Grid on Mobile -->
+            <div class="subfilters-grid flex flex-wrap items-center gap-2">
+                <div class="w-full sm:w-[150px] relative">
+                    <div class="custom-select-display py-1.5">
+                        <i class="fas fa-user-wrench text-slate-400 text-[10px]"></i>
+                        <span class="flex-1 truncate text-[11px]">All Techs</span>
+                        <i class="fas fa-chevron-down text-slate-400 text-[10px]"></i>
+                    </div>
+                </div>
+                <div class="w-full sm:w-[150px] relative">
+                    <div class="custom-select-display py-1.5">
+                        <i class="fas fa-tags text-slate-400 text-[10px]"></i>
+                        <span class="flex-1 truncate text-[11px]">All Categories</span>
+                        <i class="fas fa-chevron-down text-slate-400 text-[10px]"></i>
+                    </div>
+                </div>
+                <div class="w-full sm:w-[150px] relative">
+                    <div class="custom-select-display py-1.5">
+                        <i class="fas fa-clipboard-list text-slate-400 text-[10px]"></i>
+                        <span class="flex-1 truncate text-[11px]">All Types</span>
+                        <i class="fas fa-chevron-down text-slate-400 text-[10px]"></i>
+                    </div>
+                </div>
+                <div class="show-limit-box flex items-center gap-2 bg-white px-2 py-1 rounded-md border border-slate-200 shadow-sm shrink-0 ml-auto">
+                    <span class="text-[10px] font-bold text-slate-500">Show:</span>
+                    <select class="text-[10px] font-extrabold text-blue-600 bg-transparent outline-none cursor-pointer">
+                        <option selected>10 Items</option>
+                        <option>25 Items</option>
+                        <option>All</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- KANBAN BOARD -->
+        <div id="kanbanWrapper" class="custom-scroll">
+            <div id="kanbanBoard">
+
+                <!-- COL 1: SAWMILL -->
+                <div class="kanban-col bg-amber-50/30 rounded-lg border border-slate-200 shadow-sm" data-area="sawmill">
+                    <div class="p-2 border-b border-slate-200 flex items-center justify-between bg-white rounded-t-lg border-t-[3px] border-t-amber-500 sticky top-0 z-10">
+                        <div>
+                            <h3 class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                <span class="text-slate-400">01</span> SAWMILL &amp; SLICER
+                            </h3>
+                            <span class="text-[9px] text-amber-700/90 font-bold block">PIC: Roji, Buky</span>
+                        </div>
+                        <span class="text-[9px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">3</span>
+                    </div>
+                    <div class="p-2 col-container">
+                        <div class="flex flex-col gap-2">
+
+                            <!-- Card 1 -->
+                            <div class="wo-card bg-white border border-slate-200 rounded-lg p-2.5 shadow-sm">
+                                <div class="flex justify-between items-start gap-1 mb-1">
+                                    <span class="card-id text-[11px] font-extrabold text-slate-800">#40001892</span>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <span class="badge-pill px-1.5 py-0.5 rounded text-[8px] font-extrabold uppercase border bg-purple-50 text-purple-600 border-purple-200"><i class="fas fa-tools mr-1"></i>PREV</span>
+                                        <span class="badge-pill px-1.5 py-0.5 rounded text-[8px] font-extrabold uppercase border bg-blue-50 text-blue-600 border-blue-200">PROGRESS</span>
+                                    </div>
+                                </div>
+                                <p class="req-name text-[10px] text-slate-500 font-semibold mb-1 leading-tight"><span class="text-slate-400">Req:</span> Bpk. Bambang Sutrisno</p>
+                                <p class="card-title text-xs font-bold text-slate-800 leading-snug line-clamp-2 mb-1">Perbaikan Bearing Spindle Utama Mesin Band Saw 42 Inch</p>
+                                <div class="asset-tag text-[9px] text-slate-500 font-semibold mb-1">
+                                    <i class="fas fa-cog text-slate-400 text-[8px]"></i>
+                                    <span class="font-mono text-slate-700 font-bold">BS-42-01</span>
+                                    <span class="text-slate-300">&middot;</span>
+                                    <span class="truncate text-slate-500">Band Saw Horizontal 42</span>
+                                </div>
+                                <p class="location-tag text-[9px] text-amber-600 font-semibold mb-1"><i class="fas fa-map-marker-alt mr-1"></i>KMI1-SAW-L01</p>
+                                <div class="card-footer flex justify-between items-end pt-2 border-t border-slate-100">
+                                    <div>
+                                        <p class="footer-time text-[8px] font-extrabold text-slate-400 uppercase tracking-wide">Tech</p>
+                                        <p class="footer-tech text-[10px] font-bold text-slate-700">Roji Saputra</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="footer-time text-[8px] font-semibold text-slate-400">08:30 WIB</p>
+                                        <p class="footer-dur text-[10px] font-extrabold text-amber-600">2.5 Jam</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Card 2 -->
+                            <div class="wo-card bg-white border border-slate-200 rounded-lg p-2.5 shadow-sm">
+                                <div class="flex justify-between items-start gap-1 mb-1">
+                                    <span class="card-id text-[11px] font-extrabold text-slate-800">#40001905</span>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <span class="badge-pill px-1.5 py-0.5 rounded text-[8px] font-extrabold uppercase border bg-rose-50 text-rose-600 border-rose-200"><i class="fas fa-bolt mr-1"></i>BREAKDOWN</span>
+                                        <span class="badge-pill px-1.5 py-0.5 rounded text-[8px] font-extrabold uppercase border bg-amber-50 text-amber-600 border-amber-200">WAIT TECO</span>
+                                    </div>
+                                </div>
+                                <p class="req-name text-[10px] text-slate-500 font-semibold mb-1 leading-tight"><span class="text-slate-400">Req:</span> Pak Joko Widodo</p>
+                                <p class="card-title text-xs font-bold text-slate-800 leading-snug line-clamp-2 mb-1">Ganti V-Belt Dinamo 15kW Motor Conveyor Masuk Slicer</p>
+                                <div class="asset-tag text-[9px] text-slate-500 font-semibold mb-1">
+                                    <i class="fas fa-cog text-slate-400 text-[8px]"></i>
+                                    <span class="font-mono text-slate-700 font-bold">SLC-02-M</span>
+                                </div>
+                                <p class="location-tag text-[9px] text-amber-600 font-semibold mb-1"><i class="fas fa-map-marker-alt mr-1"></i>KMI1-SLC-A02</p>
+                                <div class="card-footer flex justify-between items-end pt-2 border-t border-slate-100">
+                                    <div>
+                                        <p class="footer-time text-[8px] font-extrabold text-slate-400 uppercase tracking-wide">Tech</p>
+                                        <p class="footer-tech text-[10px] font-bold text-slate-700">Buky Prasetyo</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="footer-time text-[8px] font-semibold text-slate-400">10:15 WIB</p>
+                                        <p class="footer-dur text-[10px] font-extrabold text-amber-600">1.2 Jam</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+                <!-- COL 2: PANELING -->
+                <div class="kanban-col bg-teal-50/30 rounded-lg border border-slate-200 shadow-sm" data-area="paneling">
+                    <div class="p-2 border-b border-slate-200 flex items-center justify-between bg-white rounded-t-lg border-t-[3px] border-t-teal-500 sticky top-0 z-10">
+                        <div>
+                            <h3 class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                <span class="text-slate-400">02</span> PANELING &amp; PRESS
+                            </h3>
+                            <span class="text-[9px] text-teal-700/90 font-bold block">PIC: Rudy, Sadio</span>
+                        </div>
+                        <span class="text-[9px] font-bold text-teal-600 bg-teal-50 px-1.5 py-0.5 rounded">2</span>
+                    </div>
+                    <div class="p-2 col-container">
+                        <div class="flex flex-col gap-2">
+                            <!-- Card 3 -->
+                            <div class="wo-card bg-white border border-slate-200 rounded-lg p-2.5 shadow-sm">
+                                <div class="flex justify-between items-start gap-1 mb-1">
+                                    <span class="card-id text-[11px] font-extrabold text-slate-800">#40001920</span>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <span class="badge-pill px-1.5 py-0.5 rounded text-[8px] font-extrabold uppercase border bg-purple-50 text-purple-600 border-purple-200"><i class="fas fa-tools mr-1"></i>PREV</span>
+                                        <span class="badge-pill px-1.5 py-0.5 rounded text-[8px] font-extrabold uppercase border bg-emerald-50 text-emerald-600 border-emerald-200">COMPLETED</span>
+                                    </div>
+                                </div>
+                                <p class="req-name text-[10px] text-slate-500 font-semibold mb-1 leading-tight"><span class="text-slate-400">Req:</span> Bu Anita Rahma</p>
+                                <p class="card-title text-xs font-bold text-slate-800 leading-snug line-clamp-2 mb-1">Pengecekan Tekanan Hidrolik Hot Press Multi-Daylight</p>
+                                <div class="asset-tag text-[9px] text-slate-500 font-semibold mb-1">
+                                    <i class="fas fa-cog text-slate-400 text-[8px]"></i>
+                                    <span class="font-mono text-slate-700 font-bold">HP-01</span>
+                                    <span class="text-slate-300">&middot;</span>
+                                    <span class="truncate text-slate-500">Hot Press 10 Daylight</span>
+                                </div>
+                                <p class="location-tag text-[9px] text-amber-600 font-semibold mb-1"><i class="fas fa-map-marker-alt mr-1"></i>KMI1-PAN-HP</p>
+                                <div class="card-footer flex justify-between items-end pt-2 border-t border-slate-100">
+                                    <div>
+                                        <p class="footer-time text-[8px] font-extrabold text-slate-400 uppercase tracking-wide">Tech</p>
+                                        <p class="footer-tech text-[10px] font-bold text-slate-700">Rudy Hartono</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="footer-time text-[8px] font-semibold text-slate-400">11:00 WIB</p>
+                                        <p class="footer-dur text-[10px] font-extrabold text-emerald-600">3.0 Jam</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        window.activeFilters = new Set(['ALL']);
+        window.filterStatus = function(status) {
+            if (status === 'ALL') {
+                window.activeFilters.clear();
+                window.activeFilters.add('ALL');
+            } else {
+                window.activeFilters.delete('ALL');
+                if (window.activeFilters.has(status)) {
+                    window.activeFilters.delete(status);
+                } else {
+                    window.activeFilters.add(status);
+                }
+                if (window.activeFilters.size === 0) window.activeFilters.add('ALL');
+            }
+            if (!window.activeFilters.has('ALL') && window.activeFilters.size === 1) {
+                $('#kanbanBoard').addClass('single-col-mode');
+            } else {
+                $('#kanbanBoard').removeClass('single-col-mode');
+            }
+            $('.kanban-col').each(function() {
+                let area = $(this).data('area');
+                if (window.activeFilters.has('ALL') || window.activeFilters.has(area)) {
+                    $(this).show();
+                } else {
+                    $(this).hide();
+                }
+            });
+        };
+    </script>
+</body>
+</html>

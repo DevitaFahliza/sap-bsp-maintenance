@@ -14,6 +14,8 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
 
@@ -38,7 +40,7 @@
         .ans-value-box { border: 1px solid #bfdbfe; background: #ffffff; color: #111827; font-weight: 500; font-size: 0.875rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; margin-top: 0.5rem; }
         .ans-value-empty { border: 1px solid #e5e7eb; background: #ffffff; color: #9ca3af; font-style: italic; font-size: 0.875rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; margin-top: 0.5rem; }
 
-        .check-pill { flex: 1; text-align: center; border: 1px solid #e5e7eb; border-radius: 0.375rem; padding: 0.375rem 0; font-size: 11px; font-weight: 700; color: #9ca3af; background: #ffffff; }
+        .check-pill { flex: 1; text-align: center; border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 0.35rem 0.25rem; font-size: 11px; font-weight: 700; color: #94a3b8; background: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
         .check-pill.active-pass { background-color: #ecfdf5; border-color: #34d399; color: #059669; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04); }
         .check-pill.active-flag { background-color: #fffbeb; border-color: #fbbf24; color: #d97706; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04); }
         .check-pill.active-fail { background-color: #fef2f2; border-color: #f87171; color: #dc2626; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04); }
@@ -50,132 +52,1027 @@
 <body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
     <%@include file="sidebar.htm" %>
 
-    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50 relative">
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50 relative min-w-0 overflow-x-hidden">
         <%@include file="header.htm" %>
 
-        <% DATA: lv_invnr TYPE equi-invnr, lv_eqktx TYPE eqkt-eqktx, lv_teknisi_name TYPE string, lv_equnr_sap TYPE equnr. CLEAR: lv_invnr, lv_eqktx, lv_teknisi_name. IF gv_equipment IS NOT INITIAL. lv_equnr_sap = gv_equipment. CALL FUNCTION
-'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_equnr_sap IMPORTING output = lv_equnr_sap. SELECT SINGLE invnr FROM equi INTO lv_invnr WHERE equnr = lv_equnr_sap. SELECT SINGLE eqktx FROM eqkt INTO lv_eqktx WHERE equnr = lv_equnr_sap AND spras =
-sy-langu. ENDIF. IF gv_pernr IS NOT INITIAL. SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_teknisi_name WHERE nik = gv_pernr. ENDIF. %>
+        <%
+          DATA: lv_invnr            TYPE equi-invnr,
+                lv_eqktx            TYPE eqkt-eqktx,
+                lv_teknisi_name     TYPE string,
+                lv_equnr_sap        TYPE equnr,
+                lv_detail_auart     TYPE auart,
+                lv_detail_gstrs     TYPE viaufks-gstrs,
+                lv_is_future_detail TYPE c LENGTH 1.
 
-        <div class="p-6 md:p-10 pb-24">
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative max-w-6xl mx-auto">
-                <div class="h-1 w-full bg-blue-500"></div>
-                <div class="p-6 md:p-8">
+          CLEAR: lv_invnr, lv_eqktx, lv_teknisi_name, lv_detail_auart, lv_detail_gstrs, lv_is_future_detail.
 
-                    <div class="flex items-start justify-between border-b border-slate-100 pb-5 mb-6 flex-wrap gap-4">
-                        <div class="flex items-center gap-4">
-                            <div class="w-12 h-12 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
-                                <i class="fas fa-file-signature text-xl"></i>
+          SELECT SINGLE auart gstrs FROM viaufks INTO (lv_detail_auart, lv_detail_gstrs) WHERE aufnr = gv_aufnr.
+          IF lv_detail_auart = 'Z002' AND lv_detail_gstrs IS NOT INITIAL AND lv_detail_gstrs > sy-datum.
+            lv_is_future_detail = 'X'.
+          ENDIF.
+
+          IF gv_equipment IS NOT INITIAL.
+            lv_equnr_sap = gv_equipment.
+            CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_equnr_sap IMPORTING output = lv_equnr_sap.
+            SELECT SINGLE invnr FROM equi INTO lv_invnr WHERE equnr = lv_equnr_sap.
+            SELECT SINGLE eqktx FROM eqkt INTO lv_eqktx WHERE equnr = lv_equnr_sap AND spras = sy-langu.
+          ENDIF.
+
+          IF gv_pernr IS NOT INITIAL.
+            SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_teknisi_name WHERE nik = gv_pernr.
+          ENDIF.
+
+          " =================================================================
+          " FETCH PURCHASE REQUISITION (PR) & PROCUREMENT TRACKING FOR THIS WO
+          " =================================================================
+          DATA: lv_has_pr       TYPE c,
+                lv_pr_num       TYPE string,
+                lv_pr_card_html TYPE string.
+          CLEAR: lv_has_pr, lv_pr_num, lv_pr_card_html.
+
+          DATA: lv_wo_clean TYPE aufnr.
+          lv_wo_clean = gv_aufnr.
+          CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+            EXPORTING input  = lv_wo_clean
+            IMPORTING output = lv_wo_clean.
+
+          TYPES: BEGIN OF ty_m_pr_comp,
+                   rspos TYPE resb-rspos,
+                   matnr TYPE resb-matnr,
+                   potx1 TYPE resb-potx1,
+                   bdmng TYPE resb-bdmng,
+                   meins TYPE resb-meins,
+                   saknr TYPE resb-saknr,
+                   banfn TYPE resb-banfn,
+                   bnfpo TYPE resb-bnfpo,
+                 END OF ty_m_pr_comp.
+          DATA: lt_m_pr_comp TYPE TABLE OF ty_m_pr_comp,
+                ls_m_pr_comp TYPE ty_m_pr_comp.
+
+          " 1. Cari seluruh komponen dari RESB
+          SELECT rspos, matnr, potx1, bdmng, meins, saknr, banfn, bnfpo
+            FROM resb
+            WHERE aufnr = @lv_wo_clean AND xloek = @space
+            INTO CORRESPONDING FIELDS OF TABLE @lt_m_pr_comp.
+
+          " 2. Cari juga dari EBKN (Account Assignment PR ke WO)
+          TYPES: BEGIN OF ty_m_ebkn_item,
+                   banfn TYPE ebkn-banfn,
+                   bnfpo TYPE ebkn-bnfpo,
+                 END OF ty_m_ebkn_item.
+          DATA: lt_m_ebkn_l TYPE TABLE OF ty_m_ebkn_item,
+                ls_m_ebkn_i TYPE ty_m_ebkn_item.
+
+          SELECT banfn, bnfpo FROM ebkn
+            WHERE aufnr = @lv_wo_clean AND loekz = @space AND banfn <> @space
+            INTO TABLE @lt_m_ebkn_l.
+
+          LOOP AT lt_m_ebkn_l INTO ls_m_ebkn_i.
+            READ TABLE lt_m_pr_comp TRANSPORTING NO FIELDS
+              WITH KEY banfn = ls_m_ebkn_i-banfn bnfpo = ls_m_ebkn_i-bnfpo.
+            IF sy-subrc <> 0.
+              CLEAR ls_m_pr_comp.
+              ls_m_pr_comp-banfn = ls_m_ebkn_i-banfn.
+              ls_m_pr_comp-bnfpo = ls_m_ebkn_i-bnfpo.
+              APPEND ls_m_pr_comp TO lt_m_pr_comp.
+            ENDIF.
+          ENDLOOP.
+
+          DELETE lt_m_pr_comp WHERE banfn IS INITIAL.
+
+          IF lt_m_pr_comp IS NOT INITIAL.
+            lv_has_pr = 'X'.
+
+            " Prefetch EBAN untuk semua item
+            TYPES: BEGIN OF ty_m_eban_dt,
+                     banfn TYPE eban-banfn,
+                     bnfpo TYPE eban-bnfpo,
+                     txz01 TYPE eban-txz01,
+                     menge TYPE eban-menge,
+                     meins TYPE eban-meins,
+                     badat TYPE eban-badat,
+                     ebeln TYPE eban-ebeln,
+                     ebelp TYPE eban-ebelp,
+                   END OF ty_m_eban_dt.
+            DATA: lt_m_eban_dt TYPE TABLE OF ty_m_eban_dt,
+                  ls_m_eban_dt TYPE ty_m_eban_dt.
+
+            SELECT banfn, bnfpo, txz01, menge, meins, badat, ebeln, ebelp
+              FROM eban
+              FOR ALL ENTRIES IN @lt_m_pr_comp
+              WHERE banfn = @lt_m_pr_comp-banfn AND bnfpo = @lt_m_pr_comp-bnfpo
+              INTO TABLE @lt_m_eban_dt.
+            SORT lt_m_eban_dt BY banfn bnfpo.
+
+            " Prefetch PO (EKKO & EKBE)
+            DATA: lt_m_pos TYPE TABLE OF ebeln.
+            LOOP AT lt_m_eban_dt INTO ls_m_eban_dt WHERE ebeln IS NOT INITIAL.
+              APPEND ls_m_eban_dt-ebeln TO lt_m_pos.
+            ENDLOOP.
+            SORT lt_m_pos.
+            DELETE ADJACENT DUPLICATES FROM lt_m_pos.
+
+            TYPES: BEGIN OF ty_m_ekko_dt,
+                     ebeln TYPE ekko-ebeln,
+                     aedat TYPE ekko-aedat,
+                     lifnr TYPE ekko-lifnr,
+                   END OF ty_m_ekko_dt.
+            DATA: lt_m_ekko_dt TYPE TABLE OF ty_m_ekko_dt,
+                  ls_m_ekko_dt TYPE ty_m_ekko_dt.
+
+            TYPES: BEGIN OF ty_m_ekbe_dt,
+                     ebeln TYPE ekbe-ebeln,
+                     belnr TYPE ekbe-belnr,
+                     budat TYPE ekbe-budat,
+                     bwart TYPE ekbe-bwart,
+                   END OF ty_m_ekbe_dt.
+            DATA: lt_m_ekbe_dt TYPE TABLE OF ty_m_ekbe_dt,
+                  ls_m_ekbe_dt TYPE ty_m_ekbe_dt.
+
+            IF lt_m_pos IS NOT INITIAL.
+              SELECT ebeln, aedat, lifnr FROM ekko
+                FOR ALL ENTRIES IN @lt_m_pos
+                WHERE ebeln = @lt_m_pos-table_line
+                INTO TABLE @lt_m_ekko_dt.
+              SORT lt_m_ekko_dt BY ebeln.
+
+              SELECT ebeln, belnr, budat, bwart FROM ekbe
+                FOR ALL ENTRIES IN @lt_m_pos
+                WHERE ebeln = @lt_m_pos-table_line AND vgabe = '1'
+                INTO TABLE @lt_m_ekbe_dt.
+              SORT lt_m_ekbe_dt BY ebeln.
+            ENDIF.
+
+            " Prefetch Vendor Names (LFA1)
+            DATA: lt_m_vends TYPE TABLE OF lifnr.
+            LOOP AT lt_m_ekko_dt INTO ls_m_ekko_dt WHERE lifnr IS NOT INITIAL.
+              APPEND ls_m_ekko_dt-lifnr TO lt_m_vends.
+            ENDLOOP.
+            SORT lt_m_vends.
+            DELETE ADJACENT DUPLICATES FROM lt_m_vends.
+
+            TYPES: BEGIN OF ty_m_lfa1_dt,
+                     lifnr TYPE lfa1-lifnr,
+                     name1 TYPE lfa1-name1,
+                   END OF ty_m_lfa1_dt.
+            DATA: lt_m_lfa1_dt TYPE TABLE OF ty_m_lfa1_dt,
+                  ls_m_lfa1_dt TYPE ty_m_lfa1_dt.
+            IF lt_m_vends IS NOT INITIAL.
+              SELECT lifnr, name1 FROM lfa1
+                FOR ALL ENTRIES IN @lt_m_vends
+                WHERE lifnr = @lt_m_vends-table_line
+                INTO TABLE @lt_m_lfa1_dt.
+              SORT lt_m_lfa1_dt BY lifnr.
+            ENDIF.
+
+            " Prefetch Photos
+            DATA: lt_m_photos  TYPE TABLE OF zwo_photo.
+            SELECT * FROM zwo_photo WHERE aufnr = @lv_wo_clean INTO TABLE @lt_m_photos.
+            IF lt_m_photos IS INITIAL AND gv_qmnum IS NOT INITIAL.
+              SELECT * FROM zwo_photo WHERE aufnr = @gv_qmnum INTO TABLE @lt_m_photos.
+            ENDIF.
+
+            DATA: lv_items_cnt TYPE i.
+            lv_items_cnt = lines( lt_m_pr_comp ).
+
+            " Nomor PR utama untuk header badge
+            READ TABLE lt_m_pr_comp INTO ls_m_pr_comp INDEX 1.
+            lv_pr_num = ls_m_pr_comp-banfn.
+            SHIFT lv_pr_num LEFT DELETING LEADING '0'.
+
+            IF lv_items_cnt = 1.
+              " =======================================================
+              " KONDISI 1: WO DENGAN 1 ITEM PR (TAMPILAN TIMELINE LENGKAP)
+              " =======================================================
+              DATA: lv_s1_pr_clean TYPE string,
+                    lv_s1_pr_item  TYPE string.
+              lv_s1_pr_clean = ls_m_pr_comp-banfn.
+              SHIFT lv_s1_pr_clean LEFT DELETING LEADING '0'.
+
+              lv_s1_pr_item = ls_m_pr_comp-bnfpo.
+              SHIFT lv_s1_pr_item LEFT DELETING LEADING '0'.
+
+              READ TABLE lt_m_eban_dt INTO ls_m_eban_dt
+                WITH KEY banfn = ls_m_pr_comp-banfn bnfpo = ls_m_pr_comp-bnfpo BINARY SEARCH.
+
+              DATA: lv_s1_txz01 TYPE eban-txz01,
+                    lv_s1_menge TYPE eban-menge,
+                    lv_s1_meins TYPE eban-meins,
+                    lv_s1_badat TYPE eban-badat,
+                    lv_s1_ebeln TYPE eban-ebeln.
+
+              IF sy-subrc = 0.
+                lv_s1_txz01 = ls_m_eban_dt-txz01.
+                lv_s1_menge = ls_m_eban_dt-menge.
+                lv_s1_meins = ls_m_eban_dt-meins.
+                lv_s1_badat = ls_m_eban_dt-badat.
+                lv_s1_ebeln = ls_m_eban_dt-ebeln.
+              ENDIF.
+
+              IF lv_s1_txz01 IS INITIAL. lv_s1_txz01 = ls_m_pr_comp-potx1. ENDIF.
+              IF lv_s1_menge <= 0. lv_s1_menge = ls_m_pr_comp-bdmng. ENDIF.
+              IF lv_s1_meins IS INITIAL. lv_s1_meins = ls_m_pr_comp-meins. ENDIF.
+
+              DATA: lv_s1_qty_str TYPE string.
+              lv_s1_qty_str = lv_s1_menge. CONDENSE lv_s1_qty_str NO-GAPS.
+              IF lv_s1_qty_str CS '.' OR lv_s1_qty_str CS ','.
+                SHIFT lv_s1_qty_str RIGHT DELETING TRAILING '0'.
+                SHIFT lv_s1_qty_str RIGHT DELETING TRAILING '.'.
+                SHIFT lv_s1_qty_str RIGHT DELETING TRAILING ','.
+                CONDENSE lv_s1_qty_str NO-GAPS.
+              ENDIF.
+
+              CALL FUNCTION 'CONVERSION_EXIT_CUNIT_OUTPUT'
+                EXPORTING input  = lv_s1_meins
+                IMPORTING output = lv_s1_meins
+                EXCEPTIONS OTHERS = 1.
+
+              DATA: lv_s1_pr_dt TYPE string.
+              IF lv_s1_badat IS NOT INITIAL AND lv_s1_badat <> '00000000'.
+                lv_s1_pr_dt = |{ lv_s1_badat+6(2) }.{ lv_s1_badat+4(2) }.{ lv_s1_badat(4) }|.
+              ELSE.
+                lv_s1_pr_dt = '-'.
+              ENDIF.
+
+              " PO & Vendor
+              DATA: lv_s1_po_clean TYPE string,
+                    lv_s1_po_disp  TYPE string,
+                    lv_s1_po_vend  TYPE string.
+              IF lv_s1_ebeln IS NOT INITIAL.
+                lv_s1_po_clean = lv_s1_ebeln.
+                SHIFT lv_s1_po_clean LEFT DELETING LEADING '0'.
+
+                READ TABLE lt_m_ekko_dt INTO ls_m_ekko_dt
+                  WITH KEY ebeln = lv_s1_ebeln BINARY SEARCH.
+                IF sy-subrc = 0.
+                  IF ls_m_ekko_dt-aedat IS NOT INITIAL AND ls_m_ekko_dt-aedat <> '00000000'.
+                    lv_s1_po_disp = |{ ls_m_ekko_dt-aedat+6(2) }.{ ls_m_ekko_dt-aedat+4(2) }.{ ls_m_ekko_dt-aedat(4) }|.
+                  ELSE.
+                    lv_s1_po_disp = '-'.
+                  ENDIF.
+                  READ TABLE lt_m_lfa1_dt INTO ls_m_lfa1_dt
+                    WITH KEY lifnr = ls_m_ekko_dt-lifnr BINARY SEARCH.
+                  IF sy-subrc = 0.
+                    lv_s1_po_vend = ls_m_lfa1_dt-name1.
+                  ELSE.
+                    lv_s1_po_vend = ls_m_ekko_dt-lifnr.
+                    SHIFT lv_s1_po_vend LEFT DELETING LEADING '0'.
+                  ENDIF.
+                ENDIF.
+              ENDIF.
+
+              " GR MatDoc
+              DATA: lv_s1_gr_clean TYPE string,
+                    lv_s1_gr_disp  TYPE string,
+                    lv_s1_gr_bwart TYPE ekbe-bwart.
+              IF lv_s1_ebeln IS NOT INITIAL.
+                READ TABLE lt_m_ekbe_dt INTO ls_m_ekbe_dt
+                  WITH KEY ebeln = lv_s1_ebeln BINARY SEARCH.
+                IF sy-subrc = 0.
+                  lv_s1_gr_clean = ls_m_ekbe_dt-belnr.
+                  SHIFT lv_s1_gr_clean LEFT DELETING LEADING '0'.
+                  lv_s1_gr_bwart = ls_m_ekbe_dt-bwart.
+                  IF ls_m_ekbe_dt-budat IS NOT INITIAL AND ls_m_ekbe_dt-budat <> '00000000'.
+                    lv_s1_gr_disp = |{ ls_m_ekbe_dt-budat+6(2) }.{ ls_m_ekbe_dt-budat+4(2) }.{ ls_m_ekbe_dt-budat(4) }|.
+                  ELSE.
+                    lv_s1_gr_disp = '-'.
+                  ENDIF.
+                ENDIF.
+              ENDIF.
+
+              " Foto
+              DATA: lv_s1_p1 TYPE string, lv_s1_p2 TYPE string, lv_s1_note TYPE string.
+              LOOP AT lt_m_photos INTO DATA(ls_p).
+                IF ls_p-photo_b64 IS NOT INITIAL.
+                  IF lv_s1_p1 IS INITIAL.
+                    lv_s1_p1   = ls_p-photo_b64.
+                    lv_s1_note = ls_p-photo_note.
+                  ELSEIF lv_s1_p2 IS INITIAL.
+                    lv_s1_p2 = ls_p-photo_b64.
+                  ENDIF.
+                ENDIF.
+              ENDLOOP.
+
+              DATA: lv_s1_photos_html TYPE string.
+              IF lv_s1_p1 IS NOT INITIAL OR lv_s1_p2 IS NOT INITIAL.
+                lv_s1_photos_html =
+                  |<div class="mt-3 pt-3 border-t border-slate-200/70">| &&
+                  |  <div class="flex items-center justify-between mb-2">| &&
+                  |    <span class="text-[10px] font-extrabold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">| &&
+                  |      <i class="fas fa-camera text-blue-600"></i>Foto Fisik Spare Part</span>| &&
+                  |    <span class="text-[9px] text-slate-400 font-medium">Klik perbesar</span>| &&
+                  |  </div>| &&
+                  |  <div class="grid grid-cols-2 gap-2">|.
+
+                IF lv_s1_p1 IS NOT INITIAL.
+                  lv_s1_photos_html = lv_s1_photos_html &&
+                    |    <div class="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-2xs | &&
+                    |aspect-video cursor-pointer" onclick="openImagePreview(this.querySelector('img').src)">| &&
+                    |      <img src="data:image/jpeg;base64,{ lv_s1_p1 }" class="w-full h-full object-cover group-hover:scale-105 | &&
+                    |transition-transform duration-200" alt="Foto Spare Part 1">| &&
+                    |      <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity | &&
+                    |flex items-center justify-center text-white text-[11px] font-bold gap-1">| &&
+                    |        <i class="fas fa-search-plus text-xs"></i>| &&
+                    |      </div>| &&
+                    |    </div>|.
+                ENDIF.
+
+                IF lv_s1_p2 IS NOT INITIAL.
+                  lv_s1_photos_html = lv_s1_photos_html &&
+                    |    <div class="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-2xs | &&
+                    |aspect-video cursor-pointer" onclick="openImagePreview(this.querySelector('img').src)">| &&
+                    |      <img src="data:image/jpeg;base64,{ lv_s1_p2 }" class="w-full h-full object-cover group-hover:scale-105 | &&
+                    |transition-transform duration-200" alt="Foto Spare Part 2">| &&
+                    |      <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity | &&
+                    |flex items-center justify-center text-white text-[11px] font-bold gap-1">| &&
+                    |        <i class="fas fa-search-plus text-xs"></i>| &&
+                    |      </div>| &&
+                    |    </div>|.
+                ENDIF.
+
+                lv_s1_photos_html = lv_s1_photos_html && |  </div>|.
+
+                IF lv_s1_note IS NOT INITIAL.
+                  DATA: lv_s1_esc_note TYPE string.
+                  lv_s1_esc_note = lv_s1_note.
+                  REPLACE ALL OCCURRENCES OF `'` IN lv_s1_esc_note WITH `&#39;`.
+                  REPLACE ALL OCCURRENCES OF `"` IN lv_s1_esc_note WITH `&quot;`.
+                  CONDENSE lv_s1_esc_note.
+
+                  lv_s1_photos_html = lv_s1_photos_html &&
+                    |  <div class="mt-2 p-2 bg-amber-50/80 border border-amber-200/70 rounded-lg text-[10px] text-amber-900 leading-snug">| &&
+                    |    <span class="font-bold mr-1"><i class="fas fa-comment-dots text-amber-600 mr-1"></i>Catatan:</span>| &&
+                    |{ lv_s1_esc_note }| &&
+                    |  </div>|.
+                ENDIF.
+
+                lv_s1_photos_html = lv_s1_photos_html && |</div>|.
+              ENDIF.
+
+              DATA: lv_s1_badge TYPE string,
+                    lv_s1_s2_ic TYPE string, lv_s1_s2_cl TYPE string, lv_s1_s2_ti TYPE string, lv_s1_s2_de TYPE string,
+                    lv_s1_s3_ic TYPE string, lv_s1_s3_cl TYPE string, lv_s1_s3_ti TYPE string, lv_s1_s3_de TYPE string.
+
+              IF lv_s1_gr_clean IS NOT INITIAL.
+                lv_s1_badge =
+                  |<span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border | &&
+                  |border-emerald-300 flex items-center gap-1 shadow-2xs">| &&
+                  |<i class="fas fa-check-double text-[9px]"></i>BARANG DITERIMA</span>|.
+                lv_s1_s2_ic = 'fa-check'. lv_s1_s2_cl = 'bg-emerald-500 text-white shadow-xs'.
+                lv_s1_s2_ti = 'PO Diterbitkan ke Vendor'.
+                lv_s1_s2_de = |PO #{ lv_s1_po_clean } &bull; { lv_s1_po_vend }|.
+                lv_s1_s3_ic = 'fa-box-open'. lv_s1_s3_cl = 'bg-emerald-500 text-white shadow-xs'.
+                lv_s1_s3_ti = 'Barang Diterima di Gudang (GR)'.
+                lv_s1_s3_de = |MatDoc #{ lv_s1_gr_clean } (Mvt { lv_s1_gr_bwart }) &bull; Tgl: { lv_s1_gr_disp }|.
+
+              ELSEIF lv_s1_ebeln IS NOT INITIAL.
+                lv_s1_badge =
+                  |<span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-blue-100 text-blue-800 border | &&
+                  |border-blue-300 flex items-center gap-1 shadow-2xs">| &&
+                  |<i class="fas fa-file-contract text-[9px]"></i>PO DITERBITKAN</span>|.
+                lv_s1_s2_ic = 'fa-check'. lv_s1_s2_cl = 'bg-emerald-500 text-white shadow-xs'.
+                lv_s1_s2_ti = 'PO Diterbitkan ke Vendor'.
+                lv_s1_s2_de = |PO #{ lv_s1_po_clean } &bull; { lv_s1_po_vend }|.
+                lv_s1_s3_ic = 'fa-truck-fast'. lv_s1_s3_cl = 'bg-blue-500 text-white shadow-xs animate-pulse'.
+                lv_s1_s3_ti = 'Menunggu Pengiriman / GR'.
+                lv_s1_s3_de = 'PO terbit, menunggu fisik barang tiba di gudang.'.
+
+              ELSE.
+                lv_s1_badge =
+                  |<span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border | &&
+                  |border-amber-300 flex items-center gap-1 shadow-2xs">| &&
+                  |<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>MENUNGGU PO</span>|.
+                lv_s1_s2_ic = 'fa-hourglass-half'. lv_s1_s2_cl = 'bg-amber-500 text-white shadow-xs animate-pulse'.
+                lv_s1_s2_ti = 'Menunggu Pembuatan PO'.
+                lv_s1_s2_de = 'PR dalam review / proses penawaran oleh Purchasing.'.
+                lv_s1_s3_ic = 'fa-clock'. lv_s1_s3_cl = 'bg-slate-200 text-slate-400'.
+                lv_s1_s3_ti = 'Penerimaan Barang di Gudang'.
+                lv_s1_s3_de = 'Menunggu penerbitan PO terlebih dahulu.'.
+              ENDIF.
+
+              DATA: lv_s1_esc_mat TYPE string.
+              lv_s1_esc_mat = lv_s1_txz01.
+              REPLACE ALL OCCURRENCES OF `'` IN lv_s1_esc_mat WITH `&#39;`.
+              REPLACE ALL OCCURRENCES OF `"` IN lv_s1_esc_mat WITH `&quot;`.
+              CONDENSE lv_s1_esc_mat.
+
+              DATA: lv_s1_po_box TYPE string.
+              IF lv_s1_po_clean IS NOT INITIAL.
+                lv_s1_po_box =
+                  |<div class="p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl mb-3">| &&
+                  |  <div class="flex items-center justify-between text-xs font-bold text-blue-900 mb-1">| &&
+                  |    <span><i class="fas fa-file-contract text-blue-600 mr-1.5"></i>PO #{ lv_s1_po_clean }</span>| &&
+                  |    <span class="text-[11px] font-mono text-blue-700">{ lv_s1_po_disp }</span>| &&
+                  |  </div>| &&
+                  |  <p class="text-[11px] font-semibold text-slate-700 truncate">| &&
+                  |    <i class="fas fa-building text-slate-400 mr-1 text-[10px]"></i>{ lv_s1_po_vend }| &&
+                  |  </p>| &&
+                  |</div>|.
+              ENDIF.
+
+              lv_pr_card_html =
+                |<div class="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden flex flex-col h-full">| &&
+                |  <div class="h-1.5 w-full bg-gradient-to-r from-amber-500 via-teal-500 to-blue-500"></div>| &&
+                |  <div class="p-5 flex-1 flex flex-col justify-between space-y-4">| &&
+                |    <div>| &&
+                |      <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-3 flex-wrap">| &&
+                |        <div class="flex items-center gap-2">| &&
+                |          <div class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center text-sm shadow-xs">| &&
+                |            <i class="fas fa-cart-shopping"></i>| &&
+                |          </div>| &&
+                |          <div>| &&
+                |            <h4 class="text-xs font-black text-slate-800 uppercase tracking-wide">Detail PR & Pengadaan</h4>| &&
+                |            <p class="text-[10px] text-slate-500 font-medium">Tracking Status Spare Part</p>| &&
+                |          </div>| &&
+                |        </div>| &&
+                |        { lv_s1_badge }| &&
+                |      </div>| &&
+                |      <div class="p-3.5 bg-slate-50 border border-slate-200/70 rounded-xl mb-3">| &&
+                |        <div class="flex items-start justify-between gap-2 mb-1.5">| &&
+                |          <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-white border border-slate-200 | &&
+                |text-blue-700 font-mono">PR #{ lv_s1_pr_clean }</span>| &&
+                |          <span class="text-[11px] font-black text-slate-800 bg-amber-100/70 text-amber-900 border | &&
+                |border-amber-200/80 px-2 py-0.5 rounded-md">{ lv_s1_qty_str } { lv_s1_meins }</span>| &&
+                |        </div>| &&
+                |        <h5 class="text-xs font-black text-slate-800 leading-snug mb-1.5">{ lv_s1_esc_mat }</h5>| &&
+                |        <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1.5 border-t | &&
+                |border-slate-200/60 flex-wrap gap-1">| &&
+                |          <span><i class="far fa-calendar mr-1 text-slate-400"></i>Tgl PR: <strong>{ lv_s1_pr_dt }</strong></span>| &&
+                |          <span class="text-slate-400 font-medium font-mono">Item #{ lv_s1_pr_item }</span>| &&
+                |        </div>| &&
+                |        { lv_s1_photos_html }| &&
+                |      </div>| &&
+                |      { lv_s1_po_box }| &&
+                |      <div class="relative pl-5 border-l-2 border-slate-200 space-y-4 ml-3 my-2">| &&
+                |        <div class="relative">| &&
+                |          <div class="absolute -left-[27px] w-5 h-5 rounded-full flex items-center justify-center | &&
+                |text-[9px] bg-emerald-500 text-white shadow-xs">| &&
+                |            <i class="fas fa-check"></i>| &&
+                |          </div>| &&
+                |          <div>| &&
+                |            <div class="flex items-center justify-between">| &&
+                |              <p class="text-xs font-extrabold text-slate-800">1. PR Diajukan</p>| &&
+                |              <span class="text-[10px] font-bold text-slate-400">{ lv_s1_pr_dt }</span>| &&
+                |            </div>| &&
+                |            <p class="text-[11px] text-slate-600 mt-0.5">PR #{ lv_s1_pr_clean } diajukan untuk kebutuhan spare part ini.</p>| &&
+                |          </div>| &&
+                |        </div>| &&
+                |        <div class="relative">| &&
+                |          <div class="absolute -left-[27px] w-5 h-5 rounded-full flex items-center justify-center | &&
+                |text-[9px] { lv_s1_s2_cl }">| &&
+                |            <i class="fas { lv_s1_s2_ic }"></i>| &&
+                |          </div>| &&
+                |          <div>| &&
+                |            <div class="flex items-center justify-between">| &&
+                |              <p class="text-xs font-extrabold text-slate-800">2. { lv_s1_s2_ti }</p>| &&
+                |              <span class="text-[10px] font-bold text-slate-400">{ lv_s1_po_disp }</span>| &&
+                |            </div>| &&
+                |            <p class="text-[11px] text-slate-600 mt-0.5">{ lv_s1_s2_de }</p>| &&
+                |          </div>| &&
+                |        </div>| &&
+                |        <div class="relative">| &&
+                |          <div class="absolute -left-[27px] w-5 h-5 rounded-full flex items-center justify-center | &&
+                |text-[9px] { lv_s1_s3_cl }">| &&
+                |            <i class="fas { lv_s1_s3_ic }"></i>| &&
+                |          </div>| &&
+                |          <div>| &&
+                |            <div class="flex items-center justify-between">| &&
+                |              <p class="text-xs font-extrabold text-slate-800">3. { lv_s1_s3_ti }</p>| &&
+                |              <span class="text-[10px] font-bold text-slate-400">{ lv_s1_gr_disp }</span>| &&
+                |            </div>| &&
+                |            <p class="text-[11px] text-slate-600 mt-0.5">{ lv_s1_s3_de }</p>| &&
+                |          </div>| &&
+                |        </div>| &&
+                |      </div>| &&
+                |    </div>| &&
+                |  </div>| &&
+                |</div>|.
+
+            ELSE.
+              " =======================================================
+              " KONDISI 2: WO DENGAN BANYAK ITEM PR (MISAL 5 ATAU 20 ITEM)
+              " =======================================================
+              DATA: lv_cnt_gr_m TYPE i,
+                    lv_cnt_po_m TYPE i,
+                    lv_cnt_pr_m TYPE i,
+                    lv_cards_m  TYPE string,
+                    lv_item_num TYPE i.
+
+              CLEAR: lv_cnt_gr_m, lv_cnt_po_m, lv_cnt_pr_m, lv_cards_m, lv_item_num.
+
+              LOOP AT lt_m_pr_comp INTO ls_m_pr_comp.
+                lv_item_num = lv_item_num + 1.
+
+                DATA: lv_it_banfn_c TYPE string,
+                      lv_it_bnfpo_c TYPE string.
+                lv_it_banfn_c = ls_m_pr_comp-banfn.
+                SHIFT lv_it_banfn_c LEFT DELETING LEADING '0'.
+
+                lv_it_bnfpo_c = ls_m_pr_comp-bnfpo.
+                SHIFT lv_it_bnfpo_c LEFT DELETING LEADING '0'.
+
+                READ TABLE lt_m_eban_dt INTO ls_m_eban_dt
+                  WITH KEY banfn = ls_m_pr_comp-banfn bnfpo = ls_m_pr_comp-bnfpo BINARY SEARCH.
+
+                DATA: lv_it_txz01 TYPE eban-txz01,
+                      lv_it_menge TYPE eban-menge,
+                      lv_it_meins TYPE eban-meins,
+                      lv_it_badat TYPE eban-badat,
+                      lv_it_ebeln TYPE eban-ebeln.
+                CLEAR: lv_it_txz01, lv_it_menge, lv_it_meins, lv_it_badat, lv_it_ebeln.
+
+                IF sy-subrc = 0.
+                  lv_it_txz01 = ls_m_eban_dt-txz01.
+                  lv_it_menge = ls_m_eban_dt-menge.
+                  lv_it_meins = ls_m_eban_dt-meins.
+                  lv_it_badat = ls_m_eban_dt-badat.
+                  lv_it_ebeln = ls_m_eban_dt-ebeln.
+                ENDIF.
+
+                IF lv_it_txz01 IS INITIAL. lv_it_txz01 = ls_m_pr_comp-potx1. ENDIF.
+                IF lv_it_menge <= 0. lv_it_menge = ls_m_pr_comp-bdmng. ENDIF.
+                IF lv_it_meins IS INITIAL. lv_it_meins = ls_m_pr_comp-meins. ENDIF.
+
+                DATA: lv_it_qty_str TYPE string.
+                lv_it_qty_str = lv_it_menge. CONDENSE lv_it_qty_str NO-GAPS.
+                IF lv_it_qty_str CS '.' OR lv_it_qty_str CS ','.
+                  SHIFT lv_it_qty_str RIGHT DELETING TRAILING '0'.
+                  SHIFT lv_it_qty_str RIGHT DELETING TRAILING '.'.
+                  SHIFT lv_it_qty_str RIGHT DELETING TRAILING ','.
+                  CONDENSE lv_it_qty_str NO-GAPS.
+                ENDIF.
+
+                CALL FUNCTION 'CONVERSION_EXIT_CUNIT_OUTPUT'
+                  EXPORTING input  = lv_it_meins
+                  IMPORTING output = lv_it_meins
+                  EXCEPTIONS OTHERS = 1.
+
+                DATA: lv_it_pr_dt TYPE string.
+                IF lv_it_badat IS NOT INITIAL AND lv_it_badat <> '00000000'.
+                  lv_it_pr_dt = |{ lv_it_badat+6(2) }.{ lv_it_badat+4(2) }.{ lv_it_badat(4) }|.
+                ELSE.
+                  lv_it_pr_dt = '-'.
+                ENDIF.
+
+                " PO & Vendor
+                DATA: lv_it_po_c    TYPE string,
+                      lv_it_po_disp TYPE string,
+                      lv_it_po_vend TYPE string.
+                CLEAR: lv_it_po_c, lv_it_po_disp, lv_it_po_vend.
+
+                IF lv_it_ebeln IS NOT INITIAL.
+                  lv_it_po_c = lv_it_ebeln.
+                  SHIFT lv_it_po_c LEFT DELETING LEADING '0'.
+
+                  READ TABLE lt_m_ekko_dt INTO ls_m_ekko_dt
+                    WITH KEY ebeln = lv_it_ebeln BINARY SEARCH.
+                  IF sy-subrc = 0.
+                    IF ls_m_ekko_dt-aedat IS NOT INITIAL AND ls_m_ekko_dt-aedat <> '00000000'.
+                      lv_it_po_disp = |{ ls_m_ekko_dt-aedat+6(2) }.{ ls_m_ekko_dt-aedat+4(2) }.{ ls_m_ekko_dt-aedat(4) }|.
+                    ELSE.
+                      lv_it_po_disp = '-'.
+                    ENDIF.
+                    READ TABLE lt_m_lfa1_dt INTO ls_m_lfa1_dt
+                      WITH KEY lifnr = ls_m_ekko_dt-lifnr BINARY SEARCH.
+                    IF sy-subrc = 0.
+                      lv_it_po_vend = ls_m_lfa1_dt-name1.
+                    ELSE.
+                      lv_it_po_vend = ls_m_ekko_dt-lifnr.
+                      SHIFT lv_it_po_vend LEFT DELETING LEADING '0'.
+                    ENDIF.
+                  ENDIF.
+                ENDIF.
+
+                " GR MatDoc
+                DATA: lv_it_gr_c     TYPE string,
+                      lv_it_gr_disp  TYPE string,
+                      lv_it_gr_bwart TYPE ekbe-bwart.
+                CLEAR: lv_it_gr_c, lv_it_gr_disp, lv_it_gr_bwart.
+
+                IF lv_it_ebeln IS NOT INITIAL.
+                  READ TABLE lt_m_ekbe_dt INTO ls_m_ekbe_dt
+                    WITH KEY ebeln = lv_it_ebeln BINARY SEARCH.
+                  IF sy-subrc = 0.
+                    lv_it_gr_c = ls_m_ekbe_dt-belnr.
+                    SHIFT lv_it_gr_c LEFT DELETING LEADING '0'.
+                    lv_it_gr_bwart = ls_m_ekbe_dt-bwart.
+                    IF ls_m_ekbe_dt-budat IS NOT INITIAL AND ls_m_ekbe_dt-budat <> '00000000'.
+                      lv_it_gr_disp = |{ ls_m_ekbe_dt-budat+6(2) }.{ ls_m_ekbe_dt-budat+4(2) }.{ ls_m_ekbe_dt-budat(4) }|.
+                    ELSE.
+                      lv_it_gr_disp = '-'.
+                    ENDIF.
+                  ENDIF.
+                ENDIF.
+
+                " Status badge & Counter
+                DATA: lv_it_badge   TYPE string,
+                      lv_it_proc_bx TYPE string.
+
+                IF lv_it_gr_c IS NOT INITIAL.
+                  lv_cnt_gr_m = lv_cnt_gr_m + 1.
+                  lv_it_badge =
+                    |<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border | &&
+                    |border-emerald-300 flex items-center gap-1 shadow-2xs">| &&
+                    |<i class="fas fa-check-double text-[9px]"></i>BARANG DITERIMA</span>|.
+
+                  lv_it_proc_bx =
+                    |<div class="text-[10px] text-emerald-800 bg-emerald-50/70 border border-emerald-200/60 | &&
+                    |rounded-lg p-2 flex items-center justify-between flex-wrap gap-1">| &&
+                    |  <span><i class="fas fa-box-open mr-1 text-emerald-600"></i>MatDoc: <strong>#{ lv_it_gr_c }</strong> | &&
+                    |(Mvt { lv_it_gr_bwart })</span>| &&
+                    |  <span><i class="far fa-calendar-check mr-1 text-emerald-600"></i>Tgl: <strong>{ lv_it_gr_disp }</strong></span>| &&
+                    |</div>|.
+
+                ELSEIF lv_it_ebeln IS NOT INITIAL.
+                  lv_cnt_po_m = lv_cnt_po_m + 1.
+                  lv_it_badge =
+                    |<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-800 border | &&
+                    |border-blue-300 flex items-center gap-1 shadow-2xs">| &&
+                    |<i class="fas fa-file-contract text-[9px]"></i>PO DITERBITKAN</span>|.
+
+                  lv_it_proc_bx =
+                    |<div class="text-[10px] text-blue-800 bg-blue-50/70 border border-blue-200/60 rounded-lg | &&
+                    |p-2 flex items-center justify-between flex-wrap gap-1">| &&
+                    |  <span class="truncate max-w-[200px]"><i class="fas fa-file-contract mr-1 text-blue-600"></i>PO: | &&
+                    |<strong>#{ lv_it_po_c }</strong> &bull; { lv_it_po_vend }</span>| &&
+                    |  <span><i class="far fa-calendar-alt mr-1 text-blue-600"></i>Tgl: <strong>{ lv_it_po_disp }</strong></span>| &&
+                    |</div>|.
+
+                ELSE.
+                  lv_cnt_pr_m = lv_cnt_pr_m + 1.
+                  lv_it_badge =
+                    |<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border | &&
+                    |border-amber-300 flex items-center gap-1 shadow-2xs">| &&
+                    |<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse mr-0.5"></span>MENUNGGU PO</span>|.
+
+                  lv_it_proc_bx =
+                    |<div class="text-[10px] text-slate-500 bg-slate-100/70 border border-slate-200/60 rounded-lg | &&
+                    |p-1.5 flex items-center justify-between flex-wrap gap-1">| &&
+                    |  <span><i class="far fa-calendar mr-1 text-slate-400"></i>Tgl PR: <strong>{ lv_it_pr_dt }</strong></span>| &&
+                    |  <span class="text-amber-700 font-semibold"><i class="fas fa-hourglass-half mr-1 text-amber-500"></i>| &&
+                    |Review Purchasing</span>| &&
+                    |</div>|.
+                ENDIF.
+
+                DATA: lv_it_esc_mat TYPE string.
+                lv_it_esc_mat = lv_it_txz01.
+                REPLACE ALL OCCURRENCES OF `'` IN lv_it_esc_mat WITH `&#39;`.
+                REPLACE ALL OCCURRENCES OF `"` IN lv_it_esc_mat WITH `&quot;`.
+                CONDENSE lv_it_esc_mat.
+
+                DATA: lv_it_num_str TYPE string.
+                lv_it_num_str = lv_item_num. CONDENSE lv_it_num_str NO-GAPS.
+
+                lv_cards_m = lv_cards_m &&
+                  |<div class="p-3.5 bg-slate-50 hover:bg-slate-100/80 border border-slate-200/80 rounded-xl | &&
+                  |transition-all shadow-2xs">| &&
+                  |  <div class="flex items-start justify-between gap-2 mb-1.5 flex-wrap">| &&
+                  |    <div class="flex items-center gap-1.5 flex-wrap">| &&
+                  |      <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-200 text-slate-700 | &&
+                  |font-mono">Item #{ lv_it_num_str }</span>| &&
+                  |      <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-blue-50 border border-blue-200 | &&
+                  |text-blue-700 font-mono">PR #{ lv_it_banfn_c } <span class="text-blue-400 font-normal">/ { lv_it_bnfpo_c }</span></span>| &&
+                  |    </div>| &&
+                  |    { lv_it_badge }| &&
+                  |  </div>| &&
+                  |  <div class="flex items-start justify-between gap-2 my-1.5">| &&
+                  |    <h5 class="text-xs font-bold text-slate-900 leading-snug">{ lv_it_esc_mat }</h5>| &&
+                  |    <span class="text-[11px] font-black text-amber-900 bg-amber-100/80 border border-amber-200/80 | &&
+                  |px-2 py-0.5 rounded-md shrink-0 whitespace-nowrap">{ lv_it_qty_str } { lv_it_meins }</span>| &&
+                  |  </div>| &&
+                  |  { lv_it_proc_bx }| &&
+                  |</div>|.
+              ENDLOOP.
+
+              DATA: lv_it_tot_str TYPE string,
+                    lv_c_gr_str   TYPE string,
+                    lv_c_po_str   TYPE string,
+                    lv_c_pr_str   TYPE string.
+              lv_it_tot_str = lv_items_cnt. CONDENSE lv_it_tot_str NO-GAPS.
+              lv_c_gr_str   = lv_cnt_gr_m.  CONDENSE lv_c_gr_str NO-GAPS.
+              lv_c_po_str   = lv_cnt_po_m.  CONDENSE lv_c_po_str NO-GAPS.
+              lv_c_pr_str   = lv_cnt_pr_m.  CONDENSE lv_c_pr_str NO-GAPS.
+
+              DATA: lv_hdr_pills TYPE string.
+              CLEAR lv_hdr_pills.
+              IF lv_cnt_gr_m > 0.
+                lv_hdr_pills = lv_hdr_pills &&
+                  |<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border | &&
+                  |border-emerald-300 flex items-center gap-1 shadow-2xs">| &&
+                  |<i class="fas fa-check-double text-[9px]"></i>{ lv_c_gr_str } Tiba</span>|.
+              ENDIF.
+              IF lv_cnt_po_m > 0.
+                lv_hdr_pills = lv_hdr_pills &&
+                  |<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-800 border | &&
+                  |border-blue-300 flex items-center gap-1 shadow-2xs">| &&
+                  |<i class="fas fa-file-contract text-[9px]"></i>{ lv_c_po_str } PO</span>|.
+              ENDIF.
+              IF lv_cnt_pr_m > 0.
+                lv_hdr_pills = lv_hdr_pills &&
+                  |<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border | &&
+                  |border-amber-300 flex items-center gap-1 shadow-2xs">| &&
+                  |<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse mr-0.5"></span>{ lv_c_pr_str } Tunggu PO</span>|.
+              ENDIF.
+
+              lv_pr_card_html =
+                |<div class="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden flex flex-col h-full">| &&
+                |  <div class="h-1.5 w-full bg-gradient-to-r from-amber-500 via-teal-500 to-blue-500"></div>| &&
+                |  <div class="p-5 flex-1 flex flex-col">| &&
+                |    <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-3 flex-wrap">| &&
+                |      <div class="flex items-center gap-2">| &&
+                |        <div class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center text-sm shadow-xs">| &&
+                |          <i class="fas fa-cart-shopping"></i>| &&
+                |        </div>| &&
+                |        <div>| &&
+                |          <h4 class="text-xs font-black text-slate-800 uppercase tracking-wide">Detail PR & Pengadaan</h4>| &&
+                |          <p class="text-[10px] text-slate-500 font-medium">Tracking Spare Part ({ lv_it_tot_str } Item)</p>| &&
+                |        </div>| &&
+                |      </div>| &&
+                |      <div class="flex items-center gap-1 flex-wrap">| &&
+                |        { lv_hdr_pills }| &&
+                |      </div>| &&
+                |    </div>| &&
+                |    <div class="space-y-2.5 max-h-[580px] overflow-y-auto pr-1">| &&
+                |      { lv_cards_m }| &&
+                |    </div>| &&
+                |  </div>| &&
+                |</div>|.
+
+            ENDIF.
+          ENDIF.
+        %>
+
+        <div class="p-3 sm:p-6 md:p-8 pb-24 max-w-full overflow-x-hidden">
+            <div class="bg-white rounded-xl shadow-xs sm:shadow-sm border border-slate-200 overflow-hidden relative max-w-6xl mx-auto">
+                <div class="h-1.5 w-full bg-blue-500"></div>
+                <div class="p-4 sm:p-6 md:p-8">
+
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-slate-100 pb-4 sm:pb-5 mb-5 sm:mb-6 gap-3 sm:gap-4">
+                        <div class="flex items-center gap-3 sm:gap-4">
+                            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                                <i class="fas fa-file-signature text-lg sm:text-xl"></i>
                             </div>
                             <div>
-                                <h2 class="text-xl font-bold text-slate-800 capitalize">Work Order Details</h2>
-                                <p class="text-slate-500 text-sm mt-0.5"><%= gv_ktext %></p>
+                                <h2 class="text-base sm:text-xl font-bold text-slate-800 capitalize">Work Order Details</h2>
+                                <p class="text-slate-500 text-xs sm:text-sm mt-0.5"><%= gv_ktext %></p>
                             </div>
                         </div>
 
-                        <div class="flex flex-col items-end gap-2">
-                            <div class="flex items-center gap-2 flex-wrap justify-end">
+                        <div class="flex flex-wrap sm:flex-col items-start sm:items-end gap-2 w-full sm:w-auto justify-between sm:justify-end">
+                            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                                 <% IF gv_qmnum IS NOT INITIAL. %>
-                                    <span class="bg-indigo-50 text-indigo-600 border border-indigo-200 px-3 py-1.5 rounded-full text-xs font-bold tracking-wide flex items-center gap-1.5 shadow-sm">
-                                        <i class="fas fa-bell"></i> <%= gv_qmnum %>
+                                    <span class="bg-indigo-50 text-indigo-600 border border-indigo-200 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full text-xs font-bold tracking-wide flex items-center gap-1 shadow-2xs">
+                                        <i class="fas fa-bell text-[10px]"></i> <%= gv_qmnum %>
                                     </span>
                                 <% ENDIF. %>
 
-                                <span class="bg-slate-100 text-slate-700 border border-slate-300 px-4 py-1.5 rounded-full text-sm font-bold tracking-wide shadow-sm">
+                                <span class="bg-slate-100 text-slate-700 border border-slate-300 px-3 py-1 sm:px-4 sm:py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide shadow-2xs">
                                     #<%= gv_aufnr %>
                                 </span>
                             </div>
 
-                            <div class="flex items-center gap-2 mt-1">
-                                <span class="bg-slate-50 text-slate-700 border border-slate-200 px-3 py-1 rounded-md text-[11px] font-extrabold shadow-sm">
+                            <div class="flex items-center gap-1.5 mt-0.5 sm:mt-1">
+                                <span class="bg-slate-50 text-slate-700 border border-slate-200 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-md text-[10px] sm:text-[11px] font-extrabold shadow-2xs">
                                     <i class="fas fa-microchip mr-1 text-slate-400"></i> <%= gv_status_sys %>
                                 </span>
                                 <% IF gv_status_user IS NOT INITIAL. %>
-                                <span class="bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-md text-[11px] font-extrabold shadow-sm">
+                                <span class="bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-md text-[10px] sm:text-[11px] font-extrabold shadow-2xs">
                                     <i class="fas fa-user-tag mr-1 text-amber-500"></i> <%= gv_status_user %>
                                 </span>
+                                <% ENDIF. %>
+                            </div>
+
+                            <div class="mt-2 w-full sm:w-auto">
+                                <% IF gv_status_sys = 'RELEASED' OR gv_status_sys = 'CRTD' OR gv_status_sys IS INITIAL. %>
+                                    <% IF lv_is_future_detail = 'X'. %>
+                                        <button type="button" disabled
+                                            class="w-full sm:w-auto justify-center bg-slate-100 border border-slate-300
+                                                   text-slate-400 px-3.5 py-2 rounded-lg text-xs font-bold shadow-2xs
+                                                   flex items-center gap-1.5 cursor-not-allowed opacity-75"
+                                            title="Terjadwal Mulai: <%= gv_start_date %> (Belum Waktunya)">
+                                            <i class="fas fa-lock"></i> Belum Dapat Dimulai
+                                        </button>
+                                    <% ELSEIF lv_detail_auart = 'Z004'. %>
+                                        <button type="button"
+                                            onclick="startWoDirect('<%= gv_aufnr %>', '<%= gv_pernr %>')"
+                                            class="w-full sm:w-auto justify-center bg-gradient-to-r from-emerald-600
+                                                   to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-4
+                                                   py-2 rounded-lg text-xs font-extrabold shadow-sm transition-all
+                                                   flex items-center gap-1.5 cursor-pointer hover:shadow active:scale-95">
+                                            <i class="fas fa-play"></i> Mulai Kerjakan
+                                        </button>
+                                    <% ELSE. %>
+                                        <button type="button"
+                                            onclick="openStartWoScanner('<%= gv_aufnr %>', '<%= gv_pernr %>', '<%= lv_eqktx %>', '<%= lv_invnr %>', '<%= gv_equipment %>', '<%= gv_lokasi %>')"
+                                            class="w-full sm:w-auto justify-center bg-gradient-to-r from-emerald-600
+                                                   to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-4
+                                                   py-2 rounded-lg text-xs font-extrabold shadow-sm transition-all
+                                                   flex items-center gap-1.5 cursor-pointer hover:shadow active:scale-95 whitespace-nowrap">
+                                            <i class="fas fa-play"></i> Mulai Kerjakan (Scan Mesin)
+                                        </button>
+                                    <% ENDIF. %>
+                                <% ELSEIF gv_status_sys = 'IN PROGRESS'. %>
+                                    <a href="mekanik_wo_process.htm?aufnr=<%= gv_aufnr %>&nik=<%= gv_pernr %>&action=selesai"
+                                       class="w-full sm:w-auto justify-center bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-lg text-xs font-extrabold shadow-sm transition-all flex items-center gap-1.5">
+                                        <% IF gv_wo_type_desc = 'Z002'. %>
+                                            <i class="fas fa-clipboard-check"></i> Lembar Kerja / Checklist SOP
+                                        <% ELSE. %>
+                                            <i class="fas fa-tools"></i> Proses / Selesaikan Perbaikan
+                                        <% ENDIF. %>
+                                    </a>
+                                <% ELSEIF gv_status_sys = 'ON HOLD'. %>
+                                    <a href="mekanik_wo_process.htm?aufnr=<%= gv_aufnr %>&nik=<%= gv_pernr %>&action=hold"
+                                       class="w-full sm:w-auto justify-center bg-amber-500 hover:bg-amber-600 text-white px-3.5 py-2 rounded-lg text-xs font-extrabold shadow-sm transition-all flex items-center gap-1.5">
+                                        <i class="fas fa-pause-circle"></i> On Hold (Buka Detail)
+                                    </a>
                                 <% ENDIF. %>
                             </div>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-                        <div class="flex flex-col gap-5 lg:col-span-1">
-                            <div>
-                                <label class="block text-sm font-bold text-slate-700 mb-2">Equipment Asset</label>
-                                <div class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 flex flex-col justify-center min-h-[46px] shadow-sm">
-                                    <% IF lv_invnr IS NOT INITIAL. %>
-                                        <span class="font-extrabold text-slate-900 text-[13px] whitespace-normal leading-tight"><%= lv_eqktx %></span>
-                                        <div class="flex items-center gap-1.5 mt-1 text-slate-500">
-                                            <i class="fas fa-barcode text-[10px]"></i>
-                                            <span class="font-bold uppercase text-[11px] tracking-wider"><%= lv_invnr %></span>
-                                        </div>
-                                    <% ELSEIF gv_equipment IS NOT INITIAL. %>
-                                        <span class="font-extrabold text-slate-900 text-[13px] whitespace-normal leading-tight"><%= lv_eqktx %></span>
-                                        <div class="flex items-center gap-1.5 mt-1 text-slate-500">
-                                            <i class="fas fa-cog text-[10px]"></i>
-                                            <span class="font-bold uppercase text-[11px] tracking-wider"><%= gv_equipment %></span>
-                                        </div>
-                                    <% ELSE. %>
-                                        <span class="text-slate-400 text-sm font-bold">-</span>
-                                    <% ENDIF. %>
-                                </div>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-bold text-slate-700 mb-2">Functional Location</label>
-                                <div class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 flex items-center min-h-[46px] shadow-sm">
-                                    <span class="font-extrabold text-slate-900 text-sm"><%= COND string( WHEN gv_lokasi IS NOT INITIAL THEN gv_lokasi ELSE '-' ) %></span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="flex flex-col gap-5 lg:col-span-1">
-                            <div>
-                                <label class="block text-sm font-bold text-slate-700 mb-2">Plant / Work Center</label>
-                                <div class="flex gap-2">
-                                    <div class="px-4 py-2.5 rounded-lg border border-slate-300 bg-blue-50 text-blue-700 flex items-center shadow-sm shrink-0">
-                                        <span class="font-extrabold text-sm"><%= gv_plant %></span>
-                                    </div>
-                                    <div class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 flex items-center shadow-sm">
-                                        <span class="font-extrabold text-slate-900 text-sm"><%= gv_work_center %></span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-bold text-slate-700 mb-2">Planner Group</label>
-                                <div class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 flex items-center min-h-[46px] shadow-sm">
-                                    <span class="font-extrabold text-slate-900 text-sm"><%= gv_planner_grp %></span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="flex flex-col gap-5 lg:col-span-1">
-                            <div>
-                                <label class="block text-sm font-bold text-slate-700 mb-2">Priority Level</label>
-                                <div class="w-full px-4 py-2.5 rounded-lg border border-rose-200 bg-rose-50 flex items-center min-h-[46px] shadow-sm">
-                                    <span class="font-extrabold text-rose-700 text-sm"><%= gv_priority %></span>
-                                </div>
-                            </div>
+                    <% IF lv_has_pr = 'X'. %>
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+                        <!-- LEFT COLUMN: WORK ORDER INFORMATION & CREW -->
+                        <div class="lg:col-span-6 space-y-4">
                             <div class="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-2">Start Date</label>
-                                    <div class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-slate-100 flex items-center shadow-sm">
-                                        <span class="font-extrabold text-slate-900 text-xs"><%= gv_start_date %></span>
+                                <!-- Equipment Asset -->
+                                <div class="col-span-2">
+                                    <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Equipment Asset</label>
+                                    <div class="w-full px-3 py-2 sm:px-4 sm:py-2.5 rounded-lg border border-slate-200 bg-slate-50 flex flex-col justify-center min-h-[44px] shadow-2xs">
+                                        <% IF lv_invnr IS NOT INITIAL. %>
+                                            <span class="font-extrabold text-slate-900 text-xs sm:text-[13px] whitespace-normal leading-tight"><%= lv_eqktx %></span>
+                                            <div class="flex items-center gap-1.5 mt-0.5 text-slate-500">
+                                                <i class="fas fa-barcode text-[10px] text-slate-400"></i>
+                                                <span class="font-bold uppercase text-[10px] sm:text-[11px] tracking-wider text-slate-600"><%= lv_invnr %></span>
+                                            </div>
+                                        <% ELSEIF gv_equipment IS NOT INITIAL. %>
+                                            <span class="font-extrabold text-slate-900 text-xs sm:text-[13px] whitespace-normal leading-tight"><%= lv_eqktx %></span>
+                                            <div class="flex items-center gap-1.5 mt-0.5 text-slate-500">
+                                                <i class="fas fa-cog text-[10px] text-slate-400"></i>
+                                                <span class="font-bold uppercase text-[10px] sm:text-[11px] tracking-wider text-slate-600"><%= gv_equipment %></span>
+                                            </div>
+                                        <% ELSE. %>
+                                            <span class="text-slate-400 text-xs font-bold">-</span>
+                                        <% ENDIF. %>
                                     </div>
                                 </div>
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-2">Target Completion</label>
-                                    <div class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-slate-100 flex items-center shadow-sm">
-                                        <span class="font-extrabold text-slate-900 text-xs"><%= gv_end_date %></span>
+
+                                <!-- Functional Location -->
+                                <div class="col-span-2">
+                                    <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Functional Location</label>
+                                    <div class="w-full px-3 py-2 sm:px-4 sm:py-2.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center min-h-[44px] shadow-2xs">
+                                        <span class="font-extrabold text-slate-900 text-xs sm:text-sm truncate"><%= COND string( WHEN gv_lokasi IS NOT INITIAL THEN gv_lokasi ELSE '-' ) %></span>
                                     </div>
                                 </div>
+
+                                <!-- Plant & Work Center -->
+                                <div class="col-span-2">
+                                    <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Plant / Work Center</label>
+                                    <div class="flex gap-2">
+                                        <div class="px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 flex items-center justify-center shadow-2xs shrink-0 font-extrabold text-xs sm:text-sm">
+                                            <span><%= gv_plant %></span>
+                                        </div>
+                                        <div class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center shadow-2xs font-extrabold text-slate-900 text-xs sm:text-sm">
+                                            <span><%= gv_work_center %></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Planner Group -->
+                                <div>
+                                    <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Planner Group</label>
+                                    <div class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center min-h-[40px] shadow-2xs">
+                                        <span class="font-extrabold text-slate-800 text-xs sm:text-sm"><%= COND string( WHEN gv_planner_grp IS NOT INITIAL THEN gv_planner_grp ELSE '-' ) %></span>
+                                    </div>
+                                </div>
+
+                                <!-- Priority Level -->
+                                <div>
+                                    <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Priority Level</label>
+                                    <div class="w-full px-3 py-2 rounded-lg border border-amber-200 bg-amber-50/60 flex items-center min-h-[40px] shadow-2xs">
+                                        <span class="font-extrabold text-amber-800 text-xs sm:text-sm"><%= COND string( WHEN gv_priority IS NOT INITIAL THEN gv_priority ELSE 'Normal' ) %></span>
+                                    </div>
+                                </div>
+
+                                <!-- Start Date -->
+                                <div>
+                                    <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Start Date</label>
+                                    <div class="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center min-h-[40px] shadow-2xs">
+                                        <span class="font-extrabold text-slate-800 text-xs"><%= COND string( WHEN gv_start_date IS NOT INITIAL THEN gv_start_date ELSE '-' ) %></span>
+                                    </div>
+                                </div>
+
+                                <!-- Target Completion -->
+                                <div>
+                                    <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Target Completion</label>
+                                    <div class="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center min-h-[40px] shadow-2xs">
+                                        <span class="font-extrabold text-slate-800 text-xs"><%= COND string( WHEN gv_end_date IS NOT INITIAL THEN gv_end_date ELSE '-' ) %></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Assigned Work Center Crew -->
+                            <div class="p-3 sm:p-4 bg-blue-50/40 border border-blue-100 rounded-xl">
+                                <div class="text-[11px] sm:text-xs font-extrabold text-blue-950 mb-2 flex items-center justify-between flex-wrap gap-2">
+                                    <div class="flex items-center gap-1.5">
+                                        <i class="fas fa-users text-blue-600"></i>
+                                        <span>ASSIGNED WORK CENTER CREW (<%= COND string( WHEN gv_work_center IS NOT INITIAL THEN gv_work_center ELSE '-' ) %>)</span>
+                                    </div>
+                                    <span class="text-[10px] text-blue-600 font-bold font-mono">Duty PIC in green</span>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <%= gv_wc_members_html %>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- RIGHT COLUMN: DETAIL PR & PROCUREMENT TRACKING -->
+                        <div class="lg:col-span-6 flex flex-col">
+                            <%= lv_pr_card_html %>
+                        </div>
+                    </div>
+                    <% ELSE. %>
+                    <!-- ORIGINAL 3-COLUMN LAYOUT WHEN NO PR EXISTS -->
+                    <div class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5 mb-6">
+                        <!-- Equipment Asset -->
+                        <div class="col-span-2 lg:col-span-1">
+                            <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Equipment Asset</label>
+                            <div class="w-full px-3 py-2 sm:px-4 sm:py-2.5 rounded-lg border border-slate-200 bg-slate-50 flex flex-col justify-center min-h-[44px] shadow-2xs">
+                                <% IF lv_invnr IS NOT INITIAL. %>
+                                    <span class="font-extrabold text-slate-900 text-xs sm:text-[13px] whitespace-normal leading-tight"><%= lv_eqktx %></span>
+                                    <div class="flex items-center gap-1.5 mt-0.5 text-slate-500">
+                                        <i class="fas fa-barcode text-[10px] text-slate-400"></i>
+                                        <span class="font-bold uppercase text-[10px] sm:text-[11px] tracking-wider text-slate-600"><%= lv_invnr %></span>
+                                    </div>
+                                <% ELSEIF gv_equipment IS NOT INITIAL. %>
+                                    <span class="font-extrabold text-slate-900 text-xs sm:text-[13px] whitespace-normal leading-tight"><%= lv_eqktx %></span>
+                                    <div class="flex items-center gap-1.5 mt-0.5 text-slate-500">
+                                        <i class="fas fa-cog text-[10px] text-slate-400"></i>
+                                        <span class="font-bold uppercase text-[10px] sm:text-[11px] tracking-wider text-slate-600"><%= gv_equipment %></span>
+                                    </div>
+                                <% ELSE. %>
+                                    <span class="text-slate-400 text-xs font-bold">-</span>
+                                <% ENDIF. %>
+                            </div>
+                        </div>
+
+                        <!-- Functional Location -->
+                        <div class="col-span-2 lg:col-span-1">
+                            <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Functional Location</label>
+                            <div class="w-full px-3 py-2 sm:px-4 sm:py-2.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center min-h-[44px] shadow-2xs">
+                                <span class="font-extrabold text-slate-900 text-xs sm:text-sm truncate"><%= COND string( WHEN gv_lokasi IS NOT INITIAL THEN gv_lokasi ELSE '-' ) %></span>
+                            </div>
+                        </div>
+
+                        <!-- Plant & Work Center -->
+                        <div class="col-span-2 lg:col-span-1">
+                            <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Plant / Work Center</label>
+                            <div class="flex gap-2">
+                                <div class="px-3 py-2 sm:px-4 sm:py-2.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 flex items-center justify-center shadow-2xs shrink-0 font-extrabold text-xs sm:text-sm">
+                                    <span><%= gv_plant %></span>
+                                </div>
+                                <div class="w-full px-3 py-2 sm:px-4 sm:py-2.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center shadow-2xs font-extrabold text-slate-900 text-xs sm:text-sm">
+                                    <span><%= gv_work_center %></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Planner Group -->
+                        <div>
+                            <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Planner Group</label>
+                            <div class="w-full px-3 py-2 sm:px-4 sm:py-2.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center min-h-[40px] shadow-2xs">
+                                <span class="font-extrabold text-slate-800 text-xs sm:text-sm"><%= COND string( WHEN gv_planner_grp IS NOT INITIAL THEN gv_planner_grp ELSE '-' ) %></span>
+                            </div>
+                        </div>
+
+                        <!-- Priority Level -->
+                        <div>
+                            <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Priority Level</label>
+                            <div class="w-full px-3 py-2 sm:px-4 sm:py-2.5 rounded-lg border border-amber-200 bg-amber-50/60 flex items-center min-h-[40px] shadow-2xs">
+                                <span class="font-extrabold text-amber-800 text-xs sm:text-sm"><%= COND string( WHEN gv_priority IS NOT INITIAL THEN gv_priority ELSE 'Normal' ) %></span>
+                            </div>
+                        </div>
+
+                        <!-- Start Date -->
+                        <div>
+                            <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Start Date</label>
+                            <div class="w-full px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center min-h-[40px] shadow-2xs">
+                                <span class="font-extrabold text-slate-800 text-xs"><%= COND string( WHEN gv_start_date IS NOT INITIAL THEN gv_start_date ELSE '-' ) %></span>
+                            </div>
+                        </div>
+
+                        <!-- Target Completion -->
+                        <div>
+                            <label class="block text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Target Completion</label>
+                            <div class="w-full px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center min-h-[40px] shadow-2xs">
+                                <span class="font-extrabold text-slate-800 text-xs"><%= COND string( WHEN gv_end_date IS NOT INITIAL THEN gv_end_date ELSE '-' ) %></span>
                             </div>
                         </div>
                     </div>
 
-                    <div class="mb-8 p-4 bg-blue-50/50 border border-blue-100 rounded-xl">
-                        <div class="text-xs font-extrabold text-blue-950 mb-2.5 flex items-center justify-between flex-wrap gap-2">
-                            <div class="flex items-center gap-2">
+                    <div class="mb-6 p-3 sm:p-4 bg-blue-50/40 border border-blue-100 rounded-xl">
+                        <div class="text-[11px] sm:text-xs font-extrabold text-blue-950 mb-2 flex items-center justify-between flex-wrap gap-2">
+                            <div class="flex items-center gap-1.5">
                                 <i class="fas fa-users text-blue-600"></i>
                                 <span>ASSIGNED WORK CENTER CREW (<%= COND string( WHEN gv_work_center IS NOT INITIAL THEN gv_work_center ELSE '-' ) %>)</span>
                             </div>
@@ -185,6 +1082,7 @@ sy-langu. ENDIF. IF gv_pernr IS NOT INITIAL. SELECT SINGLE nama_karyawan FROM zu
                             <%= gv_wc_members_html %>
                         </div>
                     </div>
+                    <% ENDIF. %>
 
                     <%-- ============== HASIL PENGECEKAN PREVENTIVE ============== --%>
                     <% IF gv_proc_name IS NOT INITIAL. %>
@@ -277,7 +1175,10 @@ outline-none">
                                                     lt_ans_split TYPE TABLE OF string,
                                                     lv_opt_line  TYPE string,
                                                     lv_ans_line  TYPE string,
-                                                    lv_is_checked TYPE abap_bool.
+                                                    lv_is_checked TYPE abap_bool,
+                                                    lv_chk_box_cls TYPE string,
+                                                    lv_chk_txt_cls TYPE string,
+                                                    lv_rad_box_cls TYPE string.
 
                                               CLEAR: lt_opt_split, lt_ans_split.
                                               SPLIT ls_res-options AT ',' INTO TABLE lt_opt_split.
@@ -302,19 +1203,17 @@ outline-none">
                                                     %>
                                                     <% IF ls_res-task_type = 'checklist'. %>
                                                         <div class="flex items-start gap-2 text-sm">
-                                                            <div class="w-[18px] h-[18px] border-2 rounded flex items-center justify-center <%= COND string( WHEN lv_is_checked = abap_true THEN 'bg-green-500 border-green-500 text-white' ELSE
-'border-gray-300 bg-white' ) %>">
+                                                            <div class="w-[18px] h-[18px] border-2 rounded flex items-center justify-center <%= lv_chk_box_cls %>">
                                                                 <% IF lv_is_checked = abap_true. %><i class="fas fa-check text-[9px]"></i><% ENDIF. %>
                                                             </div>
-                                                            <span class="<%= COND string( WHEN lv_is_checked = abap_true THEN 'text-gray-900 font-semibold' ELSE 'text-gray-500' ) %>"><%= lv_opt_line %></span>
+                                                            <span class="<%= lv_chk_txt_cls %>"><%= lv_opt_line %></span>
                                                         </div>
                                                     <% ELSE. %>
                                                         <div class="flex items-start gap-2 text-sm">
-                                                            <div class="w-[18px] h-[18px] rounded-full border-2 flex items-center justify-center <%= COND string( WHEN lv_is_checked = abap_true THEN 'border-blue-500 bg-blue-50' ELSE
-                                                            'border-gray-300 bg-white' ) %>">
+                                                            <div class="w-[18px] h-[18px] rounded-full border-2 flex items-center justify-center <%= lv_rad_box_cls %>">
                                                                 <% IF lv_is_checked = abap_true. %><div class="w-[8px] h-[8px] rounded-full bg-blue-500"></div><% ENDIF. %>
                                                             </div>
-                                                            <span class="<%= COND string( WHEN lv_is_checked = abap_true THEN 'text-gray-900 font-semibold' ELSE 'text-gray-500' ) %>"><%= lv_opt_line %></span>
+                                                            <span class="<%= lv_chk_txt_cls %>"><%= lv_opt_line %></span>
                                                         </div>
                                                     <% ENDIF. %>
                                                 <% ENDLOOP. %>
@@ -373,8 +1272,11 @@ outline-none">
                                     <% ENDIF. %>
 
                                     <%-- ===== RENDER EKSTRA CATATAN & FOTO JIKA ADA ===== --%>
-                                    <% IF ( ls_res-note IS NOT INITIAL OR ls_res-photo_b64 IS NOT INITIAL OR ls_res-is_followup IS NOT INITIAL ) AND ls_res-answer_raw IS NOT INITIAL AND ls_res-task_type <> 'picture' AND ls_res-task_type <>
-                                    'picture_file' AND ls_res-task_type <> 'signature'. %>
+                                    <% IF ( ls_res-note IS NOT INITIAL OR ls_res-photo_b64 IS NOT INITIAL OR ls_res-is_followup IS NOT INITIAL )
+                                           AND ls_res-answer_raw IS NOT INITIAL
+                                           AND ls_res-task_type <> 'picture'
+                                           AND ls_res-task_type <> 'picture_file'
+                                           AND ls_res-task_type <> 'signature'. %>
                                         <div class="mt-3 bg-amber-50/60 border border-amber-100 rounded-lg p-3 space-y-2">
                                             <% IF ls_res-note IS NOT INITIAL. %>
                                                 <div class="text-xs text-amber-900 font-medium">
@@ -553,11 +1455,11 @@ group-hover:scale-110">
                                     <% ENDIF. %>
                                 </div>
 
-                                <form method="post" action="" class="bg-white border-t border-slate-200 p-3 m-0" onsubmit="return handleChatSubmit(event, this);">
+                                <form method="post" action="mekanik_wo_detail.htm?aufnr=<%= gv_aufnr %>" class="bg-white border-t border-slate-200 p-3 m-0" onsubmit="return handleChatSubmit(event, this);">
                                     <input type="hidden" name="aufnr" value="<%= gv_aufnr %>">
                                     <div class="flex items-center gap-2">
-                                        <input type="text" name="chat_msg" placeholder="Type updates or questions for Admin..." class="flex-1 px-4 py-2.5 rounded-full border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-blue-500
-focus:bg-white transition-colors" autocomplete="off" required>
+                                        <input type="text" name="chat_msg" placeholder="Type updates or questions for Admin..."
+                                       class="flex-1 min-w-0 px-4 py-2.5 rounded-full border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" autocomplete="off" required>
                                         <button type="submit" name="OnInputProcessing" value="send_chat" class="bg-blue-600 hover:bg-blue-700 text-white w-11 h-11 rounded-full flex items-center justify-center transition-transform hover:scale-105
 shrink-0 shadow-sm">
                                             <i class="fas fa-paper-plane -ml-1"></i>
@@ -568,10 +1470,71 @@ shrink-0 shadow-sm">
                         </div>
                     </div>
 
-                    <div class="flex justify-end pt-5 border-t border-slate-100 mt-8">
-                        <a href="mekanik_task_list.htm?nik=<%= gv_pernr %>" class="px-6 py-2.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-lg hover:bg-slate-50 transition-colors shadow-sm flex items-center gap-2 text-sm">
-                            <i class="fas fa-arrow-left"></i> Back
-                        </a>
+                    <div class="pt-5 border-t border-slate-200 mt-8 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 w-full sm:w-auto">
+                            <a href="mekanik_task_list.htm?nik=<%= gv_pernr %>"
+                               class="flex-1 sm:flex-initial px-4 py-2.5 bg-white border border-slate-300 text-slate-700
+                                      font-bold rounded-xl hover:bg-slate-50 transition-colors shadow-xs
+                                      flex items-center justify-center gap-2 text-xs sm:text-sm">
+                                <i class="fas fa-arrow-left"></i> Back
+                            </a>
+                            <% IF gv_status_sys <> 'COMPLETED' AND gv_status_sys <> 'TECO'. %>
+                                <button type="button" onclick="openHandoverModal()"
+                                        class="flex-1 sm:flex-initial px-4 py-2.5 bg-indigo-50 border border-indigo-200
+                                               text-indigo-700 font-bold rounded-xl hover:bg-indigo-100 transition-colors
+                                               shadow-xs flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer whitespace-nowrap">
+                                    <i class="fas fa-people-arrows text-indigo-600"></i> Oper Tugas
+                                </button>
+                            <% ENDIF. %>
+                        </div>
+
+                        <div class="w-full sm:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <% IF lv_is_future_detail = 'X'. %>
+                            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full">
+                                <span class="bg-amber-50 text-amber-700 border border-amber-200 px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-2xs cursor-default">
+                                    <i class="far fa-calendar-alt text-amber-500"></i> Terjadwal Mulai: <%= gv_start_date %> (Belum Waktunya)
+                                </span>
+                                <button type="button" disabled
+                                        class="bg-slate-100 border border-slate-300 text-slate-400 px-4 py-2.5
+                                               rounded-xl font-bold shadow-2xs flex items-center justify-center
+                                               gap-2 text-xs sm:text-sm cursor-not-allowed opacity-75">
+                                    <i class="fas fa-lock"></i> Belum Dapat Dimulai
+                                </button>
+                            </div>
+                        <% ELSEIF gv_status_sys = 'RELEASED' OR gv_status_sys = 'CRTD' OR gv_status_sys IS INITIAL. %>
+                            <% IF lv_detail_auart = 'Z004'. %>
+                                <button type="button"
+                                        onclick="startWoDirect('<%= gv_aufnr %>', '<%= gv_pernr %>')"
+                                        class="w-full sm:w-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700
+                                               text-white px-6 py-2.5 rounded-xl font-extrabold shadow-sm transition-all
+                                               flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer hover:shadow active:scale-95">
+                                    <i class="fas fa-play"></i> Mulai Kerjakan
+                                </button>
+                            <% ELSE. %>
+                                <button type="button"
+                                        onclick="openStartWoScanner('<%= gv_aufnr %>', '<%= gv_pernr %>', '<%= lv_eqktx %>', '<%= lv_invnr %>', '<%= gv_equipment %>', '<%= gv_lokasi %>')"
+                                        class="w-full sm:w-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700
+                                               text-white px-6 py-2.5 rounded-xl font-extrabold shadow-sm transition-all
+                                               flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer hover:shadow active:scale-95 whitespace-nowrap">
+                                    <i class="fas fa-play"></i> Mulai Kerjakan (Scan Mesin)
+                                </button>
+                            <% ENDIF. %>
+                        <% ELSEIF gv_status_sys = 'IN PROGRESS'. %>
+                            <a href="mekanik_wo_process.htm?aufnr=<%= gv_aufnr %>&nik=<%= gv_pernr %>&action=selesai"
+                               class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl font-extrabold shadow-sm transition-all flex items-center justify-center gap-2 text-xs sm:text-sm">
+                                <% IF gv_wo_type_desc = 'Z002'. %>
+                                    <i class="fas fa-clipboard-check"></i> Lembar Kerja / Checklist SOP <i class="fas fa-arrow-right text-xs"></i>
+                                <% ELSE. %>
+                                    <i class="fas fa-tools"></i> Proses / Selesaikan Perbaikan <i class="fas fa-arrow-right text-xs"></i>
+                                <% ENDIF. %>
+                            </a>
+                        <% ELSEIF gv_status_sys = 'ON HOLD'. %>
+                            <a href="mekanik_wo_process.htm?aufnr=<%= gv_aufnr %>&nik=<%= gv_pernr %>&action=hold"
+                               class="w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-white px-6 py-2.5 rounded-xl font-extrabold shadow-sm transition-all flex items-center justify-center gap-2 text-xs sm:text-sm">
+                                <i class="fas fa-pause-circle"></i> Buka Lembar Kerja (Hold) <i class="fas fa-arrow-right text-xs"></i>
+                            </a>
+                        <% ENDIF. %>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -582,6 +1545,56 @@ shrink-0 shadow-sm">
                 <i class="fas fa-times"></i>
             </button>
             <img id="fullPreviewImage" src="" class="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl animate-fade-in" onclick="event.stopPropagation()">
+        </div>
+
+        <!-- MODAL SCANNER BARCODE / QR MESIN UNTUK START WO -->
+        <div id="scanner-modal" class="fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4 animate-fade-in">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 flex flex-col max-h-[92vh]">
+                <!-- Modal Header -->
+                <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white p-4 sm:p-5 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-brand-500/20 text-brand-400 flex items-center justify-center border border-brand-500/30 text-lg">
+                            <i class="fas fa-qrcode"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-extrabold text-sm sm:text-base leading-tight">Pindai Barcode Mesin</h3>
+                            <p class="text-[11px] text-slate-300 mt-0.5">Scan stiker barcode di fisik mesin untuk verifikasi lokasi</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="stopScannerModal()" class="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer" title="Tutup">
+                        <i class="fas fa-times text-lg"></i>
+                    </button>
+                </div>
+
+                <!-- Target Machine Card -->
+                <div class="p-3.5 sm:p-4 bg-slate-50 border-b border-slate-200 text-xs">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Target Work Order</span>
+                        <span id="scanModalWo" class="font-extrabold text-brand-700 bg-brand-50 px-2 py-0.5 rounded border border-brand-200">#<%= gv_aufnr %></span>
+                    </div>
+                    <div class="font-black text-slate-800 text-sm truncate" id="scanModalEqName"><%= lv_eqktx %></div>
+                    <div class="flex items-center gap-2 mt-1 text-slate-500 text-[11px]">
+                        <span class="flex items-center gap-1 font-semibold">
+                            <i class="fas fa-barcode text-slate-400"></i> No. Asset / Barcode: <strong id="scanModalEqInv" class="text-slate-700"><%= COND string( WHEN lv_invnr IS NOT INITIAL THEN lv_invnr ELSE gv_equipment ) %></strong>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Scanner Camera Box -->
+                <div class="p-3.5 sm:p-4 flex-1 flex flex-col items-center justify-center bg-slate-900 relative min-h-[280px]">
+                    <div id="scanner-reader" class="w-full max-w-[320px] rounded-xl overflow-hidden border-2 border-dashed border-slate-600 bg-black"></div>
+                    <p class="text-slate-400 text-[11px] font-medium mt-3 text-center flex items-center gap-1.5">
+                        <i class="fas fa-camera text-brand-400"></i> Arahkan kamera ke barcode/QR pada mesin
+                    </p>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="p-3.5 sm:p-4 bg-white border-t border-slate-100 flex items-center justify-between gap-2">
+                    <button type="button" onclick="stopScannerModal()" class="w-full bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold py-2.5 px-4 rounded-xl transition-colors text-xs sm:text-sm cursor-pointer">
+                        Batalkan Pemindaian
+                    </button>
+                </div>
+            </div>
         </div>
 
     </main>
@@ -620,6 +1633,505 @@ shrink-0 shadow-sm">
 
             return true;
         };
+
+        // =========================================================================
+        // SCANNER BARCODE MESIN & START WORK ORDER CONTROLLER
+        // =========================================================================
+        var html5QrCodeScanner = null;
+        var currentScanWo      = '<%= gv_aufnr %>';
+        var currentScanNik     = '<%= gv_pernr %>';
+        var currentScanEq      = '<%= lv_eqktx %>';
+        var currentScanInv     = '<%= lv_invnr %>';
+        var currentScanEqunr   = '<%= gv_equipment %>';
+        var currentScanTplnr   = '<%= gv_lokasi %>';
+
+        function playScanBeep() {
+            try {
+                var AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) {
+                    var ctx = new AudioContext();
+                    var osc = ctx.createOscillator();
+                    var gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, ctx.currentTime);
+                    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.15);
+                }
+            } catch(e) {}
+            if (navigator.vibrate) {
+                try { navigator.vibrate([80, 40, 80]); } catch(e) {}
+            }
+        }
+
+        function openStartWoScanner(woNumber, nik, eqName, eqInv, eqEqunr, eqTplnr) {
+            var isFuture = '<%= lv_is_future_detail %>';
+            if (isFuture === 'X') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Belum Waktunya!',
+                    text: 'Work Order Preventive ini baru dijadwalkan pada tanggal <%= gv_start_date %>. Anda belum dapat memulainya sebelum tanggal tersebut.',
+                    confirmButtonColor: '#f59e0b',
+                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                });
+                return;
+            }
+
+            var orderType = '<%= lv_detail_auart %>';
+            if (orderType === 'Z004') {
+                startWoDirect(woNumber || currentScanWo, nik || currentScanNik);
+                return;
+            }
+
+            currentScanWo    = woNumber || currentScanWo;
+            currentScanNik   = nik || currentScanNik;
+            if (eqName)  currentScanEq    = eqName;
+            if (eqInv)   currentScanInv   = eqInv;
+            if (eqEqunr) currentScanEqunr = eqEqunr;
+            if (eqTplnr) currentScanTplnr = eqTplnr;
+
+            document.getElementById('scanModalWo').textContent = '#' + currentScanWo;
+            document.getElementById('scanModalEqName').textContent = currentScanEq || 'Mesin Terkait WO';
+            document.getElementById('scanModalEqInv').textContent = currentScanInv || currentScanEqunr || '-';
+
+            var modal = document.getElementById('scanner-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            if (html5QrCodeScanner) {
+                try { html5QrCodeScanner.stop(); } catch(e) {}
+            }
+
+            html5QrCodeScanner = new Html5Qrcode("scanner-reader");
+            html5QrCodeScanner.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                onBarcodeScanSuccess,
+                function(errorMessage) { /* scanning frame */ }
+            ).catch(function(err) {
+                console.error("Gagal membuka kamera:", err);
+                stopScannerModal();
+                Swal.fire('Kamera Tidak Dapat Diakses', 'Pastikan izin kamera browser telah diaktifkan.', 'warning');
+            });
+        }
+
+        function stopScannerModal() {
+            if (html5QrCodeScanner) {
+                html5QrCodeScanner.stop().then(function() {
+                    var modal = document.getElementById('scanner-modal');
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }).catch(function(err) {
+                    var modal = document.getElementById('scanner-modal');
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                });
+            } else {
+                var modal = document.getElementById('scanner-modal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function normalizeScanCode(val) {
+            if (!val) return '';
+            return String(val).toUpperCase().replace(/[^A-Z0-9]/g, '');
+        }
+
+        function onBarcodeScanSuccess(decodedText) {
+            playScanBeep();
+            stopScannerModal();
+
+            var cleanScan = decodedText ? decodedText.trim() : '';
+            var sNorm = normalizeScanCode(cleanScan);
+            var iNorm = normalizeScanCode(currentScanInv);
+            var eNorm = normalizeScanCode(currentScanEqunr);
+            var tNorm = normalizeScanCode(currentScanTplnr);
+
+            // Verifikasi kecocokan scan dengan asset mesin
+            var isMatch = false;
+            if (iNorm && (sNorm === iNorm || sNorm.indexOf(iNorm) !== -1)) {
+                isMatch = true;
+            }
+            if (!isMatch && eNorm) {
+                var sNoLead = sNorm.replace(/^0+/, '');
+                var eNoLead = eNorm.replace(/^0+/, '');
+                if (sNorm === eNorm || (sNoLead && eNoLead && sNoLead === eNoLead) || sNorm.indexOf(eNorm) !== -1 || (eNoLead.length >= 4 && sNorm.indexOf(eNoLead) !== -1)) {
+                    isMatch = true;
+                }
+            }
+            if (!isMatch && tNorm && (sNorm === tNorm || sNorm.indexOf(tNorm) !== -1)) {
+                isMatch = true;
+            }
+
+            // Jika mesin tidak punya master asset sama sekali di frontend, loloskan untuk validasi SAP
+            if (!iNorm && !eNorm && !tNorm) {
+                isMatch = true;
+            }
+
+            // JIKA TIDAK COCOK: TAMPILKAN POPUP ERROR
+            if (!isMatch) {
+                var expectedTarget = currentScanInv || currentScanEqunr || currentScanTplnr || 'Kode Asset / Barcode Mesin';
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Barcode Tidak Sesuai!',
+                    html: `
+                        <div class="text-left bg-rose-50 border border-rose-200 rounded-xl p-3.5 mb-3 text-xs">
+                            <div class="font-bold text-rose-500 uppercase text-[10px] tracking-wider mb-1">Hasil Scan (Salah)</div>
+                            <div class="font-black text-rose-800 text-sm flex items-center gap-1.5 mb-2 break-all">
+                                <i class="fas fa-times-circle text-rose-500 shrink-0"></i> ${cleanScan}
+                            </div>
+                            <div class="border-t border-rose-200 pt-2 text-slate-600 space-y-1">
+                                <div><strong>WO:</strong> #${currentScanWo}</div>
+                                <div><strong>Mesin Target:</strong> ${currentScanEq || '-'}</div>
+                                <div><strong>Kode Asset Target:</strong> <span class="font-mono font-black text-slate-800">${expectedTarget}</span></div>
+                            </div>
+                        </div>
+                        <p class="text-xs text-rose-700 font-bold mb-1">Mesin yang Anda scan tidak cocok dengan WO ini!</p>
+                        <p class="text-xs text-slate-500">Pastikan Anda mendatangi mesin yang tepat dan scan barcode/QR code resmi yang tertera pada mesin tersebut.</p>
+                    `,
+                    showCancelButton: true,
+                    confirmButtonColor: '#ef4444',
+                    cancelButtonColor: '#94a3b8',
+                    confirmButtonText: '<i class="fas fa-redo mr-1.5"></i> Scan Ulang',
+                    cancelButtonText: 'Batal',
+                    customClass: {
+                        popup: 'rounded-2xl shadow-xl',
+                        confirmButton: 'rounded-xl font-bold px-5 py-2.5 shadow-sm cursor-pointer',
+                        cancelButton: 'rounded-xl font-bold px-4 py-2.5 cursor-pointer'
+                    }
+                }).then(function(res) {
+                    if (res.isConfirmed) {
+                        openStartWoScanner(currentScanWo, currentScanNik, currentScanEq, currentScanInv, currentScanEqunr, currentScanTplnr);
+                    }
+                });
+                return;
+            }
+
+            // JIKA COCOK: TAMPILKAN ALERT KONFIRMASI DENGAN TOMBOL START (TIDAK LANGSUNG OTOMATIS)
+            Swal.fire({
+                title: 'Mesin Terverifikasi!',
+                html: `
+                    <div class="text-left bg-slate-50 border border-slate-200 rounded-xl p-3.5 mb-3 text-xs">
+                        <div class="font-bold text-slate-400 uppercase text-[10px] tracking-wider mb-1">Hasil Scan Barcode</div>
+                        <div class="font-black text-slate-800 text-sm flex items-center gap-1.5 mb-2 break-all">
+                            <i class="fas fa-check-circle text-emerald-500 shrink-0"></i> ${cleanScan}
+                        </div>
+                        <div class="border-t border-slate-200 pt-2 text-slate-600 space-y-0.5">
+                            <div><strong>WO:</strong> #${currentScanWo}</div>
+                            <div><strong>Mesin Target:</strong> ${currentScanEq || '-'}</div>
+                        </div>
+                    </div>
+                    <p class="text-sm text-slate-700 font-bold mb-1">Anda terdeteksi sudah berada di lokasi mesin.</p>
+                    <p class="text-xs text-slate-500">Tekan tombol <strong>Mulai Sekarang</strong> di bawah untuk mengaktifkan pengerjaan WO.</p>
+                `,
+                icon: 'success',
+                showCancelButton: true,
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#94a3b8',
+                confirmButtonText: '<i class="fas fa-play mr-1.5"></i> Mulai Sekarang',
+                cancelButtonText: 'Batal',
+                customClass: {
+                    popup: 'rounded-2xl shadow-xl',
+                    confirmButton: 'rounded-xl font-bold px-5 py-2.5 shadow-sm cursor-pointer',
+                    cancelButton: 'rounded-xl font-bold px-4 py-2.5 cursor-pointer'
+                }
+            }).then(function(result) {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Memproses ke SAP...',
+                        text: 'Mencatat waktu pengerjaan teknisi...',
+                        allowOutsideClick: false,
+                        showConfirmButton: false,
+                        didOpen: function() { Swal.showLoading(); }
+                    });
+
+                    $.ajax({
+                        url: 'mekanik_wo_process.htm?aufnr=' + encodeURIComponent(currentScanWo) + '&nik=' + encodeURIComponent(currentScanNik),
+                        type: 'POST',
+                        data: {
+                            OnInputProcessing: 'mulai_wo',
+                            aufnr: currentScanWo,
+                            pernr: currentScanNik,
+                            scanned_code: cleanScan
+                        },
+                        success: function(response) {
+                            if (response.includes('FAILED!') || response.includes('GAGAL!')) {
+                                var errorMsg = "Gagal memulai Work Order.";
+                                var match = response.match(/(FAILED!|GAGAL!)[^<"']+/);
+                                if (match) errorMsg = match[0];
+
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Verifikasi Ditolak',
+                                    text: errorMsg,
+                                    confirmButtonColor: '#ef4444',
+                                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                                });
+                            } else {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Pekerjaan Dimulai!',
+                                    text: 'Response time Anda berhasil tercatat di SAP.',
+                                    timer: 1600,
+                                    showConfirmButton: false
+                                }).then(function() {
+                                    window.location.reload();
+                                });
+                            }
+                        },
+                        error: function(jqXHR, textStatus, errorThrown) {
+                            var statusCode = jqXHR.status || '?';
+                            var respPreview = (jqXHR.responseText || '').substring(0, 300);
+                            var diagMsg = 'HTTP ' + statusCode + ' | ' + textStatus;
+                            if (errorThrown) diagMsg += ' | ' + errorThrown;
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal Menghubungi SAP',
+                                html: '<p class="text-sm text-slate-600 mb-2">Gagal kirim ke server. Detail untuk admin:</p>' +
+                                      '<code class="text-xs bg-slate-100 text-red-700 block p-2 rounded text-left break-all">' +
+                                      diagMsg + '</code>' +
+                                      (respPreview ? '<details class="text-left mt-2"><summary class="text-xs text-slate-500 cursor-pointer">Lihat response server</summary>' +
+                                      '<pre class="text-[10px] bg-slate-50 p-2 rounded mt-1 overflow-auto max-h-24 break-all">' + respPreview.replace(/</g,'&lt;') + '</pre></details>' : ''),
+                                confirmButtonColor: '#ef4444',
+                                customClass: { popup: 'rounded-2xl shadow-xl', confirmButton: 'rounded-xl font-bold px-5 py-2.5' }
+                            });
+                        }
+                    });
+                }
+            });
+        }
+
+        function startWoDirect(woNumber, nik) {
+            var targetWo  = woNumber || currentScanWo || '<%= gv_aufnr %>';
+            var targetNik = nik || currentScanNik || '<%= gv_pernr %>';
+
+            Swal.fire({
+                title: 'Mulai Pengerjaan?',
+                html: `
+                    <div class="text-left bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 mb-3 text-xs">
+                        <div class="font-bold text-indigo-500 uppercase text-[10px] tracking-wider mb-1">Tipe Work Order</div>
+                        <div class="font-black text-indigo-800 text-sm flex items-center gap-1.5 mb-2">
+                            <i class="fas fa-people-carry text-indigo-600"></i> Relocation (Z004)
+                        </div>
+                        <div class="border-t border-indigo-200 pt-2 text-slate-600 space-y-0.5">
+                            <div><strong>WO:</strong> #${targetWo}</div>
+                            <div><strong>Deskripsi:</strong> <%= gv_ktext %></div>
+                        </div>
+                    </div>
+                    <p class="text-sm text-slate-700 font-bold mb-1">Mulai pekerjaan WO Relokasi ini sekarang?</p>
+                    <p class="text-xs text-slate-500">WO Relokasi tidak memerlukan scan barcode mesin fisik.</p>
+                `,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#94a3b8',
+                confirmButtonText: '<i class="fas fa-play mr-1.5"></i> Mulai Sekarang',
+                cancelButtonText: 'Batal',
+                customClass: {
+                    popup: 'rounded-2xl shadow-xl',
+                    confirmButton: 'rounded-xl font-bold px-5 py-2.5 shadow-sm cursor-pointer',
+                    cancelButton: 'rounded-xl font-bold px-4 py-2.5 cursor-pointer'
+                }
+            }).then(function(result) {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Memproses ke SAP...',
+                        text: 'Mencatat response time pengerjaan teknisi...',
+                        allowOutsideClick: false,
+                        showConfirmButton: false,
+                        didOpen: function() { Swal.showLoading(); }
+                    });
+
+                    $.ajax({
+                        url: 'mekanik_wo_process.htm?aufnr=' + encodeURIComponent(targetWo) + '&nik=' + encodeURIComponent(targetNik),
+                        type: 'POST',
+                        data: {
+                            OnInputProcessing: 'mulai_wo',
+                            aufnr: targetWo,
+                            pernr: targetNik,
+                            scanned_code: 'BYPASS_RELOCATION'
+                        },
+                        success: function(response) {
+                            if (response.includes('FAILED!') || response.includes('GAGAL!')) {
+                                var errorMsg = "Gagal memulai Work Order.";
+                                var match = response.match(/(FAILED!|GAGAL!)[^<"']+/);
+                                if (match) errorMsg = match[0];
+
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Gagal Memulai',
+                                    text: errorMsg,
+                                    confirmButtonColor: '#ef4444',
+                                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                                });
+                            } else {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Pekerjaan Dimulai!',
+                                    text: 'Response time Anda berhasil tercatat di SAP.',
+                                    timer: 1600,
+                                    showConfirmButton: false
+                                }).then(function() {
+                                    window.location.reload();
+                                });
+                            }
+                        },
+                        error: function(jqXHR, textStatus, errorThrown) {
+                            var statusCode = jqXHR.status || '?';
+                            var respPreview = (jqXHR.responseText || '').substring(0, 300);
+                            var diagMsg = 'HTTP ' + statusCode + ' | ' + textStatus;
+                            if (errorThrown) diagMsg += ' | ' + errorThrown;
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal Menghubungi SAP',
+                                html: '<p class="text-sm text-slate-600 mb-2">Gagal kirim ke server. Detail untuk admin:</p>' +
+                                      '<code class="text-xs bg-slate-100 text-red-700 block p-2 rounded text-left break-all">' +
+                                      diagMsg + '</code>' +
+                                      (respPreview ? '<details class="text-left mt-2"><summary class="text-xs text-slate-500 cursor-pointer">Lihat response server</summary>' +
+                                      '<pre class="text-[10px] bg-slate-50 p-2 rounded mt-1 overflow-auto max-h-24 break-all">' + respPreview.replace(/</g,'&lt;') + '</pre></details>' : ''),
+                                confirmButtonColor: '#ef4444',
+                                customClass: { popup: 'rounded-2xl shadow-xl', confirmButton: 'rounded-xl font-bold px-5 py-2.5' }
+                            });
+                        }
+                    });
+                }
+            });
+        }
+    
+        function openHandoverModal() {
+            $('#handoverModal').removeClass('hidden').addClass('flex');
+        }
+
+        function closeHandoverModal() {
+            $('#handoverModal').addClass('hidden').removeClass('flex');
+        }
+
+        function submitHandover() {
+            var targetNik = $('#targetNikSelect').val();
+            if (!targetNik) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Pilih Teknisi',
+                    text: 'Silakan pilih rekan teknisi tujuan pelimpahan tugas.',
+                    confirmButtonColor: '#4f46e5'
+                });
+                return;
+            }
+
+            var targetName = $('#targetNikSelect option:selected').text();
+            Swal.fire({
+                title: 'Konfirmasi Pelimpahan Tugas',
+                html: '<p class="text-sm text-slate-600 mb-2">Apakah Anda yakin ingin mengalihkan Work Order ini ke:</p>' +
+                      '<p class="text-base font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 p-2.5 rounded-lg mb-2">' + targetName + '</p>' +
+                      '<p class="text-xs text-slate-500">Tugas akan resmi berpindah ke personil tersebut di SAP.</p>',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: '<i class="fas fa-people-arrows mr-1.5"></i> Ya, Alihkan Sekarang',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#4f46e5',
+                cancelButtonColor: '#94a3b8',
+                customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-xl font-bold px-5 py-2.5', cancelButton: 'rounded-xl font-bold px-4 py-2.5' }
+            }).then(function(result) {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Mengalihkan Work Order...',
+                        html: '<p class="text-sm text-slate-500">Memperbarui personil di SAP ALM & mengirim notifikasi ke rekan...</p>',
+                        allowOutsideClick: false,
+                        didOpen: function() {
+                            Swal.showLoading();
+                            setTimeout(function() {
+                                Swal.fire({
+                                    icon: 'info',
+                                    title: 'Sedang Memproses',
+                                    text: 'Proses pengalihan sedang berjalan. Jika belum termuat otomatis, silakan refresh.',
+                                    confirmButtonText: 'Refresh Halaman',
+                                    confirmButtonColor: '#4f46e5'
+                                }).then(function() {
+                                    window.location.reload();
+                                });
+                            }, 15000);
+                        }
+                    });
+                    $('#handoverForm').submit();
+                }
+            });
+        }
+
+        <% IF gv_message IS NOT INITIAL. %>
+            <%
+               DATA: lv_wo_pop_icon TYPE string.
+               IF gv_message CS 'Gagal' OR gv_message CS 'FAILED' OR gv_message CS '⚠️'.
+                 lv_wo_pop_icon = 'warning'.
+               ELSE.
+                 lv_wo_pop_icon = 'success'.
+               ENDIF.
+            %>
+            Swal.fire({
+                icon: '<%= lv_wo_pop_icon %>',
+                title: 'Pemberitahuan Handover',
+                text: '<%= gv_message %>',
+                confirmButtonColor: '#4f46e5',
+                customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-xl font-bold px-5 py-2.5' }
+            });
+        <% ENDIF. %>
+
     </script>
+
+    <!-- ==================== HANDOVER / RE-ASSIGN MODAL ==================== -->
+    <div id="handoverModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden transform transition-all animate-fade-in">
+            <div class="px-6 py-4 bg-gradient-to-r from-indigo-600 to-blue-600 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
+                        <i class="fas fa-people-arrows text-sm"></i>
+                    </div>
+                    <h3 class="text-base font-bold">Oper / Re-assign Tugas</h3>
+                </div>
+                <button type="button" onclick="closeHandoverModal()" class="text-white/80 hover:text-white transition-colors cursor-pointer">
+                    <i class="fas fa-times text-base"></i>
+                </button>
+            </div>
+            <form id="handoverForm" method="POST" action="mekanik_wo_detail.htm" class="p-6">
+                <input type="hidden" name="OnInputProcessing" value="reassign_task">
+                <input type="hidden" name="aufnr" value="<%= gv_aufnr %>">
+                <input type="hidden" name="nik" value="<%= gv_pernr %>">
+
+                <div class="mb-4">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                        Pilih Rekan Teknisi Penerima <span class="text-rose-500">*</span>
+                    </label>
+                    <select name="target_nik" id="targetNikSelect"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 shadow-2xs" required>
+                        <option value="" disabled selected>-- Pilih Rekan Satu Unit / Plant --</option>
+                        <%= gv_candidate_opts %>
+                    </select>
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                        Alasan Pelimpahan / Catatan Handover
+                    </label>
+                    <textarea name="reassign_note" id="reassignNote" rows="3"
+                        placeholder="Contoh: Sedang mengerjakan mesin prioritas lain / butuh bantuan..."
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-medium text-slate-800
+                               focus:outline-none focus:border-indigo-500 focus:bg-white focus:ring-1 focus:ring-indigo-500 shadow-2xs resize-none"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeHandoverModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="button" onclick="submitHandover()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
+                        <i class="fas fa-check"></i> Konfirmasi Pelimpahan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
 </body>
 </html>

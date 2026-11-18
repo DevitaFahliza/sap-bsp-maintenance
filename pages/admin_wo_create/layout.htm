@@ -165,7 +165,7 @@ transition-all shadow-sm cursor-pointer" value="<%= sy-datum(4) %>-<%= sy-datum+
                             <div>
                                 <label class="block text-sm font-bold text-slate-700 mb-2">Plant <span class="text-rose-500">*</span></label>
                                 <input type="text" id="plantDisplay" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-500 text-sm font-bold focus:outline-none cursor-not-allowed shadow-sm" placeholder="<% IF
-gv_notif_url IS NOT INITIAL. %>Automatic...<% ELSE. %>Automatically when Equipment is selected...<% ENDIF. %>" readonly>
+gv_notif_url IS NOT INITIAL. %>Automatic...<% ELSE. %>Automatically when Equipment is selected...<% ENDIF. %>" value="<% IF gv_plant = '1000'. %>1000 - KMI 1<% ELSEIF gv_plant = '2000'. %>2000 - KMI 2<% ELSEIF gv_plant = '3000'. %>3000 - KMI 3<% ELSE. %><%= gv_plant %><% ENDIF. %>" readonly>
                                 <input type="hidden" name="plant" id="plantField" value="<%= gv_plant %>">
                             </div>
                             <div>
@@ -196,7 +196,11 @@ focus:ring-blue-500 transition-all shadow-sm cursor-pointer" required>
                                         ENDIF.
                                       ENDIF.
 
-                                      lv_werks_wc = lv_cookie_wc.
+                                      IF gv_plant IS NOT INITIAL.
+                                        lv_werks_wc = gv_plant.
+                                      ELSE.
+                                        lv_werks_wc = lv_cookie_wc.
+                                      ENDIF.
 
                                       TYPES: BEGIN OF ty_wc_drop,
                                                arbpl TYPE crhd-arbpl,
@@ -236,7 +240,7 @@ focus:ring-blue-500 transition-all shadow-sm cursor-pointer" required>
                             <div>
                                 <label class="block text-sm font-bold text-slate-700 mb-2">Planner Group <span class="text-rose-500">*</span></label>
                                 <input type="text" id="plannerGrpDisplay" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-500 text-sm font-bold focus:outline-none cursor-not-allowed shadow-sm" placeholder="<% IF
-gv_notif_url IS NOT INITIAL. %>Automatic...<% ELSE. %>Automatically when Equipment is selected...<% ENDIF. %>" readonly>
+gv_notif_url IS NOT INITIAL. %>Automatic...<% ELSE. %>Automatically when Equipment is selected...<% ENDIF. %>" value="<% IF gv_planner_grp = '10'. %>10 - MAINTENANCE KMI 1<% ELSEIF gv_planner_grp = '20'. %>20 - MAINTENANCE KMI 2<% ELSEIF gv_planner_grp = '30'. %>30 - MAINTENANCE KMI 3<% ELSE. %><%= gv_planner_grp %><% ENDIF. %>" readonly>
                                 <input type="hidden" name="planner_grp" id="plannerGrpField" value="<%= gv_planner_grp %>">
                             </div>
                         </div>
@@ -560,7 +564,9 @@ cursor-pointer">
         }
 
         function filterProcedureByEquipment() {
-            var selectedEqClean = ($('#eqSelect').val() || '<%= gv_equipment %>').replace(/^0+/, '');
+            var rawEq = $('#eqSelect').val() ||
+                        $('input[name="equipment"]').val() || '';
+            var selectedEqClean = rawEq.replace(/^0+/, '');
             var currentProcVal = $('#procedureSelect').val();
 
             if ($('#procedureSelect').hasClass("select2-hidden-accessible")) $('#procedureSelect').select2('destroy');

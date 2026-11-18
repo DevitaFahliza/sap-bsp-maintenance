@@ -118,8 +118,10 @@ Sistem mendukung isolasi data antar pabrik dengan cookie `ACTIVE_PLANT`:
 
 7. **`ZMAINT_WO_BREAKD`** (Klasifikasi & Root Cause Kerusakan)
    * `AUFNR` (Key) : Nomor Work Order.
-   * `PLANNER_GRP` : Planner group kerusakan (contoh: *Airmatic, Electrical, Mechanic*).
-   * `SUBMIT_BY`, `SUBMIT_DATE`, `SUBMIT_TIME` : Metadata saat diajukan selesai.
+   * `PLANNER_GRP` : Planner group kerusakan (11 kategori: *Airmatic, Electrical, Mechanic, Electronic, Electrometer, Pneumatic, Tool Damage, Sensor, Power Interruption, CNC Error, Human Error*).
+   * `SUB_KAT` : Sub-kategori / komponen spesifik (berdasarkan katalog terstandarisasi CNC: *Spindle, Ball Screw, ATC Gripper, Vacuum Table, Servo Drive, dll.*).
+   * `CATATAN` : Catatan detail perbaikan mekanik (wajib jika memilih opsi *Lainnya*).
+   * `NIK_TEKNISI`, `TGL_SUBMIT`, `JAM_SUBMIT`, `CREATED_BY` : Metadata audit jejak submit teknisi.
 
 8. **`ZWO_PHOTO`** (Penyimpanan Foto Dokumentasi Lapangan)
    * `AUFNR`, `POSNR` (Key) : Nomor WO dan urutan foto (Foto 1, Foto 2).
@@ -231,6 +233,7 @@ Sistem mendukung isolasi data antar pabrik dengan cookie `ACTIVE_PLANT`:
    * **Tab Finansial**: Tracking biaya riil pemeliharaan dari `COEP` (biaya material vs jasa tenaga kerja), dilengkapi fungsi konversi mata uang asing (USD/EUR) ke IDR otomatis via `CONVERT_TO_LOCAL_CURRENCY`.
    * **Tab Keandalan (Reliability)**: Analisis Downtime mesin, perhitungan frekuensi insiden, MTTR (Mean Time to Repair), dan MTBF (Mean Time Between Failures).
    * **Tab Kategori Kerusakan**: Distribusi kerusakan mesin berdasarkan Planner Group (*Airmatic, Electrical, Mechanic, Electronic, Electrometer*).
+   * **Tab WC Ranking (Executive Analytics)**: Analitik keandalan Work Center lengkap dengan Availability (%), MTTR/MTBF, Top 5 Best vs Bottom 5 Worst, Risk Matrix Scatter Plot, dan distribusi jenis kerusakan.
 2. [`pages/viewer`](file:///d:/BSP%20PM/Z_MAINT_APP/pages/viewer)
    * Papan Kanban live monitoring interaktif multi-area pabrik (Sawmill, Slicer, Metal, Casegood, Finishing, Packing, Warehouse, dsb) yang dirancang untuk layar dashboard TV pabrik / manajemen.
 

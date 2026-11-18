@@ -1,0 +1,78 @@
+  IF lv_active_plant = '1000'.
+    APPEND VALUE #( code = 'MP.0605' name = 'CNC ROUTER HEIAN NC-271 PMC' wc = 'WC076' section = 'Part Preparation' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0042' name = 'CNC BAND SAW MZ UNIVERSAL' wc = 'WC039' section = 'Part Preparation' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0558' name = 'CNC ROUTER HEIAN NC-531P-FS' wc = 'WC072' section = 'Part Preparation' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0186' name = 'CNC ROUTER SHODA 516 4 HEAD(CNC 3)' wc = '-' section = 'Part Preparation' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0568' name = 'CNC PLANER' wc = '-' section = 'Part Preparation' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0187' name = 'CNC ROUTER SHODA 516 HEAD/NC-163 (CNC 2)' wc = 'WC073' section = 'Part Preparation' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0633' name = 'CNC SHODA NC-291.671' wc = 'WC079' section = 'Part Preparation' ) TO lt_official_cnc.
+    APPEND VALUE #( code = '0478' name = 'CNC HEIAN NC 151 MC' wc = 'WC569' section = 'Part Preparation' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0553' name = 'CNC SHODA NCW 516-1346' wc = 'WC080' section = 'Part Preparation' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MK.0036' name = 'CNC GRINDER 5 AXIS  SCHNEEBERGER ARIES NGP+' wc = '-' section = 'Toolroom' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0502' name = 'CNC MAL CPM 3020 XYZ' wc = '-' section = 'Toolroom' ) TO lt_official_cnc.
+  ELSEIF lv_active_plant = '2000'.
+    APPEND VALUE #( code = 'MP.0557' name = 'CNC ROUTER HEIAN ER-431 PS' wc = 'WC552' section = 'Brunswick' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0075' name = 'CNC BACCI MASTER FLAT' wc = 'WC293' section = 'Brunswick' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0076' name = 'CNC BACCI SN: 1843' wc = 'WC082' section = 'Brunswick' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0077' name = 'CNC HEIAN NC 631PFHC' wc = 'WC286' section = 'Brunswick' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MK.0037' name = 'CNC BACCI MASTER FLAT MAST/02 SN.1864' wc = 'WC291' section = 'Brunswick' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0342' name = 'CNC ROUTER (9)' wc = 'WC091' section = 'Bed & Dining' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0591' name = 'CNC NC 272P HEIAN' wc = 'WC094' section = 'Bed & Dining' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0190' name = 'KITAKO 4 HEAD' wc = 'WC093' section = 'Bed & Dining' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MK.0003' name = 'ARES 4818 PX5' wc = 'WC096' section = 'Bed & Dining' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0225' name = 'LOCATELLY' wc = 'WC101' section = 'Bed & Dining' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MK.0042' name = 'BACCI' wc = 'WC097' section = 'Bed & Dining' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0602' name = 'CNC HEIAN NC-431PF' wc = 'WC095' section = 'Bed & Dining' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0550' name = 'CNC 3 AXIS' wc = 'WC095' section = 'Bed & Dining' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0519' name = 'CNC 5 AXIS' wc = 'WC121' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0527' name = 'CNC 5 AXIS BALESTRINI POWER 300' wc = 'WC120' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0459' name = 'KITAKO CARVING 10HEAD' wc = 'WC125' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0507' name = 'KITAKO CARVING 10HEAD' wc = 'WC123' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0505' name = 'KITAKO TRASER CARVING' wc = 'WC125' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0530' name = 'CNC 5 AXIS BALESTRINI IDEA' wc = 'WC128' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0592' name = 'CNC 3 AXIS HEIAN NC 431P' wc = 'WC124' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0600' name = 'CNC 3 AXIS HEIAN NC431PF' wc = 'WC126' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0030' name = 'CNC INTOREX' wc = 'WC119' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0656' name = 'CNC ROUTER ER-431P' wc = 'WC141' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0457' name = 'CNC HEIAN (CNC 18)' wc = 'WC157' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0549' name = 'CNC HEIAN' wc = 'WC149' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MK.0040' name = 'HYPSOS 4818' wc = 'WC165' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MK.0002' name = 'ARES' wc = 'WC159' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MK.0041' name = 'HYPSOS 4818' wc = 'WC166' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MK.0038' name = 'BACCI' wc = 'WC154' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0374' name = 'CNC SHODA (CNC 14)' wc = 'WC156' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0453' name = 'BALESTRINI' wc = 'WC146' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0278' name = 'IMA' wc = 'WC169' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0044' name = 'IMA' wc = 'WC170' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0503' name = 'KITAKO' wc = 'WC147' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0504' name = 'KITAKO' wc = 'WC148' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0373' name = 'CNC 12' wc = 'WC160' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0601' name = 'CNC ROUTER NC 431PF' wc = 'WC151' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0583' name = 'CNC MACHINING CENTRE ARES 36/18 NEW.PX5' wc = 'WC161' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0036' name = 'CNC MACHINING CENTRE ARES 36/18 NEW.PX5' wc = 'WC163' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0033' name = 'CNC ARES 7820' wc = 'WC162' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0245' name = 'CNC HEIAN ER 331 (CNC 6)' wc = 'WC150' section = 'Machining Case Goods' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0015' name = 'CNC BIESSE' wc = 'WC199' section = 'Sampel Maker Dan RND' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0018' name = 'CNC BIESSE' wc = 'WC199' section = 'Sampel Maker Dan RND' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0185' name = 'MESIN CNC BOR SHODA NCB-615' wc = 'WC140' section = 'Carton Box' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0051' name = 'BIESSE' wc = 'WC142' section = 'Carton Box' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0049' name = 'MESIN CNC ROUTER HEIAN NC-442P' wc = 'WC139' section = 'Carton Box' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0438' name = 'PRESS BODY' wc = 'WC131' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0439' name = 'PRESS KUPU-KUPU' wc = 'WC130' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0443' name = 'COOL PRESS' wc = 'WC130' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0531' name = 'PRESS BODY' wc = 'WC131' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0594' name = 'PRESS KUPU-KUPU' wc = 'WC130' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0381' name = 'COOLPRESS' wc = 'WC117' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0253' name = 'PRESS' wc = 'WC130' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = '.0479' name = 'PRESS BODY' wc = 'WC130' section = 'Chair' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0096' name = 'PRESS NEW HF' wc = 'WC404' section = 'Edge Banding' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0367' name = 'PRESS TAKAGI' wc = 'WC407' section = 'Edge Banding' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0070' name = 'COOL PRESS GM 22' wc = 'WC406' section = 'Edge Banding' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0349' name = 'LAMINATING (HIGH FREQUENCY)' wc = 'WC405' section = 'Edge Banding' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MT.0029' name = 'PRESS LANDCASTER' wc = 'WC409' section = 'Edge Banding' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0286' name = 'PRESS KOBAYASI' wc = 'WC410' section = 'Sample Maker RND' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0508' name = 'PRESS BODY' wc = 'WC412' section = 'Sample Maker RND' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0570' name = 'PRESS BODY' wc = 'WC411' section = 'Sample Maker RND' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0121' name = 'COOLPRESS' wc = 'WC200' section = 'Sample Maker RND' ) TO lt_official_cnc.
+    APPEND VALUE #( code = 'MP.0174' name = 'PRESS BODY + TABLE LIFTER' wc = 'WC200' section = 'Sample Maker RND' ) TO lt_official_cnc.
+  ENDIF.

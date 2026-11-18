@@ -16,6 +16,6 @@ IF lv_plant IS NOT INITIAL.
       session_id            = lv_session
       data_name             = 'ACTIVE_PLANT'
       data_value            = lv_plant
-      expiry_time_rel       = 3600 " Waktu kedaluwarsa cookie (1 jam)
+      expiry_time_rel       = 86400 " Waktu kedaluwarsa cookie (1 hari)
   ).
 ENDIF.

@@ -21,8 +21,12 @@ TYPES: BEGIN OF ty_report,
         durasi_purch_jam TYPE ty_decimal,
         durasi_purch_teks TYPE string,
         nama_requester TYPE string,
+        notif_time TYPE string,
         tplnr      TYPE string,
         kanban_area TYPE string,
+        equnr      TYPE string,
+        eqktx      TYPE string,
+        invnr      TYPE string,
       END OF ty_report.
 
 TYPES: tt_report TYPE STANDARD TABLE OF ty_report.

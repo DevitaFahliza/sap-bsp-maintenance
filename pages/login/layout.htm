@@ -72,13 +72,13 @@
             <p class="text-slate-500 text-xs md:text-sm font-medium">Please log in using your credentials.</p>
         </div>
 
-        <form method="post" action="">
+        <form method="post" action="" id="login-form">
             <input type="hidden" name="ref_url" value="<%= request->get_form_field( 'ref' ) %>">
             <div class="mb-4 md:mb-5">
                 <label class="block text-xs md:text-sm font-bold text-slate-700 mb-1.5 md:mb-2">Username / NIK</label>
                 <div class="relative flex items-center">
                     <i class="fas fa-user absolute left-4 text-slate-400"></i>
-                    <input type="text" name="userid" placeholder="Enter your NIK" required
+                    <input type="text" name="userid" id="userid-input" placeholder="Enter your NIK" required
                         class="w-full pl-11 pr-4 py-2.5 md:py-3 border border-slate-200 rounded-xl bg-slate-50 text-slate-800 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all">
                 </div>
             </div>
@@ -95,8 +95,8 @@
 
             <div class="flex items-center justify-between mb-6 md:mb-8">
                 <label class="flex items-center gap-2 text-xs md:text-sm font-medium text-slate-600 cursor-pointer group">
-                    <input type="checkbox" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300 cursor-pointer">
-                    <span class="group-hover:text-slate-800 transition-colors">Remember me</span>
+                    <input type="checkbox" name="remember" id="remember-me" checked class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300 cursor-pointer">
+                    <span class="group-hover:text-slate-800 transition-colors">Remember me (Tetap Login)</span>
                 </label>
                 <a href="#" class="text-xs md:text-sm font-bold text-brand-600 hover:text-brand-700 transition-colors">Forgot Password?</a>
             </div>
@@ -120,6 +120,33 @@
 </div>
 
 <script>
+    document.addEventListener("DOMContentLoaded", function() {
+        var urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('action') === 'logout') {
+            try { localStorage.clear(); } catch(e){}
+            try { sessionStorage.clear(); } catch(e){}
+            var cookiesToPurge = ['PERM_AUTH', 'LOGIN_NIK', 'ACTIVE_PLANT'];
+            var pathsToPurge = ['/', '/sap/bc/bsp/sap/z_maint_app', window.location.pathname, ''];
+            cookiesToPurge.forEach(function(cName) {
+                pathsToPurge.forEach(function(p) {
+                    document.cookie = cName + "=; path=" + p + "; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+                });
+                document.cookie = cName + "=; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+            });
+        }
+
+        var form = document.getElementById('login-form');
+        if (form) {
+            form.addEventListener('submit', function() {
+                var nik = document.getElementById('userid-input').value.trim();
+                if (nik) {
+                    try { localStorage.setItem('maint_nik', nik); } catch(e){}
+                    document.cookie = "PERM_AUTH=" + nik + "; expires=Fri, 31 Dec 2038 23:59:59 GMT; path=/; SameSite=Lax";
+                }
+            });
+        }
+    });
+
     function togglePassword() {
         var pwdInput = document.getElementById("pwd-input");
         var eyeIcon = document.getElementById("toggle-pwd");

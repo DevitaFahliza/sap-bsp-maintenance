@@ -1,0 +1,853 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PWID Maintenance - Dashboard</title>
+
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' }
+                    },
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['"Plus Jakarta Sans"', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+
+        /* Enforce Plus Jakarta Sans globally */
+        html, body, table, th, td, input, button, select, textarea, .dataTables_wrapper {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+        }
+        *:not(i):not([class*="fa"]):not([class*="fa-"]) {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Protect FontAwesome icons */
+        .fa, .fas, .far, .fab, .fad, .fal, [class*="fa-"], [class*="fa-"]::before, [class*="fa-"]::after {
+            font-family: "Font Awesome 6 Free" !important;
+        }
+        .fab, .fab::before {
+            font-family: "Font Awesome 6 Brands" !important;
+        }
+
+        /* SweetAlert High Z-Index */
+        .swal2-container {
+            z-index: 100000 !important;
+        }
+
+        /* Default scale 90% view */
+        html {
+            zoom: 0.9;
+        }
+
+        /* Custom Scrollbar */
+        .custom-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Minimalist DataTables - COMPACT MODE */
+        .dataTables_wrapper .dataTables_filter, .dataTables_wrapper .dataTables_length { display: none; }
+        table.dataTable { border-bottom: none !important; margin-top: 0 !important; width: 100% !important; border-collapse: collapse; }
+        table.dataTable thead th { border-bottom: 1px solid #e2e8f0 !important; background: #f8fafc; color: #475569; font-size: 0.65rem; text-transform: uppercase; padding: 0.5rem 0.75rem; text-align: left; font-weight: 700; letter-spacing: 0.05em; }
+        table.dataTable tbody td { padding: 0.5rem 0.75rem; border-bottom: 1px solid #f1f5f9; font-size: 0.75rem; color: #334155; font-weight: 500; }
+        #perfTable th:first-child, #perfTable td:first-child { text-align: center !important; width: 55px !important; }
+        table.dataTable tbody tr:hover { background-color: #f8fafc; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button { padding: 0.2rem 0.5rem !important; font-size: 0.75rem; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current { background: #f8fafc !important; border-color: #e2e8f0 !important; color: #059669 !important; font-weight: bold; }
+
+        /* === KANBAN LAYOUT FIX - FIT SCREEN (no horizontal scroll) === */
+        body.kanban-mode {
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+        #kanbanWrapper {
+            flex: 1;
+            overflow-x: auto;
+            overflow-y: auto;
+            padding: 0.75rem 1rem 1rem 1rem;
+            background: #f1f5f9;
+        }
+        #kanbanBoard {
+            display: flex;
+            gap: 0.5rem;
+            align-items: flex-start;
+            min-height: 100%;
+            width: max-content;
+            min-width: 100%;
+        }
+        .kanban-col {
+            flex: 1 1 230px;
+            min-width: 230px;
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 220px);
+            min-height: 300px;
+        }
+/* <% IF gv_role = 'KORLINE' OR gv_role = 'Korline'. %> */
+/* <% ENDIF. %> */
+        .col-container {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .col-container::-webkit-scrollbar { width: 4px; }
+        .col-container::-webkit-scrollbar-track { background: transparent; }
+        .col-container::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        /* ============================================================ */
+        /* MOBILE RESPONSIVE ENGINE (Strictly Max-Width: 768px)         */
+        /* Tampilan Desktop TETAP 100% AMAN & TIDAK BERUBAH             */
+        /* ============================================================ */
+        @media screen and (max-width: 768px) {
+            /* 1. Global Viewport & Base Container */
+            html {
+                zoom: 1 !important;
+            }
+            body {
+                padding: 0 !important;
+                background-color: #f8fafc !important;
+            }
+            body.kanban-mode {
+                overflow-x: hidden !important;
+            }
+            .max-w-\[1600px\] {
+                border-radius: 0 !important;
+                border: none !important;
+                min-height: 100vh !important;
+                box-shadow: none !important;
+            }
+
+            /* 2. Top Header & Plant Bar */
+            .max-w-\[1600px\] > div:first-child {
+                padding: 0.5rem 0.75rem !important;
+                gap: 0.45rem !important;
+                border-radius: 0 !important;
+            }
+            .max-w-\[1600px\] > div:first-child .overflow-x-auto {
+                width: 100% !important;
+                display: flex !important;
+                justify-content: space-between !important;
+                gap: 0.4rem !important;
+                padding-bottom: 0 !important;
+            }
+            .max-w-\[1600px\] > div:first-child .overflow-x-auto > div.bg-slate-100 {
+                flex: 1 !important;
+                display: flex !important;
+                width: 100% !important;
+            }
+            .max-w-\[1600px\] > div:first-child .overflow-x-auto > div.bg-slate-100 > a {
+                flex: 1 !important;
+                text-align: center !important;
+                justify-content: center !important;
+                padding: 0.35rem 0.2rem !important;
+                font-size: 9.5px !important;
+            }
+
+            /* 3. Sleek Mobile KPI Stats Bar (3x2 Compact Grid) */
+            .grid.grid-cols-2.lg\:grid-cols-6 {
+                display: grid !important;
+                grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                border-bottom: 1px solid #e2e8f0 !important;
+            }
+            .grid.grid-cols-2.lg\:grid-cols-6 > * {
+                border-top-width: 0 !important;
+                border-right: 1px solid #f1f5f9 !important;
+                border-bottom: 1px solid #f1f5f9 !important;
+                padding: 0.35rem 0.45rem !important;
+                text-align: center !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: center !important;
+                align-items: center !important;
+            }
+            .grid.grid-cols-2.lg\:grid-cols-6 > *:nth-child(3n) {
+                border-right: none !important;
+            }
+            .grid.grid-cols-2.lg\:grid-cols-6 p.text-xl,
+            .grid.grid-cols-2.lg\:grid-cols-6 p.text-2xl {
+                font-size: 1.05rem !important;
+                font-weight: 800 !important;
+                line-height: 1.15 !important;
+            }
+            .grid.grid-cols-2.lg\:grid-cols-6 p.text-\[9px\] {
+                font-size: 7.5px !important;
+                letter-spacing: 0.05em !important;
+                margin-top: 0.15rem !important;
+            }
+            .grid.grid-cols-2.lg\:grid-cols-6 .flex.items-baseline,
+            .grid.grid-cols-2.lg\:grid-cols-6 .flex.items-center.justify-between {
+                justify-content: center !important;
+            }
+
+            /* 4. Tab Navigation: Smooth Horizontal Swiping Row */
+            div.border-b.bg-white:has(a[href*="tab=DASHBOARD"]) {
+                padding: 0.35rem 0.5rem !important;
+            }
+            div.border-b.bg-white:has(a[href*="tab=DASHBOARD"]) > div.overflow-x-auto {
+                width: 100% !important;
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                gap: 0.25rem !important;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                padding-bottom: 0.15rem !important;
+            }
+            div.border-b.bg-white:has(a[href*="tab=DASHBOARD"]) > div.overflow-x-auto::-webkit-scrollbar {
+                display: none !important;
+            }
+            div.border-b.bg-white:has(a[href*="tab=DASHBOARD"]) > div.overflow-x-auto > a {
+                padding: 0.25rem 0.55rem !important;
+                font-size: 9.5px !important;
+                border-radius: 9999px !important;
+                flex-shrink: 0 !important;
+            }
+
+            /* 5. Mobile Filter Form */
+            form[action="viewer.htm"] {
+                width: 100% !important;
+                display: flex !important;
+                flex-wrap: wrap !important;
+                gap: 0.35rem !important;
+                margin-top: 0.25rem !important;
+            }
+            #globalSearch {
+                width: 100% !important;
+                font-size: 10px !important;
+                padding-top: 0.35rem !important;
+                padding-bottom: 0.35rem !important;
+            }
+            form[action="viewer.htm"] > div.relative:has(#globalSearch) {
+                width: 100% !important;
+            }
+            form[action="viewer.htm"] > div.flex.items-center.bg-white.border {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                justify-content: space-between !important;
+                border-radius: 0.5rem !important;
+            }
+            #quickPeriodSelect {
+                max-width: 85px !important;
+                font-size: 9px !important;
+            }
+            form[action="viewer.htm"] input[type="date"] {
+                width: 68px !important;
+                font-size: 8.5px !important;
+            }
+            form[action="viewer.htm"] button {
+                padding: 0.35rem 0.55rem !important;
+                font-size: 9.5px !important;
+                border-radius: 0.4rem !important;
+            }
+
+            /* 6. Plant Area Filter Bar (Horizontal Pill Carousel) */
+            .status-filter-btn {
+                font-size: 9px !important;
+                padding: 0.25rem 0.6rem !important;
+                white-space: nowrap !important;
+                flex-shrink: 0 !important;
+            }
+            div:has(> .status-filter-btn),
+            div.flex.flex-wrap:has(> #btnFilter_ALL) {
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                gap: 0.3rem !important;
+                padding-bottom: 0.25rem !important;
+            }
+            div:has(> .status-filter-btn)::-webkit-scrollbar,
+            div.flex.flex-wrap:has(> #btnFilter_ALL)::-webkit-scrollbar {
+                display: none !important;
+            }
+
+            /* 7. Dropdowns Row on Mobile (Compact 2x2 Grid) */
+            div.flex.flex-wrap.items-center.gap-2:has(#customMekanikWrapper, #customKategoriWrapper) {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 0.35rem !important;
+                width: 100% !important;
+            }
+            #customMekanikWrapper, #customKategoriWrapper, #customOrderTypeWrapper {
+                width: 100% !important;
+            }
+            .custom-select-display {
+                padding: 0.3rem 0.45rem !important;
+                font-size: 10px !important;
+                border-radius: 0.4rem !important;
+            }
+            div:has(> #cardLimit) {
+                grid-column: span 1 !important;
+                margin-left: 0 !important;
+                width: 100% !important;
+                justify-content: space-between !important;
+                padding: 0.3rem 0.5rem !important;
+            }
+
+            /* 8. Modern Kanban Board on Mobile */
+            #kanbanWrapper {
+                padding: 0.5rem 0.65rem 1rem 0.65rem !important;
+                overflow-x: auto !important;
+                scroll-snap-type: x mandatory;
+                -webkit-overflow-scrolling: touch;
+                background: #f8fafc !important;
+            }
+            #kanbanBoard {
+                display: flex !important;
+                gap: 0.65rem !important;
+                width: max-content !important;
+                min-width: 100% !important;
+                align-items: stretch !important;
+            }
+            .kanban-col {
+                flex: 0 0 calc(100vw - 2.5rem) !important;
+                max-width: 380px !important;
+                min-width: 285px !important;
+                scroll-snap-align: center;
+                height: auto !important;
+                max-height: calc(100vh - 275px) !important;
+                border-radius: 0.85rem !important;
+                box-shadow: 0 2px 6px -1px rgba(0,0,0,0.06), 0 1px 4px -2px rgba(0,0,0,0.04) !important;
+                border: 1px solid #e2e8f0 !important;
+                background-color: #f8fafc !important;
+                display: flex !important;
+                flex-direction: column !important;
+            }
+            /* When single column is shown / filtered */
+            #kanbanBoard.single-col-mode .kanban-col {
+                flex: 1 1 100% !important;
+                max-width: 100% !important;
+                min-width: 100% !important;
+            }
+            .kanban-col > div:first-child {
+                padding: 0.5rem 0.75rem !important;
+                border-top-left-radius: 0.85rem !important;
+                border-top-right-radius: 0.85rem !important;
+            }
+            .col-container {
+                padding: 0.5rem !important;
+                flex: 1 !important;
+                overflow-y: auto !important;
+                max-height: calc(100vh - 335px) !important;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            /* 9. Recruitment / Approval Request Style Mobile Cards (.wo-card & .req-card) */
+            .wo-card, .req-card {
+                padding: 0.65rem 0.75rem !important;
+                border-radius: 0.75rem !important;
+                border: 1px solid #e2e8f0 !important;
+                background: #ffffff !important;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.03), 0 1px 2px rgba(0,0,0,0.02) !important;
+                margin-bottom: 0.5rem !important;
+                transition: transform 0.12s ease, box-shadow 0.12s ease !important;
+                cursor: pointer !important;
+                -webkit-tap-highlight-color: transparent !important;
+            }
+            .wo-card:active, .req-card:active {
+                transform: scale(0.985) !important;
+                background-color: #f8fafc !important;
+                box-shadow: 0 1px 1px rgba(0,0,0,0.05) !important;
+            }
+            /* WO & Req Titles */
+            .wo-card p.text-xs, .req-card p.text-xs {
+                font-size: 11px !important;
+                font-weight: 700 !important;
+                line-height: 1.35 !important;
+                color: #0f172a !important;
+                min-height: auto !important;
+                margin-bottom: 0.35rem !important;
+            }
+            /* WO number & Req number */
+            .wo-card span.text-\[11px\], .req-card span.text-\[11px\] {
+                font-size: 11px !important;
+                font-weight: 800 !important;
+                color: #0f172a !important;
+                letter-spacing: -0.01em !important;
+                font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+            }
+            /* Status Badges */
+            .wo-card span[class*="text-\[8px\]"], .req-card span[class*="text-\[8px\]"] {
+                font-size: 8px !important;
+                padding: 0.12rem 0.45rem !important;
+                border-radius: 9999px !important;
+                font-weight: 800 !important;
+                letter-spacing: 0.04em !important;
+            }
+            /* Requester Info */
+            .wo-card .req-name {
+                font-size: 9.5px !important;
+                color: #64748b !important;
+                margin-bottom: 0.2rem !important;
+            }
+            /* Machine / Equipment tag */
+            .wo-card p:has(> .fa-cog), .wo-card p.text-\[9px\]:has(.fa-cog) {
+                display: inline-flex !important;
+                align-items: center !important;
+                gap: 0.25rem !important;
+                background: #f8fafc !important;
+                border: 1px solid #e2e8f0 !important;
+                border-radius: 0.35rem !important;
+                padding: 0.15rem 0.4rem !important;
+                font-size: 8.5px !important;
+                color: #475569 !important;
+                max-width: 100% !important;
+                margin-bottom: 0.25rem !important;
+            }
+            /* Location tag */
+            .wo-card p.text-amber-600 {
+                font-size: 9px !important;
+                margin-bottom: 0.25rem !important;
+            }
+            /* Footer: Tech & Duration */
+            .wo-card > div.border-t, .req-card > div.border-t {
+                padding-top: 0.35rem !important;
+                margin-top: 0.35rem !important;
+                border-color: #f1f5f9 !important;
+            }
+            .wo-card > div.border-t p.text-\[10px\], .req-card > div.border-t p.text-\[10px\] {
+                font-size: 9.5px !important;
+                font-weight: 700 !important;
+            }
+            .wo-card > div.border-t p.text-\[8px\], .req-card > div.border-t p.text-\[8px\] {
+                font-size: 7.5px !important;
+                font-weight: 700 !important;
+                color: #94a3b8 !important;
+                letter-spacing: 0.04em !important;
+            }
+
+            /* 10. REQUEST Tab on Mobile */
+            div.px-4.py-2.bg-white.border-b:has(.w-8.h-8) {
+                display: grid !important;
+                grid-template-columns: repeat(4, 1fr) !important;
+                gap: 0.35rem !important;
+                padding: 0.4rem 0.5rem !important;
+            }
+            div.px-4.py-2.bg-white.border-b:has(.w-8.h-8) > div.flex.items-center.gap-2 {
+                flex-direction: column !important;
+                align-items: center !important;
+                text-align: center !important;
+                gap: 0.15rem !important;
+                padding: 0.25rem 0.15rem !important;
+                background: #f8fafc !important;
+                border-radius: 0.5rem !important;
+                border: 1px solid #f1f5f9 !important;
+            }
+            div.px-4.py-2.bg-white.border-b:has(.w-8.h-8) .w-px.h-8 {
+                display: none !important;
+            }
+            div.px-4.py-2.bg-white.border-b:has(.w-8.h-8) .w-8.h-8 {
+                width: 1.5rem !important;
+                height: 1.5rem !important;
+                font-size: 0.75rem !important;
+                border-radius: 0.4rem !important;
+            }
+            div.px-4.py-2.bg-white.border-b:has(.w-8.h-8) p.text-lg {
+                font-size: 0.95rem !important;
+                font-weight: 800 !important;
+                line-height: 1 !important;
+            }
+            div.px-4.py-2.bg-white.border-b:has(.w-8.h-8) p.text-\[9px\] {
+                font-size: 7.5px !important;
+                font-weight: 800 !important;
+            }
+            .req-status-btn {
+                font-size: 9px !important;
+                padding: 0.25rem 0.6rem !important;
+                white-space: nowrap !important;
+            }
+            div:has(> .req-status-btn) {
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                gap: 0.3rem !important;
+                padding-bottom: 0.25rem !important;
+            }
+            div.flex.flex-wrap.items-center.gap-2:has(#reqSearch) {
+                display: flex !important;
+                gap: 0.35rem !important;
+                width: 100% !important;
+            }
+            div:has(> #reqSearch) {
+                flex: 1 !important;
+            }
+            #reqSearch {
+                font-size: 10px !important;
+                padding: 0.35rem 0.5rem 0.35rem 1.75rem !important;
+                width: 100% !important;
+            }
+            #reqPriFilter {
+                font-size: 10px !important;
+                padding: 0.35rem 0.5rem !important;
+                width: 110px !important;
+            }
+            #reqKanbanWrapper {
+                overflow-x: auto !important;
+                padding: 0.5rem 0.65rem 1rem 0.65rem !important;
+                scroll-snap-type: x mandatory;
+                -webkit-overflow-scrolling: touch;
+                background: #f8fafc !important;
+            }
+            #reqKanbanBoard {
+                display: flex !important;
+                gap: 0.65rem !important;
+                width: max-content !important;
+                min-width: 100% !important;
+                align-items: stretch !important;
+            }
+            #reqOpenCol, #reqProgressCol, #reqCompletedCol {
+                flex: 0 0 calc(100vw - 2.5rem) !important;
+                max-width: 380px !important;
+                min-width: 285px !important;
+                scroll-snap-align: center;
+                height: auto !important;
+                max-height: calc(100vh - 275px) !important;
+                border-radius: 0.85rem !important;
+                display: flex !important;
+                flex-direction: column !important;
+                box-shadow: 0 2px 6px -1px rgba(0,0,0,0.06), 0 1px 4px -2px rgba(0,0,0,0.04) !important;
+                border: 1px solid #e2e8f0 !important;
+            }
+            #reqKanbanBoard.single-col-mode #reqOpenCol,
+            #reqKanbanBoard.single-col-mode #reqProgressCol,
+            #reqKanbanBoard.single-col-mode #reqCompletedCol {
+                flex: 1 1 100% !important;
+                max-width: 100% !important;
+                min-width: 100% !important;
+            }
+            #reqOpenCol > div:first-child,
+            #reqProgressCol > div:first-child,
+            #reqCompletedCol > div:first-child {
+                padding: 0.5rem 0.75rem !important;
+                border-top-left-radius: 0.85rem !important;
+                border-top-right-radius: 0.85rem !important;
+            }
+
+            /* 11. FINANCIAL Tab on Mobile */
+            .tab-content-scroll {
+                padding: 0.65rem !important;
+            }
+            .grid.grid-cols-1.md\:grid-cols-3 {
+                gap: 0.5rem !important;
+            }
+            .grid.grid-cols-1.md\:grid-cols-3 > div {
+                padding: 0.85rem !important;
+                border-radius: 0.85rem !important;
+            }
+            .grid.grid-cols-1.md\:grid-cols-3 h3.text-2xl,
+            .grid.grid-cols-1.md\:grid-cols-3 h3.text-3xl {
+                font-size: 1.35rem !important;
+                font-weight: 900 !important;
+            }
+
+            /* 12. RELIABILITY Tab on Mobile */
+            .grid.grid-cols-1.sm\:grid-cols-2.lg\:grid-cols-4 {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 0.45rem !important;
+            }
+            .grid.grid-cols-1.sm\:grid-cols-2.lg\:grid-cols-4 > div {
+                padding: 0.65rem !important;
+                border-radius: 0.75rem !important;
+                gap: 0.45rem !important;
+            }
+            .grid.grid-cols-1.sm\:grid-cols-2.lg\:grid-cols-4 .w-12.h-12 {
+                width: 2rem !important;
+                height: 2rem !important;
+                font-size: 0.95rem !important;
+                border-radius: 0.5rem !important;
+            }
+            .grid.grid-cols-1.sm\:grid-cols-2.lg\:grid-cols-4 p.text-2xl {
+                font-size: 1.15rem !important;
+                font-weight: 900 !important;
+            }
+            .grid.grid-cols-1.sm\:grid-cols-2.lg\:grid-cols-4 p.text-\[11px\] {
+                font-size: 8px !important;
+            }
+
+            /* 13. PERFORMANCE Tab & DataTables on Mobile */
+            #perfTable th, #perfTable td,
+            #pmTable th, #pmTable td,
+            #pmOverdueTable th, #pmOverdueTable td,
+            #finCostTable th, #finCostTable td,
+            #wcTable th, #wcTable td {
+                padding: 0.35rem 0.45rem !important;
+                font-size: 9.5px !important;
+            }
+            .dataTables_wrapper .dataTables_info {
+                font-size: 0.7rem !important;
+                text-align: center !important;
+                padding: 0.3rem 0 !important;
+            }
+            .dataTables_wrapper .dataTables_paginate {
+                display: flex !important;
+                justify-content: center !important;
+                flex-wrap: wrap !important;
+                gap: 0.2rem !important;
+            }
+            .dataTables_wrapper .dataTables_paginate .paginate_button {
+                padding: 0.15rem 0.4rem !important;
+                font-size: 0.7rem !important;
+            }
+
+            /* 14. CNC Suite on Mobile */
+            #cncSuiteApp .p-4, #cncSuiteApp .p-5, #cncSuiteApp .p-6 {
+                padding: 0.65rem !important;
+            }
+            #cncSuiteApp h2.text-base {
+                font-size: 0.85rem !important;
+            }
+
+            /* 15. Detail Sidebars / Drawers on Mobile (#woSidebar & #reqSidebar) */
+            #woSidebar, #reqSidebar {
+                width: 100% !important;
+            }
+            #woSidebar > div.p-3, #reqSidebar > div.p-3 {
+                padding: 0.65rem 0.75rem !important;
+            }
+            #woSidebar .flex-1.overflow-y-auto,
+            #reqSidebar .flex-1.overflow-y-auto {
+                padding: 0.65rem !important;
+            }
+            #woSidebar .bg-white.rounded-lg,
+            #reqSidebar .bg-white.rounded-lg {
+                padding: 0.65rem !important;
+                border-radius: 0.65rem !important;
+                margin-bottom: 0.45rem !important;
+            }
+            #woSidebar .text-xs.font-bold,
+            #reqSidebar .text-xs.font-bold {
+                font-size: 10.5px !important;
+            }
+        }
+
+        /* Tab content area scroll */
+        body:not(.kanban-mode) .tab-content-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+
+        /* Custom dropdown search */
+        .dropdown-search-wrapper { position: relative; }
+        .custom-select-wrapper { position: relative; display: inline-block; width: 100%; }
+        .custom-select-display { display: flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.5rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 0.4rem; cursor: pointer; font-size: 0.75rem; font-weight: 600; color: #334155;
+user-select: none; transition: all 0.15s; }
+        .custom-select-display:hover { border-color: #94a3b8; background: white; }
+        .custom-select-dropdown { display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 90; background: white; border: 1px solid #cbd5e1; border-radius: 0.4rem; box-shadow: 0 10px 25px rgba(0,0,0,0.12); overflow:
+hidden; }
+        .custom-select-dropdown.open { display: block; }
+        .custom-select-options { overflow-y: auto; max-height: 200px; }
+        .custom-select-option { padding: 0.4rem 0.5rem; font-size: 0.75rem; cursor: pointer; color: #334155; font-weight: 500; transition: background 0.1s; }
+        .custom-select-option:hover, .custom-select-option.selected { background: #ecfdf5; color: #059669; font-weight: 700; }
+        .custom-select-search { width: 100%; padding: 0.5rem 0.5rem; border-bottom: 1px solid #f1f5f9; font-size: 0.75rem; outline: none; color: #334155; }
+        .custom-select-search::placeholder { color: #94a3b8; }
+
+        /* Ensure filter bar dropdowns always on top of kanban but below sidebar */
+        #customMekanikWrapper, #customKategoriWrapper, #customOrderTypeWrapper { position: relative; z-index: 90; }
+    </style>
+</head>
+
+<%-- Tentukan mode body class --%>
+<% DATA: lv_body_class TYPE string,
+         lv_kategori   TYPE string,
+         lv_status_badge_cls TYPE string,
+         lv_status_badge_txt TYPE string.
+   IF gv_tab = 'DASHBOARD' OR gv_tab = 'OPERASIONAL' OR gv_tab = 'REQUEST' OR gv_tab = 'WORKORDER'.
+     lv_body_class = 'kanban-mode'.
+   ELSE.
+     lv_body_class = ''.
+   ENDIF.
+%>
+
+<body class="bg-slate-100 text-slate-800 flex flex-col font-sans antialiased p-2 md:p-3 min-h-screen """>
+
+/* <% IF gv_message IS NOT INITIAL. %> */
+/* <% ENDIF. %> */
+
+    <div class="max-w-[1600px] mx-auto w-full flex-1 flex flex-col bg-white rounded-xl shadow-xl border border-slate-200 relative min-h-[calc(100vh-1.5rem)]">
+
+        <%-- ============================================================ --%>
+        <%-- HEADER --%>
+        <%-- ============================================================ --%>
+        <div class="bg-white border-b border-slate-200 px-3 sm:px-4 py-2.5 flex flex-col xl:flex-row justify-between items-center shrink-0 z-[50] gap-3 xl:gap-0 rounded-t-xl">
+            <div class="flex items-center gap-2 sm:gap-3 w-full xl:w-auto justify-between xl:justify-start">
+                <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center text-sm font-extrabold shadow-sm shrink-0">PW</div>
+                    <div>
+                        <h1 class="text-sm font-extrabold text-slate-800 leading-none flex items-center gap-2">
+                            PWID Central
+                            <span class="text-[9px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200 uppercase tracking-widest hidden sm:inline-block">
+/* <% IF gv_role = 'KORLINE' OR gv_role = 'Korline'. %>KORLINE MACHINING<% ELSE. %><%= gv_role %><% ENDIF. %> */
+/* <% IF gv_role = 'KORLINE' OR gv_role = 'Korline'. %> */
+/* <% ELSE. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_tab = 'OPERASIONAL' OR gv_tab = 'DASHBOARD' OR gv_tab = 'WORKORDER'. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_tab = 'DASHBOARD' OR gv_tab = 'OPERASIONAL'. %> */
+/* <% IF gv_tab = 'WORKORDER'. %>bg-blue-50 text-blue-600 */
+/* <% IF gv_tab = 'REQUEST'. %>bg-blue-50 text-blue-600 */
+/* <% IF gv_role <> 'KORLINE' AND gv_role <> 'Korline'. %> */
+/* <% IF gv_tab = 'FINANSIAL'. %>bg-blue-50 text-blue-600 */
+/* <% IF gv_tab = 'RELIABILITY'. %>bg-blue-50 text-blue-600 */
+/* <% IF gv_tab = 'PERFORMANCE'. %>bg-blue-50 text-blue-600 */
+/* <% ENDIF. %> */
+/* <% IF gv_tab = 'CNC_SUITE'. %>bg-blue-50 text-blue-600 */
+/* <% IF gv_tab <> 'REQUEST'. %> */
+/* <% IF gv_tab = 'CNC_SUITE'. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_tab = 'CNC_SUITE'. %>hidden<% ENDIF. %>"> */
+/* <% IF gv_role = 'ADMINISTRATOR' OR gv_role = 'VIEWER' OR */
+/* <% ENDIF. %> */
+/* <% IF gv_tab = 'DASHBOARD' OR gv_tab = 'OPERASIONAL' OR */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_tab = 'OPERASIONAL' OR gv_tab = 'DASHBOARD' OR gv_tab = 'WORKORDER'. %> */
+/* <% IF gv_tab = 'WORKORDER'. %> */
+/* <% ELSE. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_role = 'KORLINE' OR gv_role = 'Korline'. %> */
+/* <% ELSE. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_role = 'ADMINISTRATOR' OR gv_role = 'VIEWER' OR gv_role = 'Viewer'. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_role <> 'KORLINE' AND gv_role <> 'Korline'. %> */
+/* <% IF gs_report-auart = 'Z002'. %> */
+/* <% ELSEIF gs_report-auart = 'Z004'. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-invnr IS NOT INITIAL OR ( gs_report-eqktx IS NOT INITIAL AND gs_report-eqktx <> '-' ). %> */
+/* <% IF gs_report-eqktx <> '-' AND gs_report-eqktx IS NOT INITIAL. %> */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-auart = 'Z002'. %> */
+/* <% ELSEIF gs_report-auart = 'Z004'. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-invnr IS NOT INITIAL OR ( gs_report-eqktx IS NOT INITIAL AND gs_report-eqktx <> '-' ). %> */
+/* <% IF gs_report-eqktx <> '-' AND gs_report-eqktx IS NOT INITIAL. %> */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-auart = 'Z002'. %> */
+/* <% ELSEIF gs_report-auart = 'Z004'. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-invnr IS NOT INITIAL OR ( gs_report-eqktx IS NOT INITIAL AND gs_report-eqktx <> '-' ). %> */
+/* <% IF gs_report-eqktx <> '-' AND gs_report-eqktx IS NOT INITIAL. %> */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-auart = 'Z002'. %> */
+/* <% ELSEIF gs_report-auart = 'Z004'. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-invnr IS NOT INITIAL OR ( gs_report-eqktx IS NOT INITIAL AND gs_report-eqktx <> '-' ). %> */
+/* <% IF gs_report-eqktx <> '-' AND gs_report-eqktx IS NOT INITIAL. %> */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-auart = 'Z002'. %> */
+/* <% ELSEIF gs_report-auart = 'Z004'. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-invnr IS NOT INITIAL OR ( gs_report-eqktx IS NOT INITIAL AND gs_report-eqktx <> '-' ). %> */
+/* <% IF gs_report-eqktx <> '-' AND gs_report-eqktx IS NOT INITIAL. %> */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_role <> 'KORLINE' AND gv_role <> 'Korline'. %> */
+/* <% IF gs_report-auart = 'Z002'. %> */
+/* <% ELSEIF gs_report-auart = 'Z004'. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-invnr IS NOT INITIAL OR ( gs_report-eqktx IS NOT INITIAL AND gs_report-eqktx <> '-' ). %> */
+/* <% IF gs_report-eqktx <> '-' AND gs_report-eqktx IS NOT INITIAL. %> */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-auart = 'Z002'. %> */
+/* <% ELSEIF gs_report-auart = 'Z004'. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-invnr IS NOT INITIAL OR ( gs_report-eqktx IS NOT INITIAL AND gs_report-eqktx <> '-' ). %> */
+/* <% IF gs_report-eqktx <> '-' AND gs_report-eqktx IS NOT INITIAL. %> */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-auart = 'Z002'. %> */
+/* <% ELSEIF gs_report-auart = 'Z004'. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-invnr IS NOT INITIAL OR ( gs_report-eqktx IS NOT INITIAL AND gs_report-eqktx <> '-' ). %> */
+/* <% IF gs_report-eqktx <> '-' AND gs_report-eqktx IS NOT INITIAL. %> */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-auart = 'Z002'. %> */
+/* <% ELSEIF gs_report-auart = 'Z004'. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-invnr IS NOT INITIAL OR ( gs_report-eqktx IS NOT INITIAL AND gs_report-eqktx <> '-' ). %> */
+/* <% IF gs_report-eqktx <> '-' AND gs_report-eqktx IS NOT INITIAL. %> */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% IF lv_disp_plant = '2000'. %> */
+/* <% ELSE. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-auart = 'Z002'. %> */
+/* <% ELSEIF gs_report-auart = 'Z004'. %> */
+/* <% ENDIF. %> */
+/* <% IF gs_report-invnr IS NOT INITIAL OR ( gs_report-eqktx IS NOT INITIAL AND gs_report-eqktx <> '-' ). %> */
+/* <% IF gs_report-eqktx <> '-' AND gs_report-eqktx IS NOT INITIAL. %> */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% ENDIF. %> */
+/* <% ELSEIF gv_tab = 'REQUEST'. %> */
+/* <% ELSEIF gv_tab = 'PROCEDURE'. %> */
+/* <% IF gv_pm_overdue_count > 0. %> */
+/* <% ENDIF. %> */
+/* <% ELSEIF gv_tab = 'FINANSIAL'. %> */
+/* <% ELSEIF gv_tab = 'RELIABILITY'. %> */
+/* <% ELSEIF gv_tab = 'PERFORMANCE'. %> */
+/* <% ELSEIF gv_tab = 'CNC_SUITE'. %> */
+/* <% IF gv_tab = 'CNC_SUITE' AND gv_eq_wo_json IS NOT INITIAL. %> */
+/* <% ELSE. %> */
+/* <% ENDIF. %>; */
+/* <% ELSE. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_role = 'KORLINE' OR gv_role = 'Korline'. %> */
+/* <% ELSE. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_role = 'KORLINE' OR gv_role = 'Korline'. %> */
+/* <% ELSE. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_role = 'KORLINE' OR gv_role = 'Korline'. %> */
+/* <% ELSE. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_role = 'KORLINE' OR gv_role = 'Korline'. %> */
+/* <% ELSE. %> */
+/* <% ENDIF. %> */
+/* <% IF gv_role = 'KORLINE' OR gv_role = 'Korline'. %> */
+/* <% ELSE. %> */
+/* <% ENDIF. %> */

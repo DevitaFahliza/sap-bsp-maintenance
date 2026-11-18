@@ -1,0 +1,419 @@
+* =================================================================
+* 1. PROTECT AUTHENTICATION & AUTHORIZATION (MECHANIC ONLY)
+* =================================================================
+DATA: lv_secure_nik TYPE string,
+      lv_role        TYPE string,
+      lv_session     TYPE string.
+
+lv_session = runtime->session_id.
+cl_bsp_server_side_cookie=>get_server_cookie(
+  EXPORTING name = 'AUTH_COOKIE' application_name = runtime->application_name
+            application_namespace = runtime->application_namespace
+            username = space session_id = lv_session data_name = 'USER_NIK'
+  CHANGING data_value = lv_secure_nik
+).
+
+IF lv_secure_nik IS INITIAL.
+  request->get_cookie( EXPORTING name = 'PERM_AUTH' IMPORTING value = lv_secure_nik ).
+  IF lv_secure_nik IS NOT INITIAL.
+    SELECT SINGLE user_role FROM zuser_maint INTO @lv_role WHERE nik = @lv_secure_nik.
+    IF sy-subrc = 0 AND ( lv_role = 'MEKANIK' OR lv_role = 'Mekanik' ).
+      cl_bsp_server_side_cookie=>set_server_cookie(
+        EXPORTING name = 'AUTH_COOKIE' application_name = runtime->application_name
+                  application_namespace = runtime->application_namespace
+                  username = space session_id = lv_session data_name = 'USER_NIK'
+                  data_value = lv_secure_nik expiry_time_rel = 86400
+      ).
+    ELSE.
+      CLEAR lv_secure_nik.
+    ENDIF.
+  ENDIF.
+ENDIF.
+
+IF lv_secure_nik IS INITIAL. navigation->goto_page( 'login.htm' ). RETURN. ENDIF.
+
+IF lv_role IS INITIAL.
+  SELECT SINGLE user_role FROM zuser_maint INTO @lv_role WHERE nik = @lv_secure_nik.
+ENDIF.
+IF lv_role <> 'MEKANIK' AND lv_role <> 'Mekanik'. navigation->goto_page( 'login.htm' ). RETURN. ENDIF.
+
+* =================================================================
+* 2. READ ACTIVE PLANT FROM BROWSER COOKIE
+* =================================================================
+DATA: lv_active_plant TYPE string.
+request->get_cookie( EXPORTING name = 'ACTIVE_PLANT' IMPORTING value = lv_active_plant ).
+
+IF lv_active_plant IS INITIAL.
+  DATA: lv_auth_plant TYPE string, lt_plants TYPE TABLE OF string.
+  SELECT SINGLE auth_plant FROM zuser_maint INTO @lv_auth_plant WHERE nik = @lv_secure_nik.
+  IF sy-subrc = 0 AND lv_auth_plant IS NOT INITIAL.
+    REPLACE ALL OCCURRENCES OF ` ` IN lv_auth_plant WITH ``.
+    SPLIT lv_auth_plant AT ',' INTO TABLE lt_plants.
+    READ TABLE lt_plants INTO lv_active_plant INDEX 1.
+  ENDIF.
+ENDIF.
+IF lv_active_plant IS INITIAL. lv_active_plant = '1000'. ENDIF.
+
+* =================================================================
+* 3. IDENTIFY LOGGED-IN MECHANIC UNIT & PIC DIRECTORY
+* =================================================================
+DATA: lv_my_nama TYPE string, lv_my_unit TYPE string.
+SELECT SINGLE nama_karyawan FROM zuser_maint INTO @lv_my_nama WHERE nik = @lv_secure_nik.
+DATA(lv_my_u) = lv_my_nama. TRANSLATE lv_my_u TO UPPER CASE.
+
+IF lv_active_plant = '1000'.
+  IF lv_my_u CS 'ANNAS' OR lv_my_u CS 'IRFAN'. lv_my_unit = 'METAL'.
+  ELSEIF lv_my_u CS 'SULI' OR lv_my_u CS 'FUAD'. lv_my_unit = 'WW'.
+  ELSEIF lv_my_u CS 'RUDY' OR lv_my_u CS 'SADIO'. lv_my_unit = 'PANELING'.
+  ELSEIF lv_my_u CS 'ROJI' OR lv_my_u CS 'BUKY'. lv_my_unit = 'SAWMILL'.
+  ELSEIF lv_my_u CS 'ANTONI'. lv_my_unit = 'OFFICE'.
+  ENDIF.
+ELSEIF lv_active_plant = '2000'.
+  IF lv_my_u CS 'FERNANDA' OR lv_my_u CS 'NANDA' OR lv_my_u CS 'NASYEH'. lv_my_unit = 'CHAIR'.
+  ELSEIF lv_my_u CS 'SLAMET' OR lv_my_u CS 'JUDAN' OR lv_my_u CS 'AJUDAN'. lv_my_unit = 'PAINTING'.
+  ELSEIF lv_my_u CS 'EKO' OR lv_my_u CS 'SAMSURI' OR lv_my_u CS 'SYAHRUL' OR lv_my_u CS 'THAUFIQ' OR lv_my_u CS 'TOPIK'. lv_my_unit = 'CASEGOOD'.
+  ELSEIF lv_my_u CS 'JAINUL'. lv_my_unit = 'BUILDING'.
+  ENDIF.
+ENDIF.
+
+TYPES: BEGIN OF ty_tek_zu,
+         nik           TYPE zuser_maint-nik,
+         nama_karyawan TYPE zuser_maint-nama_karyawan,
+         sub_endpoint  TYPE string,
+         sub_p256dh    TYPE string,
+         sub_auth      TYPE string,
+       END OF ty_tek_zu.
+DATA: lt_tek_zu TYPE TABLE OF ty_tek_zu, ls_tek_zu TYPE ty_tek_zu.
+
+SELECT nik, nama_karyawan, sub_endpoint, sub_p256dh, sub_auth
+  FROM zuser_maint WHERE user_role = 'MEKANIK' INTO TABLE @lt_tek_zu.
+
+* =================================================================
+* 4. QUERY OPEN POOL NOTIFICATIONS & PROCESS 15-MIN SLA ESCALATION
+* =================================================================
+TYPES: BEGIN OF ty_notif_pool,
+         qmnum TYPE viqmel-qmnum,
+         qmtxt TYPE viqmel-qmtxt,
+         equnr TYPE viqmel-equnr,
+         tplnr TYPE viqmel-tplnr,
+         iwerk TYPE viqmel-iwerk,
+         priok TYPE viqmel-priok,
+         qmdat TYPE viqmel-qmdat,
+         mzeit TYPE viqmel-mzeit,
+         erdat TYPE viqmel-erdat,
+         erzet TYPE viqmel-erzet,
+       END OF ty_notif_pool.
+DATA: lt_raw_pool TYPE TABLE OF ty_notif_pool,
+      ls_raw_pool TYPE ty_notif_pool,
+      lv_date_lim TYPE dats.
+
+lv_date_lim = sy-datum - 7.
+
+SELECT qmnum, qmtxt, equnr, tplnr, iwerk, priok, qmdat, mzeit, erdat, erzet
+  FROM viqmel
+  INTO TABLE @lt_raw_pool
+  WHERE qmart = 'Z1'
+    AND aufnr = @space
+    AND erdat >= @lv_date_lim
+  ORDER BY erdat DESCENDING, erzet DESCENDING.
+
+CLEAR: gv_pool_html, gv_pool_count.
+DATA: lv_items_html TYPE string.
+
+LOOP AT lt_raw_pool INTO ls_raw_pool.
+  " Filter plant
+  DATA: lv_pool_plant TYPE werks_d.
+  IF ls_raw_pool-iwerk IS NOT INITIAL.
+    lv_pool_plant = ls_raw_pool-iwerk.
+  ELSEIF ls_raw_pool-tplnr CS '1-'. lv_pool_plant = '1000'.
+  ELSEIF ls_raw_pool-tplnr CS '2-'. lv_pool_plant = '2000'.
+  ELSE. lv_pool_plant = lv_active_plant.
+  ENDIF.
+
+  IF lv_pool_plant <> lv_active_plant.
+    CONTINUE.
+  ENDIF.
+
+  " Tentukan Unit Kerusakan
+  DATA: lv_n_unit TYPE string, lv_n_unit_lbl TYPE string.
+  DATA(lv_floc_u) = ls_raw_pool-tplnr. TRANSLATE lv_floc_u TO UPPER CASE.
+
+  IF lv_pool_plant = '1000' OR lv_floc_u CS '1-'.
+    IF lv_floc_u CS 'METAL'. lv_n_unit = 'METAL'. lv_n_unit_lbl = 'Metal'.
+    ELSEIF lv_floc_u CS 'SAWMILL' OR lv_floc_u CS 'SLICER'. lv_n_unit = 'SAWMILL'. lv_n_unit_lbl = 'Sawmill & Slicer'.
+    ELSEIF lv_floc_u CS 'PANELING'. lv_n_unit = 'PANELING'. lv_n_unit_lbl = 'Paneling'.
+    ELSEIF lv_floc_u CS 'OFFICE' OR lv_floc_u CS 'UTILITY' OR lv_floc_u CS 'UTILITIES' OR lv_floc_u CS 'FACTORY'.
+      lv_n_unit = 'OFFICE'. lv_n_unit_lbl = 'Factory Office & Util'.
+    ELSE. lv_n_unit = 'WW'. lv_n_unit_lbl = 'Woodworking (WW)'.
+    ENDIF.
+  ELSEIF lv_pool_plant = '2000' OR lv_floc_u CS '2-'.
+    IF lv_floc_u CS 'CHAIR'. lv_n_unit = 'CHAIR'. lv_n_unit_lbl = 'Chair'.
+    ELSEIF lv_floc_u CS 'EDGE BANDING' OR lv_floc_u CS 'PAINTING' OR lv_floc_u CS 'FINISHING'.
+      lv_n_unit = 'PAINTING'. lv_n_unit_lbl = 'Painting / Finishing'.
+    ELSEIF lv_floc_u CS 'CASEGOOD' OR lv_floc_u CS 'CG ' OR lv_floc_u CS 'BED' OR lv_floc_u CS 'BRUNSWICK' OR lv_floc_u CS 'SPORT GAME'.
+      lv_n_unit = 'CASEGOOD'. lv_n_unit_lbl = 'Casegood'.
+    ELSE. lv_n_unit = 'BUILDING'. lv_n_unit_lbl = 'Building / FWH'.
+    ENDIF.
+  ELSE.
+    lv_n_unit = 'GENERAL'. lv_n_unit_lbl = 'General Maintenance'.
+  ENDIF.
+
+  " Hitung durasi antrian (detik)
+  DATA: lv_n_date TYPE dats, lv_n_time TYPE uzeit, lv_el_sec TYPE i, lv_rem_sec TYPE i.
+  lv_n_date = ls_raw_pool-erdat. IF lv_n_date IS INITIAL. lv_n_date = ls_raw_pool-qmdat. ENDIF.
+  lv_n_time = ls_raw_pool-erzet. IF lv_n_time IS INITIAL. lv_n_time = ls_raw_pool-mzeit. ENDIF.
+  lv_el_sec = ( sy-datum - lv_n_date ) * 86400 + ( sy-uzeit - lv_n_time ).
+  IF lv_el_sec < 0. lv_el_sec = 0. ENDIF.
+  lv_rem_sec = 900 - lv_el_sec. " 15 Menit = 900 detik
+
+  " Tentukan NIK PIC Unit untuk fallback
+  DATA: lv_pic_nik TYPE zuser_maint-nik, lv_pic_nm TYPE string,
+        ls_esc_sub TYPE ty_tek_zu.
+  CLEAR: lv_pic_nik, lv_pic_nm, ls_esc_sub.
+
+  IF lv_pool_plant = '1000'.
+    IF lv_n_unit = 'METAL'.
+      LOOP AT lt_tek_zu INTO ls_esc_sub WHERE nama_karyawan CS 'Annas' OR nama_karyawan CS 'ANNAS'.
+        lv_pic_nik = ls_esc_sub-nik. lv_pic_nm = ls_esc_sub-nama_karyawan. EXIT.
+      ENDLOOP.
+    ELSEIF lv_n_unit = 'WW'.
+      LOOP AT lt_tek_zu INTO ls_esc_sub WHERE nama_karyawan CS 'Suli' OR nama_karyawan CS 'SULI'.
+        lv_pic_nik = ls_esc_sub-nik. lv_pic_nm = ls_esc_sub-nama_karyawan. EXIT.
+      ENDLOOP.
+    ELSEIF lv_n_unit = 'PANELING'.
+      LOOP AT lt_tek_zu INTO ls_esc_sub WHERE nama_karyawan CS 'Rudy' OR nama_karyawan CS 'RUDY'.
+        lv_pic_nik = ls_esc_sub-nik. lv_pic_nm = ls_esc_sub-nama_karyawan. EXIT.
+      ENDLOOP.
+    ELSEIF lv_n_unit = 'SAWMILL'.
+      LOOP AT lt_tek_zu INTO ls_esc_sub WHERE nama_karyawan CS 'Roji' OR nama_karyawan CS 'ROJI'.
+        lv_pic_nik = ls_esc_sub-nik. lv_pic_nm = ls_esc_sub-nama_karyawan. EXIT.
+      ENDLOOP.
+    ELSEIF lv_n_unit = 'OFFICE'.
+      LOOP AT lt_tek_zu INTO ls_esc_sub WHERE nama_karyawan CS 'Antoni' OR nama_karyawan CS 'ANTONI'.
+        lv_pic_nik = ls_esc_sub-nik. lv_pic_nm = ls_esc_sub-nama_karyawan. EXIT.
+      ENDLOOP.
+    ENDIF.
+  ELSEIF lv_pool_plant = '2000'.
+    IF lv_n_unit = 'CHAIR'.
+      LOOP AT lt_tek_zu INTO ls_esc_sub WHERE nama_karyawan CS 'Fernanda' OR nama_karyawan CS 'Nanda' OR nama_karyawan CS 'NANDA'.
+        lv_pic_nik = ls_esc_sub-nik. lv_pic_nm = ls_esc_sub-nama_karyawan. EXIT.
+      ENDLOOP.
+    ELSEIF lv_n_unit = 'PAINTING'.
+      LOOP AT lt_tek_zu INTO ls_esc_sub WHERE nama_karyawan CS 'Slamet' OR nama_karyawan CS 'SLAMET'.
+        lv_pic_nik = ls_esc_sub-nik. lv_pic_nm = ls_esc_sub-nama_karyawan. EXIT.
+      ENDLOOP.
+    ELSEIF lv_n_unit = 'CASEGOOD'.
+      LOOP AT lt_tek_zu INTO ls_esc_sub WHERE nama_karyawan CS 'Eko' OR nama_karyawan CS 'EKO'.
+        lv_pic_nik = ls_esc_sub-nik. lv_pic_nm = ls_esc_sub-nama_karyawan. EXIT.
+      ENDLOOP.
+    ELSEIF lv_n_unit = 'BUILDING'.
+      LOOP AT lt_tek_zu INTO ls_esc_sub WHERE nama_karyawan CS 'Jainul' OR nama_karyawan CS 'JAINUL'.
+        lv_pic_nik = ls_esc_sub-nik. lv_pic_nm = ls_esc_sub-nama_karyawan. EXIT.
+      ENDLOOP.
+    ENDIF.
+  ENDIF.
+
+  " Jika PIC belum ditemukan, ambil default NIK pertama di plant
+  IF lv_pic_nik IS INITIAL.
+    READ TABLE lt_tek_zu INTO ls_esc_sub INDEX 1.
+    IF sy-subrc = 0. lv_pic_nik = ls_esc_sub-nik. lv_pic_nm = ls_esc_sub-nama_karyawan. ENDIF.
+  ENDIF.
+
+  " =================================================================
+  " KONDISI A: SUDAH LEWAT 15 MENIT -> AUTO-ESCALATE KE NIK PIC UNIT!
+  " =================================================================
+  IF lv_rem_sec <= 0.
+    DATA: lv_esc_aufnr TYPE aufnr, lv_esc_wc TYPE arbpl, lv_esc_pln TYPE ingrp,
+          lv_esc_ppsid TYPE crhd-objid, lt_esc_ret TYPE TABLE OF bapiret2.
+
+    IF lv_pool_plant = '1000'. lv_esc_pln = '10'. lv_esc_wc = 'PMKM002'.
+    ELSEIF lv_pool_plant = '2000'. lv_esc_pln = '20'. lv_esc_wc = 'PMKM004'.
+    ELSE. lv_esc_pln = '30'. lv_esc_wc = 'PMKM006'.
+    ENDIF.
+
+    IF ls_raw_pool-equnr IS NOT INITIAL.
+      SELECT SINGLE iwerk ingrp ppsid INTO (lv_pool_plant, lv_esc_pln, lv_esc_ppsid)
+        FROM v_equi WHERE equnr = ls_raw_pool-equnr AND datbi = '99991231'.
+      IF lv_esc_ppsid IS NOT INITIAL AND lv_esc_ppsid <> '00000000'.
+        SELECT SINGLE arbpl INTO lv_esc_wc FROM crhd WHERE objty = 'A' AND objid = lv_esc_ppsid.
+      ENDIF.
+    ENDIF.
+
+    CALL FUNCTION 'ZFM_CREATE_ORDER_IW34_KELVIN'
+      EXPORTING
+        iv_notif_no      = ls_raw_pool-qmnum
+        iv_equipment     = ls_raw_pool-equnr
+        iv_order_type    = 'Z001'
+        iv_short_text    = ls_raw_pool-qmtxt
+        iv_plant         = lv_pool_plant
+        iv_work_center   = lv_esc_wc
+        iv_start_date    = sy-datum
+        iv_start_time    = sy-uzeit
+        iv_planner_group = lv_esc_pln
+        iv_mekanik       = lv_pic_nik
+        iv_lokasi        = ls_raw_pool-tplnr
+        iv_priority      = ls_raw_pool-priok
+      IMPORTING
+        ev_order_no      = lv_esc_aufnr
+      TABLES
+        et_return        = lt_esc_ret.
+
+    IF lv_esc_aufnr IS NOT INITIAL AND lv_esc_aufnr(1) <> '%'.
+      DATA: ls_chat_esc TYPE zwo_chat.
+      ls_chat_esc-mandt     = sy-mandt.
+      ls_chat_esc-aufnr     = lv_esc_aufnr.
+      ls_chat_esc-timestamp = sy-datum && sy-uzeit.
+      ls_chat_esc-sender    = 'SYSTEM'.
+      ls_chat_esc-role      = 'SYSTEM'.
+      ls_chat_esc-message   = |[ESKALASI 15 MENIT] Melebihi 15 menit tanpa klaim. WO resmi diterbitkan otomatis ke PIC Unit: { lv_pic_nm } ({ lv_pic_nik }).|.
+      MODIFY zwo_chat FROM ls_chat_esc.
+      COMMIT WORK AND WAIT.
+
+      " Kirim Web Push Darurat ke NIK PIC
+      IF ls_esc_sub-sub_endpoint IS NOT INITIAL.
+        DATA: lo_esc_cl TYPE REF TO if_http_client, lv_esc_json TYPE string, lv_esc_cln TYPE string.
+        lv_esc_cln = lv_esc_aufnr. SHIFT lv_esc_cln LEFT DELETING LEADING '0'.
+        CONCATENATE
+          `{`
+          `"endpoint":"` ls_esc_sub-sub_endpoint `",`
+          `"p256dh":"` ls_esc_sub-sub_p256dh `",`
+          `"auth":"` ls_esc_sub-sub_auth `",`
+          `"title":"⚠️ ESKALASI 15 MENIT: WO #` lv_esc_cln `",`
+          `"body":"Notif belum diambil teknisi unit. WO resmi dialihkan otomatis ke Anda selaku PIC Unit ` lv_n_unit_lbl `!",`
+          `"url":"https://fiori-maintenance.kayumebel.net/sap(bD1lbiZjPTMwMA==)/bc/bsp/sap/z_maint_app/mekanik_wo_detail.htm?aufnr=` lv_esc_aufnr `"`
+          `}` INTO lv_esc_json.
+
+        CALL METHOD cl_http_client=>create_by_url
+          EXPORTING url = 'http://192.168.254.167:3000/kirim-notif'
+          IMPORTING client = lo_esc_cl
+          EXCEPTIONS OTHERS = 1.
+        IF sy-subrc = 0 AND lo_esc_cl IS BOUND.
+          lo_esc_cl->request->set_method( 'POST' ).
+          lo_esc_cl->request->set_content_type( 'application/json' ).
+          lo_esc_cl->request->set_cdata( lv_esc_json ).
+          CALL METHOD lo_esc_cl->send EXPORTING timeout = 2 EXCEPTIONS OTHERS = 1.
+          IF sy-subrc = 0. CALL METHOD lo_esc_cl->receive EXCEPTIONS OTHERS = 1. ENDIF.
+          lo_esc_cl->close( ).
+        ENDIF.
+      ENDIF.
+      CONTINUE.
+    ENDIF.
+  ENDIF.
+
+  " =================================================================
+  " KONDISI B: MASIH DALAM 15 MENIT -> TAMPILKAN DI POOL ANTRIAN!
+  " =================================================================
+  gv_pool_count = gv_pool_count + 1.
+
+  DATA: lv_eq_txt TYPE eqkt-eqktx, lv_invnr_txt TYPE equi-invnr, lv_qmnum_c TYPE string.
+  lv_qmnum_c = ls_raw_pool-qmnum. SHIFT lv_qmnum_c LEFT DELETING LEADING '0'.
+
+  IF ls_raw_pool-equnr IS NOT INITIAL.
+    SELECT SINGLE invnr FROM equi INTO lv_invnr_txt WHERE equnr = ls_raw_pool-equnr.
+    SELECT SINGLE eqktx FROM eqkt INTO lv_eq_txt WHERE equnr = ls_raw_pool-equnr AND spras = sy-langu.
+  ENDIF.
+  IF lv_eq_txt IS INITIAL. lv_eq_txt = ls_raw_pool-qmtxt. ENDIF.
+
+  DATA: lv_disp_eq TYPE string.
+  IF lv_invnr_txt IS NOT INITIAL.
+    lv_disp_eq = |{ lv_invnr_txt } - { lv_eq_txt }|.
+  ELSE.
+    DATA: lv_cln_eq TYPE string. lv_cln_eq = ls_raw_pool-equnr. SHIFT lv_cln_eq LEFT DELETING LEADING '0'.
+    lv_disp_eq = |{ lv_cln_eq } - { lv_eq_txt }|.
+  ENDIF.
+
+  DATA: lv_is_mine TYPE abap_bool VALUE abap_false.
+  IF lv_my_unit IS NOT INITIAL AND lv_my_unit = lv_n_unit.
+    lv_is_mine = abap_true.
+  ENDIF.
+
+  DATA: lv_rem_min TYPE i, lv_rem_sec_only TYPE i.
+  lv_rem_min = lv_rem_sec / 60.
+  lv_rem_sec_only = lv_rem_sec MOD 60.
+
+  DATA: lv_card_border TYPE string, lv_badge_bg TYPE string.
+  IF lv_is_mine = abap_true.
+    lv_card_border = 'border-amber-300 ring-2 ring-amber-400 bg-amber-50/40'.
+    lv_badge_bg    = 'bg-amber-500 text-white animate-pulse'.
+  ELSE.
+    lv_card_border = 'border-slate-200 bg-white'.
+    lv_badge_bg    = 'bg-slate-700 text-white'.
+  ENDIF.
+
+  lv_items_html = lv_items_html &&
+    |<div class="p-4 sm:p-5 rounded-xl border { lv_card_border } shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all">| &&
+    |  <div class="flex-1">| &&
+    |    <div class="flex items-center gap-2 flex-wrap mb-1.5">| &&
+    |      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider { lv_badge_bg }">| &&
+    |        <i class="fas fa-layer-group mr-1"></i> UNIT { lv_n_unit_lbl }| &&
+    |      </span>| &&
+    |      <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">| &&
+    |        Notif #{ lv_qmnum_c }| &&
+    |      </span>| &&
+    |      <span class="text-xs font-semibold text-slate-400">| &&
+    |        <i class="far fa-clock mr-1"></i> { lv_n_date+6(2) }.{ lv_n_date+4(2) }.{ lv_n_date(4) } { lv_n_time(2) }:{ lv_n_time+2(2) }| &&
+    |      </span>| &&
+    |    </div>| &&
+    |    <h3 class="text-base sm:text-lg font-bold text-slate-800 leading-snug">{ lv_disp_eq }</h3>| &&
+    |    <p class="text-xs sm:text-sm text-slate-600 mt-1 font-medium"><i class="fas fa-exclamation-circle text-rose-500 mr-1"></i> Gejala: <strong>{ ls_raw_pool-qmtxt }</strong></p>| &&
+    |    <div class="flex items-center gap-2 mt-2">| &&
+    |      <span class="text-[11px] font-bold text-slate-500">| &&
+    |        <i class="fas fa-map-marker-alt text-slate-400 mr-1"></i> { ls_raw_pool-tplnr }| &&
+    |      </span>| &&
+    |    </div>| &&
+    |  </div>| &&
+    |  <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">| &&
+    |    <div class="text-center md:text-right px-3 py-1.5 bg-rose-50 border border-rose-200 rounded-lg">| &&
+    |      <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600 block">SLA Bebas Klaim</span>| &&
+    |      <span class="text-xs sm:text-sm font-black text-rose-700 sla-timer" data-rem="{ lv_rem_sec }">| &&
+    |        <i class="fas fa-stopwatch mr-1 animate-spin"></i> { lv_rem_min }m { lv_rem_sec_only }s| &&
+    |      </span>| &&
+    |    </div>| &&
+    |    <button type="button" onclick="confirmClaimTask('{ ls_raw_pool-qmnum }', '{ lv_disp_eq }')" | &&
+    |      class="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold text-xs sm:text-sm rounded-lg shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95">| &&
+    |      <i class="fas fa-bolt text-amber-200"></i> Ambil Pekerjaan Ini| &&
+    |    </button>| &&
+    |  </div>| &&
+    |</div>|.
+ENDLOOP.
+
+IF gv_pool_count > 0.
+  gv_pool_html =
+    |<div class="mb-6 p-4 sm:p-6 bg-gradient-to-br from-amber-50/80 via-white to-orange-50/50 border border-amber-200 rounded-2xl shadow-sm">| &&
+    |  <div class="flex items-center justify-between mb-4 pb-3 border-b border-amber-100 flex-wrap gap-2">| &&
+    |    <div class="flex items-center gap-2.5">| &&
+    |      <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-black text-base shadow-sm">| &&
+    |        <i class="fas fa-bolt"></i>| &&
+    |      </div>| &&
+    |      <div>| &&
+    |        <h2 class="text-base sm:text-lg font-black text-slate-800 leading-tight">Antrian Kerusakan Unit Terbuka (Open Pool)</h2>| &&
+    |        <p class="text-xs text-slate-500 font-medium">Notifikasi lapor operator yang siap diklaim teknisi unit tanpa perantara admin.</p>| &&
+    |      </div>| &&
+    |    </div>| &&
+    |    <span class="px-3 py-1 bg-amber-100 text-amber-800 text-xs font-black rounded-full border border-amber-200 shadow-2xs">| &&
+    |      { gv_pool_count } Tersedia| &&
+    |    </span>| &&
+    |  </div>| &&
+    |  <div class="space-y-3">| &&
+    |    { lv_items_html }| &&
+    |  </div>| &&
+    |</div>|.
+ELSE.
+  gv_pool_html = ''.
+ENDIF.
+
+* =================================================================
+* 5. PANGGIL TUGAS MEKANIK
+* =================================================================
+gv_pernr = lv_secure_nik.
+CLEAR gt_tasks[].
+
+IF gv_pernr IS NOT INITIAL.
+  CALL FUNCTION 'ZFM_GET_MEKANIK_TASK'
+    EXPORTING iv_nik   = gv_pernr
+    TABLES    et_tasks = gt_tasks.
+
+  IF lv_active_plant IS NOT INITIAL.
+    DELETE gt_tasks WHERE werks <> lv_active_plant.
+  ENDIF.
+ENDIF.

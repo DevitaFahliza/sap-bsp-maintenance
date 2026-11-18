@@ -23,35 +23,66 @@
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = { theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
     </script>
 
     <style>
+        /* Enforce Plus Jakarta Sans globally */
+        html, body, table, th, td, input, button, select, textarea, .dataTables_wrapper {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+        }
+        *:not(i):not([class*="fa"]):not([class*="fa-"]) {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Protect FontAwesome icons */
+        .fa, .fas, .far, .fab, .fad, .fal, [class*="fa-"], [class*="fa-"]::before, [class*="fa-"]::after {
+            font-family: "Font Awesome 6 Free" !important;
+        }
+        .fab, .fab::before {
+            font-family: "Font Awesome 6 Brands" !important;
+        }
+
         ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
         .dataTables_wrapper .dataTables_filter, .dataTables_wrapper .dataTables_length { display: none; }
 
         table.dataTable { border-bottom: none !important; margin-top: 0 !important; width: 100% !important; border-collapse: collapse; margin-bottom: 0 !important;}
         table.dataTable.no-footer { border-bottom: none !important; }
-        table.dataTable thead th { border-bottom: 1px solid #e2e8f0 !important; background: #f8fafc; color: #475569; font-size: 0.75rem; text-transform: uppercase; padding: 1rem 1.5rem; text-align: left; font-weight: 700; letter-spacing: 0.05em;
-white-space: nowrap;}
-        table.dataTable tbody td { padding: 1rem 1.5rem; border-bottom: 1px solid #f1f5f9; font-size: 0.875rem; color: #334155; font-weight: 500; vertical-align: middle;}
+        table.dataTable thead th {
+            border-bottom: 1px solid #e2e8f0 !important;
+            background: #f8fafc;
+            color: #475569;
+            font-size: 0.78rem !important;
+            text-transform: uppercase;
+            padding: 0.65rem 0.75rem !important;
+            text-align: left;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            white-space: nowrap;
+        }
+        table.dataTable tbody td {
+            padding: 0.6rem 0.75rem !important;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.825rem !important;
+            color: #334155;
+            font-weight: 500;
+            vertical-align: middle;
+            line-height: 1.35rem;
+        }
         table.dataTable tbody tr:hover { background-color: #f8fafc; }
 
-        .dataTables_wrapper .dataTables_info { padding-top: 0 !important; font-size: 0.875rem; color: #475569 !important; font-weight: 400; }
-        .dataTables_wrapper .dataTables_paginate { display: inline-flex; border-radius: 0.5rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); padding-top: 0 !important; margin: 0 !important; }
-        .dataTables_wrapper .dataTables_paginate .paginate_button { padding: 0.5rem 0.875rem !important; margin: 0 !important; margin-left: -1px !important; border: 1px solid #e2e8f0 !important; background: white !important; color: #475569 !important;
-font-size: 0.875rem; font-weight: 500; border-radius: 0 !important; transition: all 0.2s; }
-        .dataTables_wrapper .dataTables_paginate .paginate_button.previous { border-top-left-radius: 0.5rem !important; border-bottom-left-radius: 0.5rem !important; padding-left: 1rem !important; padding-right: 1rem !important; }
-        .dataTables_wrapper .dataTables_paginate .paginate_button.next { border-top-right-radius: 0.5rem !important; border-bottom-right-radius: 0.5rem !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+        .dataTables_wrapper .dataTables_info { padding-top: 0 !important; font-size: 0.75rem !important; color: #475569 !important; font-weight: 500; }
+        .dataTables_wrapper .dataTables_paginate { display: inline-flex; border-radius: 0.375rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); padding-top: 0 !important; margin: 0 !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button { padding: 0.3rem 0.65rem !important; margin: 0 !important; margin-left: -1px !important; border: 1px solid #e2e8f0 !important; background: white !important; color: #475569 !important; font-size: 0.75rem !important; font-weight: 600; border-radius: 0 !important; transition: all 0.2s; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.previous { border-top-left-radius: 0.375rem !important; border-bottom-left-radius: 0.375rem !important; padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.next { border-top-right-radius: 0.375rem !important; border-bottom-right-radius: 0.375rem !important; padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
         .dataTables_wrapper .dataTables_paginate .paginate_button:not(.current):not(.disabled):hover { background: #f8fafc !important; color: #059669 !important; border-color: #e2e8f0 !important; }
-        .dataTables_wrapper .dataTables_paginate .paginate_button.current, .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover { background: #ecfdf5 !important; color: #059669 !important; font-weight: 700; border-color: #e2e8f0
-!important; z-index: 10; }
-        .dataTables_wrapper .dataTables_paginate .disabled, .dataTables_wrapper .dataTables_paginate .disabled:hover, .dataTables_wrapper .dataTables_paginate .disabled:active { opacity: 0.5; cursor: not-allowed !important; background: white !important;
-color: #475569 !important; box-shadow: none; border-color: #e2e8f0 !important; }
-        .dataTables_wrapper .dataTables_paginate .ellipsis { padding: 0.5rem 0.875rem !important; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; margin-left: -1px; background: white; color: #94a3b8; font-weight: 500; font-size:
-0.875rem; }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current, .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover { background: #ecfdf5 !important; color: #059669 !important; font-weight: 700; border-color: #e2e8f0 !important; z-index: 10; }
+        .dataTables_wrapper .dataTables_paginate .disabled, .dataTables_wrapper .dataTables_paginate .disabled:hover, .dataTables_wrapper .dataTables_paginate .disabled:active { opacity: 0.5; cursor: not-allowed !important; background: white !important; color: #475569 !important; box-shadow: none; border-color: #e2e8f0 !important; }
+        .dataTables_wrapper .dataTables_paginate .ellipsis { padding: 0.3rem 0.65rem !important; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; margin-left: -1px; background: white; color: #94a3b8; font-weight: 500; font-size: 0.75rem !important; }
 
         .select2-container .select2-selection--single { height: 42px !important; border: none !important; background-color: transparent !important; display: flex; align-items: center; }
         .select2-container--default .select2-selection--single .select2-selection__rendered { color: #334155 !important; font-weight: 600; font-size: 0.875rem; padding-left: 0 !important; }
@@ -79,37 +110,114 @@ color: #475569 !important; box-shadow: none; border-color: #e2e8f0 !important; }
         <div class="p-3 lg:p-10 pb-24 space-y-4 lg:space-y-6">
 
             <% IF gv_role = 'ADMINISTRATOR' OR gv_role = 'VIEWER' OR gv_role = 'Viewer'. %>
-            <div class="flex space-x-2 bg-slate-200/50 p-1.5 rounded-xl w-full md:w-fit border border-slate-200 overflow-x-auto max-w-full scrollbar-hide">
-                <a href="reporting.htm?tab=OPERASIONAL" class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold rounded-lg transition-all flex items-center whitespace-nowrap <% IF gv_tab = 'OPERASIONAL'. %> bg-white text-blue-600 shadow-sm
-border border-slate-200 <% ELSE. %> text-slate-500 hover:text-slate-700 hover:bg-slate-200/75 <% ENDIF. %>">
+            <%
+                DATA: lv_cls_op TYPE string,
+                      lv_cls_fin TYPE string,
+                      lv_cls_kean TYPE string,
+                      lv_cls_kat TYPE string,
+                      lv_cls_wc TYPE string.
+
+                IF gv_tab = 'OPERASIONAL'.
+                  lv_cls_op =
+                    'bg-white text-blue-600 shadow-sm border border-slate-200'.
+                ELSE.
+                  lv_cls_op =
+                    'text-slate-500 hover:text-slate-700 hover:bg-slate-200/75'.
+                ENDIF.
+
+                IF gv_tab = 'FINANSIAL'.
+                  lv_cls_fin =
+                    'bg-white text-blue-600 shadow-sm border border-slate-200'.
+                ELSE.
+                  lv_cls_fin =
+                    'text-slate-500 hover:text-slate-700 hover:bg-slate-200/75'.
+                ENDIF.
+
+                IF gv_tab = 'KEANDALAN'.
+                  lv_cls_kean =
+                    'bg-white text-blue-600 shadow-sm border border-slate-200'.
+                ELSE.
+                  lv_cls_kean =
+                    'text-slate-500 hover:text-slate-700 hover:bg-slate-200/75'.
+                ENDIF.
+
+                IF gv_tab = 'KATEGORI'.
+                  lv_cls_kat =
+                    'bg-white text-blue-600 shadow-sm border border-slate-200'.
+                ELSE.
+                  lv_cls_kat =
+                    'text-slate-500 hover:text-slate-700 hover:bg-slate-200/75'.
+                ENDIF.
+
+                IF gv_tab = 'WC_PERFORMANCE'.
+                  lv_cls_wc =
+                    'bg-white text-blue-600 shadow-sm border border-slate-200'.
+                ELSE.
+                  lv_cls_wc =
+                    'text-slate-500 hover:text-slate-700 hover:bg-slate-200/75'.
+                ENDIF.
+            %>
+            <div class="flex space-x-2 bg-slate-200/50 p-1.5 rounded-xl w-full
+                        md:w-fit border border-slate-200 overflow-x-auto
+                        max-w-full scrollbar-hide">
+                <a href="reporting.htm?tab=OPERASIONAL"
+                   class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold
+                          rounded-lg transition-all flex items-center
+                          whitespace-nowrap <%= lv_cls_op %>">
                     <i class="fas fa-chart-pie mr-2"></i> Operasional
                 </a>
-                <a href="reporting.htm?tab=FINANSIAL" class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold rounded-lg transition-all flex items-center whitespace-nowrap <% IF gv_tab = 'FINANSIAL'. %> bg-white text-blue-600 shadow-sm border
-border-slate-200 <% ELSE. %> text-slate-500 hover:text-slate-700 hover:bg-slate-200/75 <% ENDIF. %>">
+                <a href="reporting.htm?tab=FINANSIAL"
+                   class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold
+                          rounded-lg transition-all flex items-center
+                          whitespace-nowrap <%= lv_cls_fin %>">
                     <i class="fas fa-file-invoice-dollar mr-2"></i> Finansial
                 </a>
-                <a href="reporting.htm?tab=KEANDALAN" class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold rounded-lg transition-all flex items-center whitespace-nowrap <% IF gv_tab = 'KEANDALAN'. %> bg-white text-blue-600 shadow-sm border
-border-slate-200 <% ELSE. %> text-slate-500 hover:text-slate-700 hover:bg-slate-200/75 <% ENDIF. %>">
+                <a href="reporting.htm?tab=KEANDALAN"
+                   class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold
+                          rounded-lg transition-all flex items-center
+                          whitespace-nowrap <%= lv_cls_kean %>">
                     <i class="fas fa-industry mr-2"></i> Keandalan Mesin
                 </a>
-                <a href="reporting.htm?tab=KATEGORI" class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold rounded-lg transition-all flex items-center whitespace-nowrap <% IF gv_tab = 'KATEGORI'. %> bg-white text-blue-600 shadow-sm border
-border-slate-200 <% ELSE. %> text-slate-500 hover:text-slate-700 hover:bg-slate-200/75 <% ENDIF. %>">
+                <a href="reporting.htm?tab=KATEGORI"
+                   class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold
+                          rounded-lg transition-all flex items-center
+                          whitespace-nowrap <%= lv_cls_kat %>">
                     <i class="fas fa-tags mr-2"></i> Kategori Kerusakan
+                </a>
+                <a href="reporting.htm?tab=WC_PERFORMANCE"
+                   class="px-4 lg:px-5 py-2 lg:py-2.5 text-xs lg:text-sm font-bold
+                          rounded-lg transition-all flex items-center
+                          whitespace-nowrap <%= lv_cls_wc %>">
+                    <i class="fas fa-cubes-stacked mr-2"></i> WC Ranking
                 </a>
             </div>
             <% ENDIF. %>
 
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-                <form method="POST" action="reporting.htm" class="flex flex-col lg:flex-row justify-between items-center gap-3 lg:gap-4">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200
+                        p-4">
+                <form method="POST" action="reporting.htm"
+                      class="flex flex-wrap xl:flex-nowrap items-center
+                             justify-between gap-3">
 
                     <input type="hidden" name="tab" value="<%= gv_tab %>">
 
-                    <div class="flex flex-col lg:flex-row gap-3 w-full lg:w-auto flex-1">
-                        <% IF gv_role = 'ADMINISTRATOR' OR gv_role = 'VIEWER' OR gv_role = 'Viewer'. %>
-                        <div class="flex items-center bg-slate-50 border border-slate-300 rounded-lg overflow-hidden w-full lg:w-1/3 focus-within:ring-2 ring-blue-500">
-                            <span class="pl-4 pr-2 text-slate-400"><i class="fas fa-user-wrench"></i></span>
+                    <div class="flex flex-wrap sm:flex-nowrap items-center
+                                gap-2.5 w-full xl:w-auto flex-1">
+                        <% IF gv_role = 'ADMINISTRATOR' OR gv_role = 'VIEWER' OR
+                              gv_role = 'Viewer'. %>
+                        <div class="flex items-center bg-slate-50 border
+                                    border-slate-300 rounded-lg overflow-hidden
+                                    w-full sm:w-[165px] lg:w-[180px] shrink-0
+                                    focus-within:ring-2 ring-blue-500">
+                            <span class="pl-3.5 pr-2 text-slate-400 text-sm">
+                                <i class="fas fa-user-wrench"></i>
+                            </span>
                             <div class="w-full relative pt-0.5 min-w-0">
-                                <select name="filter_mekanik" id="mekanikSelect" class="w-full text-sm font-semibold text-slate-700 bg-transparent outline-none cursor-pointer">
+                                <select name="filter_mekanik" id="mekanikSelect"
+                                        class="w-full py-2.5 pr-3 text-sm
+                                               font-semibold text-slate-700
+                                               bg-transparent outline-none
+                                               cursor-pointer">
                                     <option value="ALL">Semua Teknisi</option>
                                     <%= gv_dropdown_mekanik %>
                                 </select>
@@ -117,32 +225,150 @@ border-slate-200 <% ELSE. %> text-slate-500 hover:text-slate-700 hover:bg-slate-
                         </div>
                         <% ENDIF. %>
 
-                        <div class="flex items-center bg-slate-50 border border-slate-300 rounded-lg overflow-hidden w-full lg:w-1/3 focus-within:ring-2 ring-blue-500">
-                            <span class="pl-4 pr-2 text-slate-400"><i class="fas fa-tasks"></i></span>
-                            <select name="filter_status" class="w-full py-2.5 px-3 text-sm font-semibold text-slate-700 bg-transparent outline-none cursor-pointer">
-                                <option value="ALL" <% IF gv_filter_status = 'ALL'. %>selected<% ENDIF. %>>Semua Status</option>
-                                <option value="OUTSTANDING" <% IF gv_filter_status = 'OUTSTANDING'. %>selected<% ENDIF. %>>Outstanding Only</option>
-                                <option value="RELEASED" <% IF gv_filter_status = 'RELEASED'. %>selected<% ENDIF. %>>Released</option>
-                                <option value="PROGRESS" <% IF gv_filter_status = 'PROGRESS'. %>selected<% ENDIF. %>>In Progress</option>
-                                <option value="HOLD" <% IF gv_filter_status = 'HOLD'. %>selected<% ENDIF. %>>On Hold</option>
-                                <option value="WAIT_TECO" <% IF gv_filter_status = 'WAIT_TECO'. %>selected<% ENDIF. %>>Pengajuan Selesai</option>
-                                <option value="COMPLETED" <% IF gv_filter_status = 'COMPLETED'. %>selected<% ENDIF. %>>Selesai</option>
+                        <div class="flex items-center bg-slate-50 border
+                                    border-slate-300 rounded-lg overflow-hidden
+                                    w-full sm:w-[145px] lg:w-[155px] shrink-0
+                                    focus-within:ring-2 ring-blue-500">
+                            <span class="pl-3.5 pr-2 text-slate-400 text-sm">
+                                <i class="fas fa-tasks"></i>
+                            </span>
+                            <select name="filter_status"
+                                    class="w-full py-2.5 px-3 text-sm
+                                           font-semibold text-slate-700
+                                           bg-transparent outline-none
+                                           cursor-pointer">
+                                <option value="ALL"
+                                        <% IF gv_filter_status = 'ALL'. %>
+                                        selected<% ENDIF. %>>
+                                    Semua Status
+                                </option>
+                                <option value="OUTSTANDING"
+                                        <% IF gv_filter_status = 'OUTSTANDING'. %>
+                                        selected<% ENDIF. %>>
+                                    Outstanding Only
+                                </option>
+                                <option value="RELEASED"
+                                        <% IF gv_filter_status = 'RELEASED'. %>
+                                        selected<% ENDIF. %>>
+                                    Released
+                                </option>
+                                <option value="PROGRESS"
+                                        <% IF gv_filter_status = 'PROGRESS'. %>
+                                        selected<% ENDIF. %>>
+                                    In Progress
+                                </option>
+                                <option value="HOLD"
+                                        <% IF gv_filter_status = 'HOLD'. %>
+                                        selected<% ENDIF. %>>
+                                    On Hold
+                                </option>
+                                <option value="WAIT_TECO"
+                                        <% IF gv_filter_status = 'WAIT_TECO'. %>
+                                        selected<% ENDIF. %>>
+                                    Pengajuan Selesai
+                                </option>
+                                <option value="COMPLETED"
+                                        <% IF gv_filter_status = 'COMPLETED'. %>
+                                        selected<% ENDIF. %>>
+                                    Selesai
+                                </option>
                             </select>
                         </div>
 
-                        <div class="flex items-center bg-slate-50 border border-slate-300 rounded-lg overflow-hidden w-full lg:w-auto focus-within:ring-2 ring-blue-500 px-3 flex-1 lg:flex-none justify-between">
-                            <span class="text-slate-400 mr-1 lg:mr-2 hidden sm:block"><i class="far fa-calendar-alt"></i></span>
-                            <input type="date" name="filter_start" value="<%= gv_start_date %>" class="py-2.5 text-xs sm:text-sm font-semibold text-slate-700 outline-none w-[45%] lg:w-32 bg-transparent text-center">
-                            <span class="text-slate-400 mx-1">-</span>
-                            <input type="date" name="filter_end" value="<%= gv_end_date %>" class="py-2.5 text-xs sm:text-sm font-semibold text-slate-700 outline-none w-[45%] lg:w-32 bg-transparent text-center">
+                        <div class="flex items-center bg-white border
+                                    border-slate-300 hover:border-blue-400
+                                    focus-within:border-blue-500
+                                    focus-within:ring-2 focus-within:ring-blue-100
+                                    rounded-lg shadow-2xs transition-all
+                                    shrink-0 overflow-hidden">
+                            <div class="flex items-center bg-slate-50
+                                        hover:bg-slate-100 border-r
+                                        border-slate-200 px-3 py-2
+                                        transition-colors">
+                                <i class="far fa-calendar-alt text-blue-600
+                                          mr-2 text-xs"></i>
+                                <select id="quickPeriodSelect"
+                                        onchange="applyQuickPeriod(this.value)"
+                                        title="Pilih Periode Cepat"
+                                        class="text-xs sm:text-sm font-semibold
+                                               text-slate-700 bg-transparent
+                                               outline-none cursor-pointer
+                                               max-w-[140px] truncate">
+                                    <option value="rolling">
+                                        1 Bulan Berjalan
+                                    </option>
+                                    <optgroup label="Pilihan Bulan">
+                                        <option value="m1">Januari</option>
+                                        <option value="m2">Februari</option>
+                                        <option value="m3">Maret</option>
+                                        <option value="m4">April</option>
+                                        <option value="m5">Mei</option>
+                                        <option value="m6">Juni</option>
+                                        <option value="m7">Juli</option>
+                                        <option value="m8">Agustus</option>
+                                        <option value="m9">September</option>
+                                        <option value="m10">Oktober</option>
+                                        <option value="m11">November</option>
+                                        <option value="m12">Desember</option>
+                                    </optgroup>
+                                    <optgroup label="Pilihan Tahun">
+                                        <option value="year">
+                                            1 Tahun (Jan - Des)
+                                        </option>
+                                    </optgroup>
+                                    <option value="custom"
+                                            style="display:none">Kustom</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center px-2 py-1 bg-white">
+                                <input type="date" name="filter_start"
+                                       value="<%= gv_start_date %>"
+                                       onchange="onManualDateChange();"
+                                       title="Tanggal Mulai"
+                                       class="py-1 text-xs sm:text-sm
+                                              font-semibold text-slate-700
+                                              outline-none w-[88px]
+                                              bg-transparent text-center
+                                              cursor-pointer">
+                                <span class="text-slate-300 mx-1 font-bold
+                                             text-xs">-</span>
+                                <input type="date" name="filter_end"
+                                       value="<%= gv_end_date %>"
+                                       onchange="onManualDateChange();"
+                                       title="Tanggal Akhir"
+                                       class="py-1 text-xs sm:text-sm
+                                              font-semibold text-slate-700
+                                              outline-none w-[88px]
+                                              bg-transparent text-center
+                                              cursor-pointer">
+                            </div>
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2 w-full lg:w-auto mt-1 lg:mt-0">
-                        <button type="submit" class="flex-1 lg:flex-none bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-6 rounded-lg text-sm transition-colors shadow-sm">
-                            <i class="fas fa-filter mr-1"></i> Apply
+                    <div class="flex items-center gap-2 shrink-0
+                                w-full sm:w-auto mt-1 sm:mt-0 justify-end">
+                        <button type="submit"
+                                class="bg-blue-600 hover:bg-blue-700
+                                       text-white font-bold py-2.5 px-4
+                                       rounded-lg text-sm transition-colors
+                                       shadow-sm flex items-center
+                                       justify-center gap-1.5 shrink-0">
+                            <i class="fas fa-filter"></i> Apply
                         </button>
-                        <a href="reporting.htm?tab=<%= gv_tab %>" class="flex-1 lg:flex-none bg-white hover:bg-slate-100 text-slate-600 text-center font-bold py-2.5 px-6 rounded-lg border border-slate-300 text-sm transition-colors shadow-sm">
+                        <button type="button" onclick="exportReportingToExcel()"
+                                class="bg-emerald-600 hover:bg-emerald-700
+                                       text-white font-bold py-2.5 px-4
+                                       rounded-lg text-sm transition-colors
+                                       shadow-sm flex items-center
+                                       justify-center gap-1.5 shrink-0"
+                                title="Export Excel">
+                            <i class="fas fa-file-excel"></i> Export Excel
+                        </button>
+                        <a href="reporting.htm?tab=<%= gv_tab %>"
+                           class="bg-white hover:bg-slate-100 text-slate-600
+                                  text-center font-bold py-2.5 px-4 rounded-lg
+                                  border border-slate-300 text-sm
+                                  transition-colors shadow-sm shrink-0">
                             Reset
                         </a>
                     </div>
@@ -152,60 +378,156 @@ border-slate-200 <% ELSE. %> text-slate-500 hover:text-slate-700 hover:bg-slate-
             <% IF gv_tab = 'OPERASIONAL'. %>
 
                 <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 lg:gap-5">
-                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5 flex items-center gap-2 lg:gap-4">
-                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-lg lg:text-xl shrink-0"><i class="fas fa-clipboard-list"></i></div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5
+                                flex items-center gap-2 lg:gap-4">
+                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-blue-50 text-blue-600
+                                    flex items-center justify-center text-lg lg:text-xl shrink-0">
+                            <i class="fas fa-clipboard-list"></i>
+                        </div>
                         <div class="min-w-0">
-                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">Total Diproses</p>
+                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">
+                                Total Diproses
+                            </p>
                             <p class="text-lg lg:text-2xl font-extrabold text-slate-800"><%= gv_total_wo_created %></p>
                         </div>
                     </div>
-                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5 flex items-center gap-2 lg:gap-4">
-                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-emerald-50 text-emerald-500 flex items-center justify-center text-lg lg:text-xl shrink-0"><i class="fas fa-check-circle"></i></div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5
+                                flex items-center gap-2 lg:gap-4">
+                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-emerald-50 text-emerald-500
+                                    flex items-center justify-center text-lg lg:text-xl shrink-0">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
                         <div class="min-w-0">
-                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">Selesai (TECO)</p>
+                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">
+                                Selesai (TECO)
+                            </p>
                             <p class="text-lg lg:text-2xl font-extrabold text-slate-800"><%= gv_total_wo %></p>
                         </div>
                     </div>
-                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5 flex items-center gap-2 lg:gap-4">
-                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-amber-50 text-amber-500 flex items-center justify-center text-lg lg:text-xl shrink-0"><i class="fas fa-hammer"></i></div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5
+                                flex items-center gap-2 lg:gap-4">
+                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-amber-50 text-amber-500
+                                    flex items-center justify-center text-lg lg:text-xl shrink-0">
+                            <i class="fas fa-hammer"></i>
+                        </div>
                         <div class="min-w-0">
-                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">Jam Kerja</p>
-                            <p class="text-lg lg:text-2xl font-extrabold text-slate-800"><%= gv_total_jam %> <span class="text-[10px] lg:text-sm font-bold text-slate-500">Jam</span></p>
+                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">
+                                Jam Kerja
+                            </p>
+                            <p class="text-lg lg:text-2xl font-extrabold text-slate-800">
+                                <%= gv_total_jam %> <span class="text-[10px] lg:text-sm font-bold text-slate-500">Jam</span>
+                            </p>
                         </div>
                     </div>
-                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5 flex items-center gap-2 lg:gap-4">
-                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-purple-50 text-purple-500 flex items-center justify-center text-lg lg:text-xl shrink-0"><i class="fas fa-stopwatch"></i></div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5
+                                flex items-center gap-2 lg:gap-4">
+                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-purple-50 text-purple-500
+                                    flex items-center justify-center text-lg lg:text-xl shrink-0">
+                            <i class="fas fa-stopwatch"></i>
+                        </div>
                         <div class="min-w-0">
-                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">Durasi / WO</p>
-                            <p class="text-lg lg:text-2xl font-extrabold text-slate-800"><%= gv_avg_durasi %> <span class="text-[10px] lg:text-sm font-bold text-slate-500">Jam</span></p>
+                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">
+                                Durasi / WO
+                            </p>
+                            <p class="text-lg lg:text-2xl font-extrabold text-slate-800">
+                                <%= gv_avg_durasi %> <span class="text-[10px] lg:text-sm font-bold text-slate-500">Jam</span>
+                            </p>
                         </div>
                     </div>
-                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5 flex items-center gap-2 lg:gap-4 col-span-2 md:col-span-1">
-                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-orange-50 text-orange-500 flex items-center justify-center text-lg lg:text-xl shrink-0"><i class="fas fa-truck-fast"></i></div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 lg:p-5
+                                flex items-center gap-2 lg:gap-4 col-span-2 md:col-span-1">
+                        <div class="w-10 h-10 lg:w-12 lg:h-12 rounded-lg bg-orange-50 text-orange-500
+                                    flex items-center justify-center text-lg lg:text-xl shrink-0">
+                            <i class="fas fa-truck-fast"></i>
+                        </div>
                         <div class="min-w-0">
-                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">Durasi Purch.</p>
-                            <p class="text-lg lg:text-2xl font-extrabold text-slate-800"><%= gv_avg_purch %> <span class="text-[10px] lg:text-sm font-bold text-slate-500">Jam</span></p>
+                            <p class="text-[9px] lg:text-xs font-bold text-slate-500 uppercase tracking-wide mb-0.5 truncate">
+                                Durasi Purch.
+                            </p>
+                            <p class="text-lg lg:text-2xl font-extrabold text-slate-800">
+                                <%= gv_avg_purch %> <span class="text-[10px] lg:text-sm font-bold text-slate-500">Jam</span>
+                            </p>
                         </div>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 mt-4 lg:mt-0">
                     <div class="lg:col-span-6 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6">
-                        <h2 class="text-xs lg:text-sm font-extrabold text-slate-700 uppercase tracking-wide mb-4 lg:mb-6">Work Orders by Type</h2>
+                        <div class="flex items-center justify-between mb-4
+                                    lg:mb-6">
+                            <h2 class="text-xs lg:text-sm font-extrabold
+                                       text-slate-700 uppercase
+                                       tracking-wide">
+                                Work Orders by Type
+                            </h2>
+                            <button type="button"
+                                    onclick="downloadChartAsPng('typeChart',
+                                            'Grafik_WO_by_Type')"
+                                    title="Download Gambar Grafik (PNG)"
+                                    class="text-slate-400 hover:text-blue-600
+                                           hover:bg-blue-50 p-1.5 rounded-lg
+                                           transition-all flex items-center
+                                           gap-1 border border-transparent
+                                           hover:border-blue-200
+                                           cursor-pointer">
+                                <i class="fas fa-camera text-xs"></i>
+                                <span class="text-[10px] font-bold">PNG</span>
+                            </button>
+                        </div>
                         <div class="w-full h-[250px]">
                             <canvas id="typeChart"></canvas>
                         </div>
                     </div>
 
                     <div class="lg:col-span-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6">
-                        <h2 class="text-xs lg:text-sm font-extrabold text-slate-700 uppercase tracking-wide mb-4 lg:mb-6 text-center">Status Distribution</h2>
+                        <div class="flex items-center justify-between mb-4
+                                    lg:mb-6">
+                            <h2 class="text-xs lg:text-sm font-extrabold
+                                       text-slate-700 uppercase
+                                       tracking-wide">
+                                Status Distribution
+                            </h2>
+                            <button type="button"
+                                    onclick="downloadChartAsPng('statusChart',
+                                            'Grafik_Status_Distribution')"
+                                    title="Download Gambar Grafik (PNG)"
+                                    class="text-slate-400 hover:text-blue-600
+                                           hover:bg-blue-50 p-1.5 rounded-lg
+                                           transition-all flex items-center
+                                           gap-1 border border-transparent
+                                           hover:border-blue-200
+                                           cursor-pointer">
+                                <i class="fas fa-camera text-xs"></i>
+                                <span class="text-[10px] font-bold">PNG</span>
+                            </button>
+                        </div>
                         <div class="w-full h-[200px] relative">
                             <canvas id="statusChart"></canvas>
                         </div>
                     </div>
 
                     <div class="lg:col-span-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6">
-                        <h2 class="text-xs lg:text-sm font-extrabold text-slate-700 uppercase tracking-wide mb-4 lg:mb-6 text-center">Priority Distribution</h2>
+                        <div class="flex items-center justify-between mb-4
+                                    lg:mb-6">
+                            <h2 class="text-xs lg:text-sm font-extrabold
+                                       text-slate-700 uppercase
+                                       tracking-wide">
+                                Priority Distribution
+                            </h2>
+                            <button type="button"
+                                    onclick="downloadChartAsPng('priorityChart',
+                                            'Grafik_Priority_Distribution')"
+                                    title="Download Gambar Grafik (PNG)"
+                                    class="text-slate-400 hover:text-blue-600
+                                           hover:bg-blue-50 p-1.5 rounded-lg
+                                           transition-all flex items-center
+                                           gap-1 border border-transparent
+                                           hover:border-blue-200
+                                           cursor-pointer">
+                                <i class="fas fa-camera text-xs"></i>
+                                <span class="text-[10px] font-bold">PNG</span>
+                            </button>
+                        </div>
                         <div class="w-full h-[200px] relative">
                             <canvas id="priorityChart"></canvas>
                         </div>
@@ -223,73 +545,100 @@ shadow-sm">
                     </div>
 
                     <div class="w-full overflow-x-auto pt-2 px-2 pb-2">
-                        <table id="reportTable" class="display min-w-full nowrap" style="width:100%">
+                        <table id="reportTable" class="display w-full" style="width:100%">
                             <thead>
                                 <tr>
-                                    <th>No. WO</th>
-                                    <th>Deskripsi</th>
-                                    <th>Requester</th>
-                                    <th>Teknisi</th>
-                                    <th>Status</th>
-                                    <th>Waktu Mulai</th>
-                                    <th>Waktu Selesai</th>
-                                    <th>Durasi Kerja (Kerja Aktual)</th>
-                                    <th>Durasi WO (Total Waktu)</th>
-                                    <th>Durasi Purchasing (On Hold)</th>
+                                    <th class="min-w-[200px] max-w-[280px]">Pekerjaan / WO</th>
+                                    <th class="whitespace-nowrap max-w-[120px]">Requester</th>
+                                    <th class="whitespace-nowrap max-w-[120px]">Teknisi</th>
+                                    <th class="whitespace-nowrap text-center">Status</th>
+                                    <th class="whitespace-nowrap">Mulai</th>
+                                    <th class="whitespace-nowrap">Selesai</th>
+                                    <th class="whitespace-nowrap text-center" title="Durasi Pengerjaan Aktual">Durasi Kerja</th>
+                                    <th class="whitespace-nowrap text-center" title="Total Durasi Work Order">Durasi WO</th>
+                                    <th class="whitespace-nowrap text-center" title="Durasi Menunggu Sparepart">Durasi Part</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <% IF gt_report[] IS NOT INITIAL. %>
                                     <% LOOP AT gt_report INTO gs_report. %>
                                     <tr>
-                                        <td class="whitespace-nowrap">
-                                            <a href="admin_wo_list.htm?server_search=<%= gs_report-aufnr %>" class="bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-800 border border-indigo-200 px-3 py-1.5 rounded-lg text-xs font-bold
-transition-colors inline-flex items-center gap-1.5 shadow-sm">
-                                                <i class="fas fa-external-link-alt"></i> #<%= gs_report-aufnr %>
-                                            </a>
+                                        <td class="min-w-[210px] max-w-[300px]">
+                                            <div class="flex flex-col gap-1 py-0.5">
+                                                <a href="admin_wo_list.htm?search=<%= gs_report-aufnr %>&autoFilter=ALL"
+                                                   class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100
+                                                          hover:text-indigo-800 border border-indigo-200
+                                                          px-2.5 py-1 rounded-md text-xs font-bold
+                                                          transition-colors inline-flex items-center
+                                                          gap-1.5 shadow-2xs w-fit">
+                                                    <i class="fas fa-external-link-alt text-[10px]"></i>
+                                                    #<%= gs_report-aufnr %>
+                                                </a>
+                                                <div class="line-clamp-2 text-[13px] font-semibold
+                                                            text-slate-800 leading-snug"
+                                                     title="<%= gs_report-ktext %>">
+                                                    <%= gs_report-ktext %>
+                                                </div>
+                                            </div>
                                         </td>
-                                        <td class="text-slate-600"><%= gs_report-ktext %></td>
-                                        <td class="font-bold text-slate-700"><%= gs_report-nama_requester %></td>
-                                        <td class="font-bold text-slate-700"><%= gs_report-nama_teknisi %></td>
+                                        <td class="font-bold text-slate-700 text-[13px] max-w-[130px] truncate"
+                                            title="<%= gs_report-nama_requester %>"><%= gs_report-nama_requester %></td>
+                                        <td class="font-bold text-slate-700 text-[13px] max-w-[130px] truncate"
+                                            title="<%= gs_report-nama_teknisi %>"><%= gs_report-nama_teknisi %></td>
 
-                                        <td class="whitespace-nowrap">
+                                        <td class="whitespace-nowrap text-center">
                                             <% IF gs_report-status_teks = 'Selesai'. %>
-                                                <span class="bg-emerald-50 text-emerald-600 px-3 py-1 rounded-full text-[10px] font-bold border border-emerald-200 uppercase tracking-wide">Selesai</span>
+                                                <span class="bg-emerald-50 text-emerald-600 px-2.5 py-1 rounded-full
+                                                             text-[11px] font-extrabold border border-emerald-200
+                                                             uppercase tracking-wide">Selesai</span>
                                             <% ELSEIF gs_report-status_teks = 'Pengajuan Selesai'. %>
-                                                <span class="bg-amber-50 text-amber-600 px-3 py-1 rounded-full text-[10px] font-bold border border-amber-200 uppercase tracking-wide">Menunggu TECO</span>
+                                                <span class="bg-amber-50 text-amber-600 px-2.5 py-1 rounded-full
+                                                             text-[11px] font-extrabold border border-amber-200
+                                                             uppercase tracking-wide">Menunggu TECO</span>
                                             <% ELSEIF gs_report-status_teks = 'On Hold'. %>
-                                                <span class="bg-rose-50 text-rose-600 px-3 py-1 rounded-full text-[10px] font-bold border border-rose-200 uppercase tracking-wide">On Hold</span>
+                                                <span class="bg-rose-50 text-rose-600 px-2.5 py-1 rounded-full
+                                                             text-[11px] font-extrabold border border-rose-200
+                                                             uppercase tracking-wide">On Hold</span>
                                             <% ELSEIF gs_report-status_teks = 'In Progress'. %>
-                                                <span class="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-[10px] font-bold border border-blue-200 uppercase tracking-wide">In Progress</span>
+                                                <span class="bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full
+                                                             text-[11px] font-extrabold border border-blue-200
+                                                             uppercase tracking-wide">In Progress</span>
                                             <% ELSE. %>
-                                                <span class="bg-slate-100 text-slate-600 px-3 py-1 rounded-full text-[10px] font-bold border border-slate-200 uppercase tracking-wide">Released</span>
+                                                <span class="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full
+                                                             text-[11px] font-extrabold border border-slate-200
+                                                             uppercase tracking-wide">Released</span>
                                             <% ENDIF. %>
                                         </td>
 
-                                        <td class="text-slate-500 text-sm"><%= gs_report-start_time %></td>
-                                        <td class="text-slate-500 text-sm"><%= gs_report-end_time %></td>
+                                        <td class="text-slate-600 text-xs font-mono whitespace-nowrap">
+                                            <%= gs_report-start_time %>
+                                        </td>
+                                        <td class="text-slate-600 text-xs font-mono whitespace-nowrap">
+                                            <%= gs_report-end_time %>
+                                        </td>
 
-                                        <td class="whitespace-nowrap">
-                                            <span class="bg-blue-50 text-blue-600 px-3 py-1 rounded-md text-xs font-extrabold border border-blue-200 shadow-sm">
+                                        <td class="whitespace-nowrap text-center">
+                                            <span class="bg-blue-50 text-blue-600 px-2.5 py-1 rounded text-xs
+                                                         font-extrabold font-mono border border-blue-200 shadow-2xs">
                                                 <%= gs_report-durasi_teks %>
                                             </span>
                                         </td>
 
-                                        <td class="whitespace-nowrap">
-                                            <span class="bg-purple-50 text-purple-600 px-3 py-1 rounded-md text-xs font-extrabold border border-purple-200 shadow-sm">
+                                        <td class="whitespace-nowrap text-center">
+                                            <span class="bg-purple-50 text-purple-600 px-2.5 py-1 rounded text-xs
+                                                         font-extrabold font-mono border border-purple-200 shadow-2xs">
                                                 <%= gs_report-durasi_wo_teks %>
                                             </span>
                                         </td>
 
-                                        <td class="whitespace-nowrap">
-                                            <% IF gs_report-durasi_purch_teks = '-'. %>
-                                                <span class="text-slate-400 italic text-xs">Tidak Ada Part</span>
-                                            <% ELSEIF gs_report-durasi_purch_teks = 'STOCK'. %>
-                                                <span class="bg-emerald-50 text-emerald-600 px-3 py-1 rounded-md text-xs font-extrabold border border-emerald-200 shadow-sm">
-                                                    <i class="fas fa-box-open mr-1"></i> Ready Stock Gudang
-                                                </span>
+                                        <td class="whitespace-nowrap text-center">
+                                            <% IF gs_report-durasi_purch_teks = 'NO_PR'
+                                               OR gs_report-durasi_purch_teks = '-'
+                                               OR gs_report-durasi_purch_teks = 'STOCK'. %>
+                                                <span class="text-slate-400 font-medium text-xs">No PR</span>
                                             <% ELSE. %>
-                                                <span class="bg-orange-50 text-orange-600 px-3 py-1 rounded-md text-xs font-extrabold border border-orange-200 shadow-sm">
+                                                <span class="bg-orange-50 text-orange-600 px-2.5 py-1 rounded text-xs
+                                                             font-bold border border-orange-200 font-mono shadow-2xs">
                                                     <i class="fas fa-clock mr-1"></i> <%= gs_report-durasi_purch_teks %>
                                                 </span>
                                             <% ENDIF. %>
@@ -358,7 +707,26 @@ transition-colors inline-flex items-center gap-1.5 shadow-sm">
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 mt-6">
                     <div class="lg:col-span-4 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6 flex flex-col">
-                        <h2 class="text-xs lg:text-sm font-extrabold text-slate-700 uppercase tracking-wide mb-6 text-center">Komposisi Biaya</h2>
+                        <div class="flex items-center justify-between mb-6">
+                            <h2 class="text-xs lg:text-sm font-extrabold
+                                       text-slate-700 uppercase
+                                       tracking-wide">
+                                Komposisi Biaya
+                            </h2>
+                            <button type="button"
+                                    onclick="downloadChartAsPng('costChart',
+                                            'Grafik_Komposisi_Biaya')"
+                                    title="Download Gambar Grafik (PNG)"
+                                    class="text-slate-400 hover:text-blue-600
+                                           hover:bg-blue-50 p-1.5 rounded-lg
+                                           transition-all flex items-center
+                                           gap-1 border border-transparent
+                                           hover:border-blue-200
+                                           cursor-pointer">
+                                <i class="fas fa-camera text-xs"></i>
+                                <span class="text-[10px] font-bold">PNG</span>
+                            </button>
+                        </div>
                         <div class="w-full h-[250px] relative flex-1">
                             <canvas id="costChart"></canvas>
                         </div>
@@ -374,7 +742,7 @@ transition-colors inline-flex items-center gap-1.5 shadow-sm">
                         </div>
 
                         <div class="w-full overflow-x-auto pt-2 px-2 pb-2 flex-1">
-                            <table id="costTable" class="display min-w-full nowrap" style="width:100%">
+                            <table id="costTable" class="display w-full" style="width:100%">
                                 <thead>
                                     <tr>
                                         <th>No. WO</th>
@@ -423,8 +791,30 @@ transition-colors inline-flex items-center gap-1.5 shadow-sm">
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
                     <div class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex flex-col">
-                        <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wide mb-1 lg:mb-2"><i class="fas fa-chart-bar text-blue-500 mr-1"></i> Top 10 Bad Actors</h2>
-                        <p class="text-xs text-slate-500 mb-4 lg:mb-6">Berdasarkan frekuensi breakdown terbanyak</p>
+                        <div class="flex items-center justify-between mb-1
+                                    lg:mb-2">
+                            <h2 class="text-sm font-extrabold text-slate-700
+                                       uppercase tracking-wide">
+                                <i class="fas fa-chart-bar text-blue-500
+                                          mr-1"></i> Top 10 Bad Actors
+                            </h2>
+                            <button type="button"
+                                    onclick="downloadChartAsPng('badActorChart',
+                                            'Grafik_Top_10_Bad_Actors')"
+                                    title="Download Gambar Grafik (PNG)"
+                                    class="text-slate-400 hover:text-blue-600
+                                           hover:bg-blue-50 p-1.5 rounded-lg
+                                           transition-all flex items-center
+                                           gap-1 border border-transparent
+                                           hover:border-blue-200
+                                           cursor-pointer">
+                                <i class="fas fa-camera text-xs"></i>
+                                <span class="text-[10px] font-bold">PNG</span>
+                            </button>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-4 lg:mb-6">
+                            Berdasarkan frekuensi breakdown terbanyak
+                        </p>
                         <div class="w-full h-[300px] lg:h-[350px] relative flex-1">
                             <canvas id="badActorChart"></canvas>
                         </div>
@@ -443,7 +833,7 @@ transition-colors inline-flex items-center gap-1.5 shadow-sm">
                         </div>
 
                         <div class="w-full overflow-x-auto pt-2 px-2 pb-2 flex-1">
-                            <table id="relTable" class="display min-w-full nowrap" style="width:100%">
+                            <table id="relTable" class="display w-full" style="width:100%">
                                 <thead>
                                     <tr>
                                         <th>No. Equip</th>
@@ -474,8 +864,31 @@ transition-colors inline-flex items-center gap-1.5 shadow-sm">
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
                     <div class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6 flex flex-col">
-                        <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wide mb-1 lg:mb-2"><i class="fas fa-chart-pie text-blue-500 mr-1"></i> Distribusi Kategori</h2>
-                        <p class="text-xs text-slate-500 mb-4 lg:mb-6">Proporsi breakdown berdasarkan tipe kerusakan mekanis, elektrik, dll.</p>
+                        <div class="flex items-center justify-between mb-1
+                                    lg:mb-2">
+                            <h2 class="text-sm font-extrabold text-slate-700
+                                       uppercase tracking-wide">
+                                <i class="fas fa-chart-pie text-blue-500
+                                          mr-1"></i> Distribusi Kategori
+                            </h2>
+                            <button type="button"
+                                    onclick="downloadChartAsPng('kategoriChart',
+                                            'Grafik_Distribusi_Kategori')"
+                                    title="Download Gambar Grafik (PNG)"
+                                    class="text-slate-400 hover:text-blue-600
+                                           hover:bg-blue-50 p-1.5 rounded-lg
+                                           transition-all flex items-center
+                                           gap-1 border border-transparent
+                                           hover:border-blue-200
+                                           cursor-pointer">
+                                <i class="fas fa-camera text-xs"></i>
+                                <span class="text-[10px] font-bold">PNG</span>
+                            </button>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-4 lg:mb-6">
+                            Proporsi breakdown berdasarkan tipe kerusakan
+                            mekanis, elektrik, dll.
+                        </p>
                         <div class="w-full h-[300px] relative flex-1">
                             <canvas id="kategoriChart"></canvas>
                         </div>
@@ -490,7 +903,7 @@ transition-colors inline-flex items-center gap-1.5 shadow-sm">
                         </div>
 
                         <div class="w-full overflow-x-auto pt-2 px-2 pb-2 flex-1">
-                            <table id="katTable" class="display min-w-full nowrap" style="width:100%">
+                            <table id="katTable" class="display w-full" style="width:100%">
                                 <thead>
                                     <tr>
                                         <th>Kategori Kerusakan</th>
@@ -506,13 +919,942 @@ transition-colors inline-flex items-center gap-1.5 shadow-sm">
                         </div>
                     </div>
                 </div>
+            <% ELSEIF gv_tab = 'WC_PERFORMANCE'. %>
+
+                <!-- Row 1: 4 Global KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 mb-6">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex items-center gap-4">
+                        <div class="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl lg:text-2xl shrink-0"><i class="fas fa-cubes-stacked"></i></div>
+                        <div>
+                            <p class="text-[10px] lg:text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-1">Total Work Centers</p>
+                            <p class="text-2xl lg:text-3xl font-extrabold text-slate-800"><%= gv_wc_tot_wc %> <span class="text-xs lg:text-sm font-bold text-slate-500">Mesin</span></p>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex items-center gap-4">
+                        <div class="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl lg:text-2xl shrink-0"><i class="fas fa-circle-check"></i></div>
+                        <div>
+                            <p class="text-[10px] lg:text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-1">Avg Availability</p>
+                            <p class="text-2xl lg:text-3xl font-extrabold text-emerald-600"><%= gv_wc_avg_avail %><span class="text-lg lg:text-xl font-bold">%</span></p>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex items-center gap-4">
+                        <div class="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl lg:text-2xl shrink-0"><i class="fas fa-triangle-exclamation"></i></div>
+                        <div>
+                            <p class="text-[10px] lg:text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-1">Critical WC</p>
+                            <p class="text-2xl lg:text-3xl font-extrabold text-rose-600"><%= gv_wc_crit_count %> <span class="text-xs lg:text-sm font-bold text-slate-500">Unit</span></p>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex items-center gap-4">
+                        <div class="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl lg:text-2xl shrink-0"><i class="fas fa-car-crash"></i></div>
+                        <div>
+                            <p class="text-[10px] lg:text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-1">Total Breakdown (BD)</p>
+                            <p class="text-2xl lg:text-3xl font-extrabold text-amber-600"><%= gv_wc_tot_bd %> <span class="text-xs lg:text-sm font-bold text-slate-500">Insiden</span></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 2: Top 5 Best vs Bottom 5 Needs Attention -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 mb-6">
+                    <!-- Top Performance -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex flex-col">
+                        <div class="flex items-center justify-between mb-3 border-b border-slate-100 pb-2.5">
+                            <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wide flex items-center gap-2">
+                                <i class="fas fa-trophy text-emerald-500"></i> Top Performance (Highest Availability)
+                            </h2>
+                            <button type="button" onclick="openRankModal('TOP')" class="text-xs font-bold text-emerald-600 hover:text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200 transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer">
+                                <span>Lihat Semua</span>
+                                <span class="px-1.5 py-0.2 rounded-full bg-emerald-200 text-emerald-800 text-[10px] font-extrabold"><%= gv_wc_top_count %></span>
+                                <i class="fas fa-arrow-right text-[10px]"></i>
+                            </button>
+                        </div>
+                        <div class="space-y-2.5 flex-1">
+                            <%= gv_wc_top5_html %>
+                        </div>
+                    </div>
+
+                    <!-- Breakdown Terbanyak -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex flex-col">
+                        <div class="flex items-center justify-between mb-3 border-b border-slate-100 pb-2.5">
+                            <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wide flex items-center gap-2">
+                                <i class="fas fa-circle text-rose-500 text-[10px]"></i> Breakdown Terbanyak
+                            </h2>
+                            <button type="button" onclick="openRankModal('WORST')" class="text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg border border-rose-200 transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer">
+                                <span>Lihat Semua</span>
+                                <span class="px-1.5 py-0.2 rounded-full bg-rose-200 text-rose-800 text-[10px] font-extrabold"><%= gv_wc_worst_count %></span>
+                                <i class="fas fa-arrow-right text-[10px]"></i>
+                            </button>
+                        </div>
+                        <div class="space-y-2.5 flex-1">
+                            <%= gv_wc_worst5_html %>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hidden Containers for Full Rank Lists -->
+                <div id="rawTopAllHtml" class="hidden"><%= gv_wc_top_all_html %></div>
+                <div id="rawWorstAllHtml" class="hidden"><%= gv_wc_worst_all_html %></div>
+
+                <!-- Row 3: Risk Matrix & Breakdown Distribution -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 mb-6">
+                    <!-- Risk Matrix Scatter Plot (7 cols) -->
+                    <div class="lg:col-span-7 bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-5 flex flex-col">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+                            <div>
+                                <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                                    <i class="fas fa-crosshairs text-blue-600"></i> Risk Matrix (Frekuensi vs Downtime)
+                                </h2>
+                                <p class="text-xs text-slate-500 mt-0.5">Sebaran Work Center berdasarkan frekuensi vs total jam downtime</p>
+                            </div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="px-2.5 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-extrabold">Critical: <%= gv_wc_risk_crit %></span>
+                                <span class="px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-extrabold">Warning: <%= gv_wc_risk_warn %></span>
+                                <span class="px-2.5 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-extrabold">Normal: <%= gv_wc_risk_norm %></span>
+                                <span class="px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">Good: <%= gv_wc_risk_good %></span>
+                                <button type="button"
+                                        onclick="downloadChartAsPng('wcScatterPlot',
+                                                'Grafik_Risk_Matrix_WC')"
+                                        title="Download Gambar Grafik (PNG)"
+                                        class="ml-1 text-slate-400
+                                               hover:text-blue-600
+                                               hover:bg-blue-50 p-1.5
+                                               rounded-lg transition-all flex
+                                               items-center gap-1 border
+                                               border-transparent
+                                               hover:border-blue-200
+                                               cursor-pointer">
+                                    <i class="fas fa-camera text-xs"></i>
+                                    <span class="text-[10px] font-bold">PNG</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="w-full h-[300px] lg:h-[340px] relative flex-1">
+                            <canvas id="wcScatterPlot"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Breakdown Distribution (5 cols) -->
+                    <div class="lg:col-span-5 bg-white rounded-xl shadow-sm
+                                border border-slate-200 p-4 lg:p-5 flex flex-col">
+                        <div class="border-b border-slate-100 pb-3 mb-4 flex
+                                    items-center justify-between">
+                            <div>
+                                <h2 class="text-sm font-extrabold text-slate-700
+                                           uppercase tracking-wide flex
+                                           items-center gap-1.5">
+                                    <i class="fas fa-chart-bar text-purple-600"></i>
+                                    Kategori Gangguan Downtime
+                                </h2>
+                                <p class="text-xs text-slate-500 mt-0.5">
+                                    Distribusi jam kerusakan berdasarkan
+                                    kategori teknis
+                                </p>
+                            </div>
+                            <button type="button"
+                                    onclick="downloadDistChartAsPng(
+                                        'wcDistContainer',
+                                        'Grafik_Kategori_Gangguan_Downtime')"
+                                    title="Download Gambar Grafik (PNG)"
+                                    class="text-slate-400 hover:text-blue-600
+                                           hover:bg-blue-50 p-1.5 rounded-lg
+                                           transition-all flex items-center gap-1
+                                           border border-transparent
+                                           hover:border-blue-200 cursor-pointer">
+                                <i class="fas fa-camera text-xs"></i>
+                                <span class="text-[10px] font-bold">PNG</span>
+                            </button>
+                        </div>
+                        <div id="wcDistContainer"
+                             class="space-y-3 flex-1 flex flex-col justify-around">
+                            <%= gv_wc_dist_html %>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 4: Detailed Work Center Table -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col overflow-hidden">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center p-4 lg:p-5 border-b border-slate-100 gap-3">
+                        <div>
+                            <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wide"><i class="fas fa-list text-emerald-500 mr-1"></i> Rekapitulasi Performa Seluruh Work Center</h2>
+                            <p class="text-xs text-slate-500 mt-1">Monitoring ketersediaan (Availability), MTTR, MTBF, dan Health Status</p>
+                        </div>
+                        <div class="relative w-full md:w-64">
+                            <i class="fas fa-search absolute left-3.5 top-2.5 text-slate-400 text-sm"></i>
+                            <input type="text" id="searchWcTable" placeholder="Cari Work Center..." class="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-blue-500 transition-all shadow-sm">
+                        </div>
+                    </div>
+
+                    <div class="w-full overflow-x-auto pt-2 px-2 pb-2 flex-1">
+                        <table id="wcTable" class="display w-full" style="width:100%">
+                            <thead>
+                                <tr>
+                                    <th>Work Center</th>
+                                    <th class="text-center">Availability (%)</th>
+                                    <th class="text-center">Breakdown (Kali)</th>
+                                    <th class="text-center">Downtime (Jam)</th>
+                                    <th class="text-center bg-indigo-50 text-indigo-700">MTTR (Rata-rata Waktu Perbaikan)</th>
+                                    <th class="text-center">MTBF (Rata-rata Waktu Bebas Gangguan)</th>
+                                    <th class="text-center">Health Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <%= gv_wc_table_html %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
             <% ENDIF. %>
 
         </div>
     </main>
 
     <script>
+        function fmtDateYMD(d) {
+            var y = d.getFullYear();
+            var m = ('0' + (d.getMonth() + 1)).slice(-2);
+            var day = ('0' + d.getDate()).slice(-2);
+            return y + '-' + m + '-' + day;
+        }
+
+        function applyQuickPeriod(val) {
+            if (!val || val === 'custom') return;
+            var fStart = document.querySelector('input[name="filter_start"]');
+            var fEnd = document.querySelector('input[name="filter_end"]');
+            if (!fStart || !fEnd) return;
+
+            var sStr = '', eStr = '';
+            var curYear = new Date().getFullYear();
+
+            if (val === 'rolling') {
+                var endD = new Date();
+                var startD = new Date();
+                startD.setDate(endD.getDate() - 30);
+                sStr = fmtDateYMD(startD);
+                eStr = fmtDateYMD(endD);
+            } else if (val.indexOf('m') === 0) {
+                var mIdx = parseInt(val.substring(1), 10);
+                var startD = new Date(curYear, mIdx - 1, 1);
+                var endD = new Date(curYear, mIdx, 0);
+                sStr = fmtDateYMD(startD);
+                eStr = fmtDateYMD(endD);
+            } else if (val === 'year') {
+                var startD = new Date(curYear, 0, 1);
+                var endD = new Date(curYear, 11, 31);
+                sStr = fmtDateYMD(startD);
+                eStr = fmtDateYMD(endD);
+            }
+
+            if (sStr && eStr) {
+                fStart.value = sStr;
+                fEnd.value = eStr;
+                fStart.form.submit();
+            }
+        }
+
+        function onManualDateChange() {
+            var sel = document.getElementById('quickPeriodSelect');
+            if (sel) sel.value = 'custom';
+        }
+
+                function exportReportingToExcel() {
+            var activeTab = '<%= gv_tab %>';
+            var dt = null;
+            var candidateIds = [
+                '#reportTable', '#costTable', '#relTable',
+                '#katTable', '#wcTable'
+            ];
+            for (var i = 0; i < candidateIds.length; i++) {
+                var tid = candidateIds[i];
+                if ($(tid).length > 0 && $.fn.DataTable.isDataTable(tid)) {
+                    dt = $(tid).DataTable();
+                    break;
+                }
+            }
+
+            var headers = [];
+            var allRows = [];
+
+            if (dt) {
+                dt.columns().header().each(function(th) {
+                    var h = $(th).text().trim().replace(/\s+/g, ' ');
+                    headers.push(h);
+                });
+
+                var nodes = dt.rows({ search: 'applied' }).nodes().toArray();
+                for (var r = 0; r < nodes.length; r++) {
+                    var tr = nodes[r];
+                    var rowData = [];
+                    $(tr).find('td').each(function() {
+                        var $td = $(this);
+                        var aTag = $td.find('a');
+                        var descEl = $td.find('.line-clamp-2');
+                        if (aTag.length > 0 && descEl.length > 0) {
+                            var wo = aTag.text().trim();
+                            var d = descEl.text().trim();
+                            rowData.push(wo + (d ? (' - ' + d) : ''));
+                        } else {
+                            var txt = $td.text().trim().replace(/\s+/g, ' ');
+                            rowData.push(txt);
+                        }
+                    });
+                    if (rowData.length > 0) {
+                        allRows.push(rowData);
+                    }
+                }
+            } else {
+                var selTbl = $(
+                    '#reportTable, #costTable, #relTable, #katTable, #wcTable'
+                ).first();
+                if (selTbl.length > 0) {
+                    selTbl.find('thead th').each(function() {
+                        headers.push(
+                            $(this).text().trim().replace(/\s+/g, ' ')
+                        );
+                    });
+                    selTbl.find('tbody tr').each(function() {
+                        var rowData = [];
+                        $(this).find('td').each(function() {
+                            rowData.push(
+                                $(this).text().trim().replace(/\s+/g, ' ')
+                            );
+                        });
+                        if (rowData.length > 0) allRows.push(rowData);
+                    });
+                }
+            }
+
+            if (allRows.length === 0) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Data Kosong',
+                    text: 'Tidak ada data pada tabel untuk diekspor.',
+                    confirmButtonColor: '#059669'
+                });
+                return;
+            }
+
+            var plantC = (typeof getCookie === 'function' ?
+                          getCookie('ACTIVE_PLANT') : '') || '2000';
+            var dStr = new Date().toISOString().slice(0, 10);
+            var fName = 'Report_' + activeTab + '_Plant_' + plantC + '_' +
+                        dStr + '.xlsx';
+
+            if (typeof XLSX !== 'undefined') {
+                var aoa = [ headers ].concat(allRows);
+                var ws = XLSX.utils.aoa_to_sheet(aoa);
+
+                var colWidths = headers.map(function(h, colIdx) {
+                    var maxLen = h.length;
+                    var maxCheck = Math.min(allRows.length, 60);
+                    for (var rIdx = 0; rIdx < maxCheck; rIdx++) {
+                        var cVal = allRows[rIdx][colIdx] ?
+                            String(allRows[rIdx][colIdx]) : '';
+                        if (cVal.length > maxLen) maxLen = cVal.length;
+                    }
+                    return { wch: Math.min(Math.max(maxLen + 3, 12), 50) };
+                });
+                ws['!cols'] = colWidths;
+
+                var wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, activeTab);
+                XLSX.writeFile(wb, fName);
+
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Export Berhasil!',
+                    text: 'Berhasil mengekspor ' + allRows.length +
+                          ' data ke Excel.',
+                    timer: 2500,
+                    showConfirmButton: false
+                });
+            } else {
+                var csv = '\uFEFF' + headers.join(';') + '\r\n';
+                allRows.forEach(function(row) {
+                    var line = row.map(function(val) {
+                        return '"' + String(val).replace(/"/g, '""') + '"';
+                    }).join(';');
+                    csv += line + '\r\n';
+                });
+                var blob = new Blob([csv],
+                                    { type: 'text/csv;charset=utf-8;' });
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = fName.replace('.xlsx', '.csv');
+                a.click();
+            }
+        }
+
+        
+        function formatIndoDate(dateStr) {
+            if (!dateStr) return '';
+            var p = dateStr.split('-');
+            if (p.length !== 3) return dateStr;
+            var mNames = [
+                '', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                'Juli', 'Agustus', 'September', 'Oktober', 'November',
+                'Desember'
+            ];
+            var mIdx = parseInt(p[1], 10);
+            var mName = mNames[mIdx] || p[1];
+            return p[2] + ' ' + mName + ' ' + p[0];
+        }
+
+        function downloadDistChartAsPng(containerId, title) {
+            var container = document.getElementById(containerId);
+            if (!container) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Grafik Tidak Ditemukan',
+                    text: 'Elemen kategori belum siap untuk di-download.',
+                    confirmButtonColor: '#059669'
+                });
+                return;
+            }
+
+            var rows = container.children;
+            var items = [];
+            var maxVal = 0;
+            var totalHours = 0;
+            var totalCount = 0;
+
+            for (var i = 0; i < rows.length; i++) {
+                var row = rows[i];
+                var nameEl = row.querySelector('.w-36');
+                var barEl = row.querySelector('.flex-1 > div');
+                var valEl = row.querySelector('.w-24');
+
+                if (!nameEl) continue;
+
+                var name = nameEl.innerText.trim();
+                var color = barEl ?
+                    (barEl.style.backgroundColor || '#8b5cf6') : '#8b5cf6';
+                var valText = valEl ? valEl.innerText.trim() : '';
+
+                var match = valText.match(/([0-9.]+)\s*Jam\s*\((\d+)\)/i);
+                var hours = match ? parseFloat(match[1]) : 0;
+                var count = match ? parseInt(match[2], 10) : 0;
+
+                if (hours > maxVal) maxVal = hours;
+                totalHours += hours;
+                totalCount += count;
+
+                items.push({
+                    name: name,
+                    color: color,
+                    hours: hours,
+                    count: count,
+                    text: valText
+                });
+            }
+
+            if (items.length === 0) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Data Kosong',
+                    text: 'Tidak ada data kategori gangguan untuk di-download.',
+                    confirmButtonColor: '#059669'
+                });
+                return;
+            }
+
+            var cardWidth = 840;
+            var padX = 36;
+            var headerHeight = 92;
+            var rowHeight = 36;
+            var chartAreaHeight = (items.length * rowHeight) + 20;
+            var summaryHeight = 60;
+            var cardHeight = headerHeight + chartAreaHeight +
+                             summaryHeight + 30;
+
+            var mem = document.createElement('canvas');
+            mem.width = cardWidth;
+            mem.height = cardHeight;
+            var ctx = mem.getContext('2d');
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, cardWidth, cardHeight);
+
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(1, 1, cardWidth - 2, cardHeight - 2);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(2, 2, cardWidth - 4, headerHeight - 4);
+
+            var displayTitle = (title || 'BREAKDOWN DOWNTIME CATEGORIES')
+                .replace(/^Grafik_/, '')
+                .replace(/_/g, ' ')
+                .toUpperCase();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 17px "Plus Jakarta Sans", Arial, sans-serif';
+            ctx.fillText(displayTitle, padX, 36);
+
+            var fStart = document.querySelector('input[name="filter_start"]');
+            var fEnd = document.querySelector('input[name="filter_end"]');
+            var sVal = fStart ? fStart.value : '';
+            var eVal = fEnd ? fEnd.value : '';
+            var periodText = (sVal && eVal) ?
+                (formatIndoDate(sVal) + ' s/d ' +
+                 formatIndoDate(eVal)) :
+                'Semua Periode Tanggal';
+
+            var plantC = (typeof getCookie === 'function' ?
+                          getCookie('ACTIVE_PLANT') : '') || '2000';
+            var plantLabel = 'Plant ' + plantC;
+            if (plantC === '1000') {
+                plantLabel = 'Plant 1000 (KMI 1 - Sidoarjo)';
+            } else if (plantC === '2000') {
+                plantLabel = 'Plant 2000 (KMI 2 - Sidoarjo)';
+            } else if (plantC === '3000') {
+                plantLabel = 'Plant 3000 (KMI 3 - Semarang)';
+            }
+
+            ctx.fillStyle = '#475569';
+            ctx.font = '600 11.5px "Plus Jakarta Sans", Arial, sans-serif';
+            var subText = 'Plant: ' + plantLabel + '   |   Periode: ' +
+                          periodText + '   |   Distribusi Jam Kerusakan';
+            ctx.fillText(subText, padX, 58);
+
+            ctx.fillStyle = '#f5f3ff';
+            ctx.strokeStyle = '#ddd6fe';
+            ctx.lineWidth = 1;
+            var badgeW = 160, badgeH = 24;
+            var badgeX = cardWidth - padX - badgeW, badgeY = 22;
+            if (ctx.roundRect) {
+                ctx.beginPath();
+                ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 6);
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+                ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
+            }
+            ctx.fillStyle = '#7c3aed';
+            ctx.font = 'bold 10px "Plus Jakarta Sans", Arial, sans-serif';
+            ctx.fillText('DOWNTIME CATEGORIES', badgeX + 10, badgeY + 16);
+
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(2, headerHeight);
+            ctx.lineTo(cardWidth - 2, headerHeight);
+            ctx.stroke();
+
+            var startY = headerHeight + 24;
+            var labelW = 160;
+            var valW = 140;
+            var barW = cardWidth - (padX * 2) - labelW - valW - 20;
+
+            for (var j = 0; j < items.length; j++) {
+                var it = items[j];
+                var curY = startY + (j * rowHeight);
+
+                ctx.fillStyle = '#334155';
+                ctx.font = 'bold 11.5px "Plus Jakarta Sans", Arial, sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(it.name, padX + labelW, curY + 12);
+
+                var trackX = padX + labelW + 14;
+                var trackY = curY + 2;
+                var trackH = 12;
+
+                ctx.fillStyle = '#f1f5f9';
+                if (ctx.roundRect) {
+                    ctx.beginPath();
+                    ctx.roundRect(trackX, trackY, barW, trackH, 6);
+                    ctx.fill();
+                } else {
+                    ctx.fillRect(trackX, trackY, barW, trackH);
+                }
+
+                var fillPct = maxVal > 0 ? (it.hours / maxVal) : 0;
+                if (fillPct < 0.02 && it.hours > 0) fillPct = 0.02;
+                var fillW = Math.max(Math.round(barW * fillPct),
+                                     (it.hours > 0 ? 8 : 0));
+
+                if (fillW > 0) {
+                    ctx.fillStyle = it.color;
+                    if (ctx.roundRect) {
+                        ctx.beginPath();
+                        ctx.roundRect(trackX, trackY, fillW, trackH, 6);
+                        ctx.fill();
+                    } else {
+                        ctx.fillRect(trackX, trackY, fillW, trackH);
+                    }
+                }
+
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 11.5px monospace, Arial, sans-serif';
+                var hrStr = it.hours.toFixed(1) + ' Jam ';
+                ctx.fillText(hrStr, trackX + barW + 12, curY + 12);
+
+                var hrMetrics = ctx.measureText(hrStr);
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = 'normal 10.5px "Plus Jakarta Sans", Arial, sans-serif';
+                ctx.fillText('(' + it.count + ')',
+                             trackX + barW + 12 + hrMetrics.width, curY + 12);
+            }
+
+            ctx.textAlign = 'left';
+
+            var sumY = startY + (items.length * rowHeight) + 10;
+            var sumBoxW = cardWidth - (padX * 2);
+            ctx.fillStyle = '#f8fafc';
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            if (ctx.roundRect) {
+                ctx.beginPath();
+                ctx.roundRect(padX, sumY, sumBoxW, 42, 8);
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                ctx.fillRect(padX, sumY, sumBoxW, 42);
+                ctx.strokeRect(padX, sumY, sumBoxW, 42);
+            }
+
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 11px "Plus Jakarta Sans", Arial, sans-serif';
+            ctx.fillText('TOTAL GANGGUAN DOWNTIME:', padX + 16, sumY + 26);
+
+            ctx.fillStyle = '#7c3aed';
+            ctx.font = 'bold 13px "Plus Jakarta Sans", Arial, sans-serif';
+            ctx.fillText(totalHours.toFixed(1) + ' Jam', padX + 210, sumY + 26);
+
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 11px "Plus Jakarta Sans", Arial, sans-serif';
+            ctx.fillText('TOTAL FREKUENSI (INCIDENTS):', padX + 340, sumY + 26);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 13px "Plus Jakarta Sans", Arial, sans-serif';
+            ctx.fillText(totalCount + ' Kasus', padX + 560, sumY + 26);
+
+            var dStr = new Date().toISOString().slice(0, 10);
+            var fName = (title || 'Grafik_Breakdown_Downtime_Categories') +
+                        '_Plant_' + plantC + '_' + dStr + '.png';
+            var a = document.createElement('a');
+            a.download = fName;
+            a.href = mem.toDataURL('image/png');
+            a.click();
+
+            Swal.fire({
+                icon: 'success',
+                title: 'Gambar Berhasil Di-Download!',
+                text: fName + ' siap digunakan.',
+                timer: 2000,
+                showConfirmButton: false
+            });
+        }
+
+        function downloadChartAsPng(canvasId, title) {
+            var canvas = document.getElementById(canvasId);
+            if (!canvas) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Grafik Tidak Ditemukan',
+                    text: 'Elemen grafik belum siap untuk di-download.',
+                    confirmButtonColor: '#059669'
+                });
+                return;
+            }
+
+            var chart = (typeof Chart !== 'undefined' && Chart.getChart) ?
+                Chart.getChart(canvas) : null;
+            var items = [];
+            var totalVal = 0;
+            var isCost = (canvasId === 'costChart');
+
+            if (chart && chart.data && chart.data.labels &&
+                chart.data.labels.length > 0) {
+                var labels = chart.data.labels;
+                var ds = (chart.data.datasets && chart.data.datasets[0]) || {};
+                var dArr = ds.data || [];
+                var cArr = ds.backgroundColor || [];
+
+                for (var i = 0; i < labels.length; i++) {
+                    totalVal += (Number(dArr[i]) || 0);
+                }
+
+                for (var i = 0; i < labels.length; i++) {
+                    var v = Number(dArr[i]) || 0;
+                    var col = Array.isArray(cArr) ?
+                        (cArr[i] || '#3b82f6') : (cArr || '#3b82f6');
+                    var pct = totalVal > 0 ?
+                        ((v / totalVal) * 100).toFixed(1) : '0.0';
+                    items.push({
+                        label: String(labels[i]),
+                        val: v,
+                        pct: pct,
+                        color: col
+                    });
+                }
+            } else if (canvasId === 'wcScatterPlot') {
+                items = [
+                    { label: 'Critical Risk', val: '<%= gv_wc_risk_crit %>',
+                      color: '#ef4444' },
+                    { label: 'Warning Risk', val: '<%= gv_wc_risk_warn %>',
+                      color: '#f59e0b' },
+                    { label: 'Normal Risk', val: '<%= gv_wc_risk_norm %>',
+                      color: '#3b82f6' },
+                    { label: 'Good Health', val: '<%= gv_wc_risk_good %>',
+                      color: '#10b981' }
+                ];
+            }
+
+            var fStart = document.querySelector('input[name="filter_start"]');
+            var fEnd = document.querySelector('input[name="filter_end"]');
+            var sVal = fStart ? fStart.value : '';
+            var eVal = fEnd ? fEnd.value : '';
+            var periodText = (sVal && eVal) ?
+                (formatIndoDate(sVal) + ' s/d ' +
+                 formatIndoDate(eVal)) :
+                'Semua Periode Tanggal';
+
+            var plantC = (typeof getCookie === 'function' ?
+                          getCookie('ACTIVE_PLANT') : '') || '2000';
+            var plantLabel = 'Plant ' + plantC;
+            if (plantC === '1000') {
+                plantLabel = 'Plant 1000 (KMI 1 - Sidoarjo)';
+            } else if (plantC === '2000') {
+                plantLabel = 'Plant 2000 (KMI 2 - Sidoarjo)';
+            } else if (plantC === '3000') {
+                plantLabel = 'Plant 3000 (KMI 3 - Semarang)';
+            }
+
+            var statSel = document.querySelector('select[name="filter_status"]');
+            var statText = (statSel && statSel.selectedIndex >= 0) ?
+                statSel.options[statSel.selectedIndex].text : 'Semua Status';
+
+            var mekSel = document.getElementById('mekanikSelect');
+            var mekText = (mekSel && mekSel.selectedIndex >= 0) ?
+                mekSel.options[mekSel.selectedIndex].text : 'Semua Teknisi';
+
+            var displayTitle = (title || 'GRAFIK')
+                .replace(/^Grafik_/, '')
+                .replace(/_/g, ' ')
+                .toUpperCase();
+            if (canvasId === 'typeChart') {
+                displayTitle = 'WORK ORDERS BY TYPE (PREVENTIVE VS CORRECTIVE)';
+            } else if (canvasId === 'statusChart') {
+                displayTitle = 'STATUS DISTRIBUTION WORK ORDERS';
+            } else if (canvasId === 'priorityChart') {
+                displayTitle = 'PRIORITY DISTRIBUTION WORK ORDERS';
+            }
+
+            var cardWidth = Math.max(canvas.width + 80, 780);
+            var padX = 32;
+            var headerHeight = 90;
+            var chartHeight = canvas.height;
+            var statsBoxHeight = 0;
+
+            if (items.length > 0) {
+                var rowsCount = Math.ceil(items.length / 2);
+                statsBoxHeight = 44 + (rowsCount * 28) + 14;
+            }
+
+            var cardHeight = headerHeight + chartHeight + statsBoxHeight + 65;
+
+            var mem = document.createElement('canvas');
+            mem.width = cardWidth;
+            mem.height = cardHeight;
+            var ctx = mem.getContext('2d');
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, cardWidth, cardHeight);
+
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(1, 1, cardWidth - 2, cardHeight - 2);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(2, 2, cardWidth - 4, headerHeight - 4);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 17px "Plus Jakarta Sans", Arial, sans-serif';
+            ctx.fillText(displayTitle, padX, 36);
+
+            ctx.fillStyle = '#475569';
+            ctx.font = '600 11.5px "Plus Jakarta Sans", Arial, sans-serif';
+            var subLine = 'Plant: ' + plantLabel + '   |   Periode: ' +
+                          periodText + '   |   ' + statText + ' • ' + mekText;
+            ctx.fillText(subLine, padX, 58);
+
+            ctx.fillStyle = '#eff6ff';
+            ctx.strokeStyle = '#bfdbfe';
+            ctx.lineWidth = 1;
+            var badgeW = 150, badgeH = 24;
+            var badgeX = cardWidth - padX - badgeW, badgeY = 22;
+            if (ctx.roundRect) {
+                ctx.beginPath();
+                ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 6);
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+                ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
+            }
+            ctx.fillStyle = '#1d4ed8';
+            ctx.font = 'bold 10px "Plus Jakarta Sans", Arial, sans-serif';
+            ctx.fillText('SAP MAINTENANCE REPORT', badgeX + 10, badgeY + 16);
+
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(2, headerHeight);
+            ctx.lineTo(cardWidth - 2, headerHeight);
+            ctx.stroke();
+
+            var chartX = Math.round((cardWidth - canvas.width) / 2);
+            var chartY = headerHeight + 15;
+            ctx.drawImage(canvas, chartX, chartY);
+
+            if (items.length > 0) {
+                var boxY = chartY + chartHeight + 15;
+                var boxW = cardWidth - (padX * 2);
+
+                ctx.fillStyle = '#f8fafc';
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 1;
+                if (ctx.roundRect) {
+                    ctx.beginPath();
+                    ctx.roundRect(padX, boxY, boxW, statsBoxHeight, 8);
+                    ctx.fill();
+                    ctx.stroke();
+                } else {
+                    ctx.fillRect(padX, boxY, boxW, statsBoxHeight);
+                    ctx.strokeRect(padX, boxY, boxW, statsBoxHeight);
+                }
+
+                ctx.fillStyle = '#475569';
+                ctx.font = 'bold 11px "Plus Jakarta Sans", Arial, sans-serif';
+                ctx.fillText('RINGKASAN DATA & ANGKA DETAIL', padX + 16, boxY + 24);
+
+                var totLabel = isCost ?
+                    ('TOTAL BIAYA: Rp ' +
+                     Math.round(totalVal).toLocaleString('id-ID')) :
+                    ('TOTAL: ' + totalVal.toLocaleString('id-ID') +
+                     ' WORK ORDERS');
+                if (canvasId === 'wcScatterPlot') {
+                    totLabel = 'MATRIKS RESIKO WORK CENTER';
+                }
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 11.5px "Plus Jakarta Sans", Arial, sans-serif';
+                var totW = ctx.measureText(totLabel).width;
+                ctx.fillText(totLabel, padX + boxW - totW - 16, boxY + 24);
+
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.beginPath();
+                ctx.moveTo(padX + 12, boxY + 34);
+                ctx.lineTo(padX + boxW - 12, boxY + 34);
+                ctx.stroke();
+
+                var colW = (boxW - 32) / 2;
+                for (var idx = 0; idx < items.length; idx++) {
+                    var itm = items[idx];
+                    var colIdx = idx % 2;
+                    var rowIdx = Math.floor(idx / 2);
+                    var itmX = padX + 16 + (colIdx * colW);
+                    var itmY = boxY + 54 + (rowIdx * 28);
+
+                    ctx.fillStyle = itm.color || '#3b82f6';
+                    ctx.beginPath();
+                    ctx.arc(itmX + 6, itmY - 4, 5, 0, 2 * Math.PI);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#334155';
+                    ctx.font = '600 12px "Plus Jakarta Sans", Arial, sans-serif';
+                    var lblStr = itm.label + ': ';
+                    ctx.fillText(lblStr, itmX + 18, itmY);
+                    var lblW = ctx.measureText(lblStr).width;
+
+                    var valFormatted = '';
+                    if (isCost) {
+                        valFormatted = 'Rp ' +
+                            Math.round(itm.val).toLocaleString('id-ID');
+                    } else if (itm.pct !== undefined && itm.pct !== '') {
+                        valFormatted = itm.val.toLocaleString('id-ID') +
+                            ' WO (' + itm.pct + '%)';
+                    } else {
+                        valFormatted = itm.val + ' WC';
+                    }
+
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = 'bold 12px "Plus Jakarta Sans", Arial, sans-serif';
+                    ctx.fillText(valFormatted, itmX + 18 + lblW, itmY);
+                }
+            }
+
+            var nowStr = new Date().toISOString().slice(0, 10);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '500 10px "Plus Jakarta Sans", Arial, sans-serif';
+            ctx.fillText('Generated on ' + nowStr +
+                         ' • PT Kayu Mebel Indonesia (Fiori Maintenance)',
+                         padX, cardHeight - 14);
+
+            var dStr = new Date().toISOString().slice(0, 10);
+            var safeTitle = (title || 'Grafik_' + canvasId)
+                .replace(/[^a-zA-Z0-9_-]/g, '_');
+            var fName = safeTitle + '_Plant_' + plantC + '_' + dStr + '.png';
+
+            var a = document.createElement('a');
+            a.href = mem.toDataURL('image/png', 1.0);
+            a.download = fName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Grafik Berhasil Diunduh!',
+                    text: fName + ' berhasil disimpan dengan informasi lengkap.',
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+            }
+        }
+
+        function syncQuickPeriodDropdown() {
+            var sel = document.getElementById('quickPeriodSelect');
+            var fStart = document.querySelector('input[name="filter_start"]');
+            var fEnd = document.querySelector('input[name="filter_end"]');
+            if (!sel || !fStart || !fEnd) return;
+
+            var s = fStart.value;
+            var e = fEnd.value;
+            if (!s || !e) return;
+
+            var curYear = new Date().getFullYear();
+            if (s === curYear + '-01-01' && e === curYear + '-12-31') {
+                sel.value = 'year';
+                return;
+            }
+
+            for (var m = 1; m <= 12; m++) {
+                var mStr = ('0' + m).slice(-2);
+                var startM = curYear + '-' + mStr + '-01';
+                var lastDay = new Date(curYear, m, 0).getDate();
+                var endM = curYear + '-' + mStr + '-' + ('0' + lastDay).slice(-2);
+                if (s === startM && e === endM) {
+                    sel.value = 'm' + m;
+                    return;
+                }
+            }
+
+            var dS = new Date(s), dE = new Date(e);
+            var diff = Math.round((dE - dS) / (1000 * 3600 * 24));
+            if (diff >= 28 && diff <= 32) {
+                sel.value = 'rolling';
+            } else {
+                sel.value = 'custom';
+            }
+        }
+
         $(document).ready(function() {
+            syncQuickPeriodDropdown();
             if ($('#mekanikSelect').length > 0) {
                 $('#mekanikSelect').select2({ placeholder: "Pilih Teknisi", allowClear: false, width: '100%' });
             }
@@ -741,7 +2083,226 @@ transition-colors inline-flex items-center gap-1.5 shadow-sm">
                     }
                 });
             }
+
+            // ===============================================
+            // WC PERFORMANCE / RANKING CHART & DATATABLE
+            // ===============================================
+            if ($('#wcScatterPlot').length > 0) {
+                const scatterRawData = [ <%= gv_wc_scatter_json %> ];
+                const pointColors = scatterRawData.map(d => {
+                    if (d.health === 'Critical') return '#ef4444';
+                    if (d.health === 'Warning') return '#f59e0b';
+                    if (d.health === 'Normal') return '#3b82f6';
+                    return '#10b981';
+                });
+
+                const ctxScatter = document.getElementById('wcScatterPlot').getContext('2d');
+                new Chart(ctxScatter, {
+                    type: 'scatter',
+                    data: {
+                        datasets: [{
+                            label: 'Work Centers',
+                            data: scatterRawData,
+                            backgroundColor: pointColors,
+                            borderColor: pointColors,
+                            pointRadius: 6,
+                            pointHoverRadius: 9
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: '#1e293b',
+                                titleColor: '#f8fafc',
+                                bodyColor: '#cbd5e1',
+                                borderColor: '#e2e8f0',
+                                borderWidth: 1,
+                                padding: 10,
+                                callbacks: {
+                                    label: function(ctx) {
+                                        const item = ctx.raw;
+                                        return [
+                                            item.name + ' (' + item.code + ')',
+                                            'Breakdown: ' + item.x + ' kali',
+                                            'Downtime: ' + item.y + ' Jam',
+                                            'Status: ' + item.health
+                                        ];
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                title: { display: true, text: 'Jumlah Breakdown (Frekuensi)', color: '#64748b', font: { weight: 'bold', size: 11, family: 'Plus Jakarta Sans' } },
+                                grid: { color: '#f1f5f9' },
+                                ticks: { color: '#64748b', stepSize: 1, font: { family: 'Plus Jakarta Sans' } }
+                            },
+                            y: {
+                                title: { display: true, text: 'Total Down Time (Jam)', color: '#64748b', font: { weight: 'bold', size: 11, family: 'Plus Jakarta Sans' } },
+                                grid: { color: '#f1f5f9' },
+                                ticks: { color: '#64748b', font: { family: 'Plus Jakarta Sans' } }
+                            }
+                        }
+                    }
+                });
+            }
+
+            if ($('#wcTable').length > 0) {
+                var wcTable = $('#wcTable').DataTable({
+                    "dom": 'rt<"p-4 lg:px-6 lg:py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4"ip>',
+                    "pageLength": 10,
+                    "ordering": true,
+                    "order": [[2, "desc"]],
+                    "columnDefs": [
+                        { "targets": [1, 2, 3, 4, 5], "type": "num" }
+                    ],
+                    "info": true,
+                    "lengthChange": false,
+                    "responsive": false,
+                    "scrollX": true,
+                    "language": {
+                        "emptyTable": "Tidak ada data Work Center pada filter ini.",
+                        "info": "Menampilkan <span class='font-bold text-slate-800'>_START_</span> - <span class='font-bold text-slate-800'>_END_</span> dari <span class='font-bold text-slate-800'>_TOTAL_</span> Work Center",
+                        "infoEmpty": "Menampilkan 0 data",
+                        "paginate": { "first": "Awal", "last": "Akhir", "next": "Next <i class='fas fa-chevron-right ml-1'></i>", "previous": "<i class='fas fa-chevron-left mr-1'></i> Prev" }
+                    }
+                });
+
+                $('#searchWcTable').on('keyup', function() { wcTable.search(this.value).draw(); });
+            }
         });
+
+        // ==========================================
+        // MODAL PERFORMA & BREAKDOWN TERBANYAK
+        // ==========================================
+        let currentModalType = '';
+
+        function openRankModal(type) {
+            currentModalType = type;
+            const modal = document.getElementById('rankModal');
+            const modalCard = document.getElementById('rankModalCard');
+            const modalIcon = document.getElementById('rankModalIcon');
+            const modalTitle = document.getElementById('rankModalTitle');
+            const modalSubtitle = document.getElementById('rankModalSubtitle');
+            const modalContent = document.getElementById('rankModalContent');
+            const modalCount = document.getElementById('rankModalCount');
+            const searchInput = document.getElementById('modalSearchInput');
+
+            if (searchInput) searchInput.value = '';
+
+            if (type === 'TOP') {
+                modalIcon.className = "w-10 h-10 rounded-xl flex items-center justify-center text-white text-lg shadow-sm bg-emerald-600";
+                modalIcon.innerHTML = '<i class="fas fa-trophy"></i>';
+                modalTitle.innerText = "Peringkat Ketersediaan Mesin Tertinggi (Top Availability)";
+                modalSubtitle.innerText = "Seluruh mesin dalam kondisi prima (100% Zero Breakdown)";
+                modalContent.innerHTML = document.getElementById('rawTopAllHtml').innerHTML;
+                modalCount.innerText = "Menampilkan <%= gv_wc_top_count %> unit mesin";
+            } else {
+                modalIcon.className = "w-10 h-10 rounded-xl flex items-center justify-center text-white text-lg shadow-sm bg-rose-600";
+                modalIcon.innerHTML = '<i class="fas fa-triangle-exclamation"></i>';
+                modalTitle.innerText = "Daftar Seluruh Mesin Mengalami Breakdown";
+                modalSubtitle.innerText = "Diurutkan dari insiden kerusakan & total jam downtime terbanyak";
+                modalContent.innerHTML = document.getElementById('rawWorstAllHtml').innerHTML;
+                modalCount.innerText = "Menampilkan <%= gv_wc_worst_count %> unit mesin";
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modalCard.classList.remove('scale-95');
+                modalCard.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeRankModal() {
+            const modal = document.getElementById('rankModal');
+            const modalCard = document.getElementById('rankModalCard');
+            modal.classList.add('opacity-0');
+            modalCard.classList.remove('scale-100');
+            modalCard.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.remove('flex');
+                modal.classList.add('hidden');
+            }, 200);
+        }
+
+        function filterModalItems() {
+            const query = (document.getElementById('modalSearchInput').value || '').toUpperCase();
+            const items = document.querySelectorAll('#rankModalContent .rank-modal-item');
+            let visibleCount = 0;
+
+            items.forEach(function(el) {
+                const name = (el.getAttribute('data-name') || '').toUpperCase();
+                const code = (el.getAttribute('data-code') || '').toUpperCase();
+                if (name.includes(query) || code.includes(query)) {
+                    el.style.display = 'flex';
+                    visibleCount++;
+                } else {
+                    el.style.display = 'none';
+                }
+            });
+
+            document.getElementById('rankModalCount').innerText = "Menampilkan " + visibleCount + " unit mesin";
+        }
+
+        function jumpToFullTable() {
+            closeRankModal();
+            setTimeout(() => {
+                const target = document.getElementById('searchWcTable');
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    target.focus();
+                }
+            }, 250);
+        }
     </script>
+
+    <!-- MODAL POPUP LIHAT SEMUA PERFORMA / BREAKDOWN -->
+    <div id="rankModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[9999] hidden items-center justify-center p-4 transition-all duration-300 opacity-0" onclick="if(event.target === this) closeRankModal()">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full flex flex-col max-h-[85vh] overflow-hidden transform scale-95 transition-all duration-300 border border-slate-200" id="rankModalCard">
+            <!-- MODAL HEADER -->
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70" id="rankModalHeader">
+                <div class="flex items-center gap-3">
+                    <div id="rankModalIcon"></div>
+                    <div>
+                        <h3 class="text-sm md:text-base font-black text-slate-800" id="rankModalTitle"></h3>
+                        <p class="text-xs text-slate-500 font-medium mt-0.5" id="rankModalSubtitle"></p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeRankModal()" class="w-8 h-8 rounded-lg bg-slate-200/70 hover:bg-slate-300/70 text-slate-600 flex items-center justify-center transition-colors cursor-pointer">
+                    <i class="fas fa-times text-sm"></i>
+                </button>
+            </div>
+
+            <!-- SEARCH BAR INSIDE MODAL -->
+            <div class="p-3.5 border-b border-slate-100 bg-white">
+                <div class="relative">
+                    <i class="fas fa-search absolute left-3.5 top-3 text-slate-400 text-xs"></i>
+                    <input type="text" id="modalSearchInput" onkeyup="filterModalItems()" placeholder="Cari nama mesin atau kode aset..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium focus:bg-white focus:outline-none focus:border-blue-500 shadow-2xs transition-all">
+                </div>
+            </div>
+
+            <!-- SCROLLABLE LIST CONTAINER -->
+            <div class="p-4 overflow-y-auto flex-1 space-y-2.5 max-h-[50vh] scrollbar-thin" id="rankModalContent">
+            </div>
+
+            <!-- MODAL FOOTER -->
+            <div class="p-4 border-t border-slate-100 bg-slate-50/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span class="text-xs font-bold text-slate-500" id="rankModalCount"></span>
+                <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <button type="button" onclick="jumpToFullTable()" class="px-3.5 py-2 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 font-extrabold text-xs transition-all flex items-center gap-1.5 border border-blue-200 shadow-2xs cursor-pointer">
+                        <i class="fas fa-table-list"></i> Lihat di Rekapitulasi Lengkap
+                    </button>
+                    <button type="button" onclick="closeRankModal()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition-all cursor-pointer">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

@@ -1,0 +1,45 @@
+Line 69: SELECT SINGLE aufnr FROM qmel INTO @lv_check_aufnr
+   WHERE qmnum = @lv_claim_qmnum.
+   
+   IF lv_check_aufnr IS NOT INITIAL.
+   gv_message =
+Line 79: SELECT SINGLE * FROM viqmel INTO @ls_viqmel
+   WHERE qmnum = @lv_claim_qmnum.
+   
+   IF sy-subrc <> 0.
+   gv_message = '⚠️ Data notifikasi kerusakan tidak ditemukan.'.
+Line 88: SELECT SINGLE stat FROM jest INTO @DATA(lv_notif_stat)
+   WHERE objnr = @ls_viqmel-objnr
+   AND ( stat = 'I0072' OR stat = 'I0076' )
+   AND inact = @space.
+   IF sy-subrc = 0.
+Line 188: SELECT SINGLE auth_plant FROM zuser_maint
+   INTO @lv_c_auth_pl WHERE nik = @lv_c_my_nik.
+   IF lv_c_auth_pl IS NOT INITIAL.
+   REPLACE ALL OCCURRENCES OF ` ` IN lv_c_auth_pl WITH ``.
+   SPLIT lv_c_auth_pl AT ',' INTO TABLE lt_c_auth_pls.
+Line 215: SELECT SINGLE iwerk ingrp gewrk INTO (lv_v_plant, lv_v_pln, lv_v_gewrk)
+   FROM v_equi WHERE equnr = ls_viqmel-equnr AND datbi = '99991231'.
+   
+   IF lv_v_plant IS NOT INITIAL. lv_plant = lv_v_plant. ENDIF.
+   IF lv_v_pln IS NOT INITIAL. lv_planner_grp = lv_v_pln. ENDIF.
+Line 222: SELECT SINGLE arbpl INTO lv_work_center
+   FROM crhd WHERE objty = 'A' AND objid = lv_v_gewrk.
+   ENDIF.
+   ENDIF.
+   
+Line 294: SELECT SINGLE nama_karyawan FROM zuser_maint
+   INTO @lv_caller_nm WHERE nik = @lv_secure_nik.
+   IF lv_caller_nm IS INITIAL. lv_caller_nm = lv_secure_nik. ENDIF.
+   
+   ls_chat_audit-mandt     = sy-mandt.
+Line 410: SELECT SINGLE nama_karyawan FROM zuser_maint
+   INTO @lv_reass_source_nm WHERE nik = @lv_secure_nik.
+   IF lv_reass_source_nm IS INITIAL. lv_reass_source_nm = lv_secure_nik. ENDIF.
+   
+   SELECT SINGLE nama_karyawan sub_endpoint sub_p256dh sub_auth
+Line 414: SELECT SINGLE nama_karyawan sub_endpoint sub_p256dh sub_auth
+   FROM zuser_maint
+   INTO ( @lv_reass_target_nm, @lv_reass_sub_end,
+   @lv_reass_sub_p256dh, @lv_reass_sub_auth )
+   WHERE nik = @lv_reass_target_nik.

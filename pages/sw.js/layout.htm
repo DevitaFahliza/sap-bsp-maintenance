@@ -1,19 +1,87 @@
+// PWID Maintenance Service Worker v2026.09.10.v4
+self.addEventListener('install', function(event) {
+    self.skipWaiting();
+});
+
+self.addEventListener('activate', function(event) {
+    event.waitUntil(clients.claim());
+});
+
+self.addEventListener('fetch', function(event) {
+    // Basic network pass-through for PWA installability
+    event.respondWith(
+        fetch(event.request).catch(function() {
+            return new Response('Offline');
+        })
+    );
+});
+
 self.addEventListener('push', function(event) {
     if (event.data) {
-        const data = event.data.json();
-        const options = {
-            body: data.body,
+        var data = {};
+        try {
+            data = event.data.json();
+        } catch (e) {
+            data = { title: 'Pemberitahuan Maintenance', body: event.data.text() };
+        }
+        var options = {
+            body: data.body || 'Ada tugas pemeliharaan baru.',
             icon: 'logo_pm.png',
-            vibrate: [200, 100, 200],
-            data: { url: data.url }
+            badge: 'logo_pm.png',
+            vibrate: [1000, 200, 1000, 200, 1000, 200, 1000, 200, 1000, 200, 1000],
+            tag: 'pm-' + (data.tag ? data.tag + '-' : '') + Date.now(),
+            renotify: true,
+            requireInteraction: true,
+            silent: false,
+            data: data
         };
-        event.waitUntil( self.registration.showNotification(data.title, options) );
+        event.waitUntil(self.registration.showNotification(data.title || 'PWID Maintenance', options));
     }
 });
 
 self.addEventListener('notificationclick', function(event) {
     event.notification.close();
-    if (event.notification.data && event.notification.data.url) {
-        event.waitUntil( clients.openWindow(event.notification.data.url) );
+
+    var notifData = event.notification.data || {};
+    var targetUrl = notifData.url || '';
+
+    // Jika URL belum spesifik ke WO detail, otomatis cari nomor WO
+    if (!targetUrl || targetUrl === 'mekanik.htm') {
+        var aufnr = notifData.aufnr || notifData.order_no || '';
+        if (!aufnr) {
+            var fullText = (event.notification.title || '') + ' ' + (event.notification.body || '');
+            var match = fullText.match(/(?:WO|Order|#)\s*([0-9]{8,12})/i) || fullText.match(/([0-9]{10,12})/);
+            if (match && match[1]) {
+                aufnr = match[1];
+            }
+        }
+        if (aufnr) {
+            targetUrl = 'mekanik_wo_detail.htm?aufnr=' + aufnr;
+        } else {
+            targetUrl = 'mekanik.htm';
+        }
     }
+
+    event.waitUntil(
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(windowClients) {
+            // Jika ada tab yang terbuka, arahkan tab tersebut langsung ke WO
+            for (var i = 0; i < windowClients.length; i++) {
+                var client = windowClients[i];
+                if ('focus' in client) {
+                    var finalUrl = targetUrl;
+                    try {
+                        finalUrl = new URL(targetUrl, client.url).href;
+                    } catch (e) {}
+                    if ('navigate' in client) {
+                        client.navigate(finalUrl);
+                    }
+                    return client.focus();
+                }
+            }
+            // Jika belum ada tab terbuka, buka tab baru langsung ke halaman WO
+            if (clients.openWindow) {
+                return clients.openWindow(targetUrl);
+            }
+        })
+    );
 });

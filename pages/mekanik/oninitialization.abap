@@ -26,12 +26,48 @@ cl_bsp_server_side_cookie=>get_server_cookie(
   CHANGING data_value = lv_secure_nik
 ).
 
+IF lv_secure_nik IS INITIAL.
+  request->get_cookie(
+    EXPORTING name  = 'PERM_AUTH'
+    IMPORTING value = lv_secure_nik
+  ).
+  IF lv_secure_nik IS NOT INITIAL.
+    SELECT SINGLE user_role FROM zuser_maint
+      INTO @lv_role WHERE nik = @lv_secure_nik.
+    IF sy-subrc = 0 AND ( lv_role = 'MEKANIK' OR lv_role = 'Mekanik' ).
+      cl_bsp_server_side_cookie=>set_server_cookie(
+        EXPORTING
+          name                  = 'AUTH_COOKIE'
+          application_name      = runtime->application_name
+          application_namespace = runtime->application_namespace
+          username              = space
+          session_id            = lv_session
+          data_name             = 'USER_NIK'
+          data_value            = lv_secure_nik
+          expiry_time_rel       = 86400
+      ).
+    ELSE.
+      CLEAR lv_secure_nik.
+    ENDIF.
+  ENDIF.
+ENDIF.
+
 IF lv_secure_nik IS INITIAL. navigation->goto_page( 'login.htm' ). RETURN. ENDIF.
 
-SELECT SINGLE user_role FROM zuser_maint INTO @lv_role WHERE nik = @lv_secure_nik.
+IF lv_role IS INITIAL.
+  SELECT SINGLE user_role FROM zuser_maint INTO @lv_role WHERE nik = @lv_secure_nik.
+ENDIF.
 IF lv_role <> 'MEKANIK' AND lv_role <> 'Mekanik'. navigation->goto_page( 'login.htm' ). RETURN. ENDIF.
 
 gv_pernr = lv_secure_nik.
+
+* Pastikan cookie permanen selalu aktif di browser teknisi
+response->set_cookie(
+  name    = 'PERM_AUTH'
+  value   = lv_secure_nik
+  expires = 'Fri, 31 Dec 2038 23:59:59 GMT'
+  path    = '/'
+).
 
 * =================================================================
 * 2. BACA ACTIVE PLANT DARI BROWSER COOKIE
@@ -154,10 +190,10 @@ LOOP AT gt_tasks INTO ls_task.
     CASE ls_jt-stat.
       WHEN 'I0001'. lv_sys_status = lv_sys_status && ' CRTD'.
       WHEN 'I0002'. lv_sys_status = lv_sys_status && ' REL'.
-      WHEN 'I0009' OR 'I0045'. lv_sys_status = lv_sys_status && ' TECO'.
-      WHEN 'I0046'. lv_sys_status = lv_sys_status && ' PCNF'.
-      WHEN 'I0072'. lv_sys_status = lv_sys_status && ' CLSD'.
-      WHEN 'I0013'. lv_sys_status = lv_sys_status && ' CNF'.
+      WHEN 'I0009'. lv_sys_status = lv_sys_status && ' PCNF'.
+      WHEN 'I0010'. lv_sys_status = lv_sys_status && ' CNF'.
+      WHEN 'I0045'. lv_sys_status = lv_sys_status && ' TECO'.
+      WHEN 'I0046'. lv_sys_status = lv_sys_status && ' CLSD'.
       WHEN 'I0012'. lv_sys_status = lv_sys_status && ' MSPT'.
       WHEN 'I0004'. lv_sys_status = lv_sys_status && ' DLFL'.
       WHEN 'I0043'. lv_sys_status = lv_sys_status && ' HOLD'.
@@ -170,12 +206,13 @@ LOOP AT gt_tasks INTO ls_task.
     lv_last_date = ls_afru_l-budat.
   ENDIF.
 
-  IF lv_sys_status CS 'TECO' OR ( lv_sys_status CS 'CNF' AND NOT lv_sys_status CS 'PCNF' ).
+  DATA(lv_sys_pad) = | { lv_sys_status } |.
+  IF lv_sys_pad CS ' TECO ' OR lv_sys_pad CS ' CNF '.
     gv_done_all = gv_done_all + 1.
     IF lv_last_date = sy-datum.
       gv_done = gv_done + 1.
     ENDIF.
-  ELSEIF lv_sys_status CS 'PCNF'.
+  ELSEIF lv_sys_pad CS ' PCNF '.
     IF lv_last_text = 'STARTED' OR lv_last_text = 'RESUMED'.
       gv_progress = gv_progress + 1.
     ELSE.

@@ -1,0 +1,456 @@
+{
+  "1000": [
+    {
+      "no": "MP.0605",
+      "name": "CNC ROUTER HEIAN NC-271 PMC",
+      "wc": "WC076",
+      "area": "PART PREPARATION"
+    },
+    {
+      "no": "MT.0042",
+      "name": "CNC BAND SAW MZ UNIVERSAL",
+      "wc": "WC039",
+      "area": "-"
+    },
+    {
+      "no": "MP.0558",
+      "name": "CNC ROUTER HEIAN NC-531P-FS",
+      "wc": "WC072",
+      "area": "-"
+    },
+    {
+      "no": "MP.0186",
+      "name": "CNC ROUTER SHODA 516 4 HEAD(CNC 3)",
+      "wc": "-",
+      "area": "-"
+    },
+    {
+      "no": "MP.0568",
+      "name": "CNC PLANER",
+      "wc": "-",
+      "area": "-"
+    },
+    {
+      "no": "MP.0187",
+      "name": "CNC ROUTER SHODA 516 HEAD/NC-163 (CNC 2)",
+      "wc": "WC073",
+      "area": "-"
+    },
+    {
+      "no": "MP.0633",
+      "name": "CNC SHODA NC-291.671",
+      "wc": "WC079",
+      "area": "-"
+    },
+    {
+      "no": "0478",
+      "name": "CNC HEIAN NC 151 MC",
+      "wc": "WC569",
+      "area": "-"
+    },
+    {
+      "no": "MP.0553",
+      "name": "CNC SHODA NCW 516-1346",
+      "wc": "WC080",
+      "area": "-"
+    },
+    {
+      "no": "MK.0036",
+      "name": "CNC GRINDER 5 AXIS\u00a0 SCHNEEBERGER ARIES NGP+",
+      "wc": "-",
+      "area": "TOOLROOM"
+    },
+    {
+      "no": "MP.0502",
+      "name": "CNC MAL CPM 3020 XYZ",
+      "wc": "-",
+      "area": "-"
+    }
+  ],
+  "2000": [
+    {
+      "no": "MP.0557",
+      "name": "CNC ROUTER HEIAN ER-431 PS",
+      "wc": "WC552",
+      "area": "BRUNSWICK"
+    },
+    {
+      "no": "MT.0075",
+      "name": "CNC BACCI MASTER FLAT",
+      "wc": "WC293",
+      "area": "-"
+    },
+    {
+      "no": "MT.0076",
+      "name": "CNC BACCI SN: 1843",
+      "wc": "WC082",
+      "area": "-"
+    },
+    {
+      "no": "MT.0077",
+      "name": "CNC HEIAN NC 631PFHC",
+      "wc": "WC286",
+      "area": "-"
+    },
+    {
+      "no": "MK.0037",
+      "name": "CNC BACCI MASTER FLAT MAST/02 SN.1864",
+      "wc": "WC291",
+      "area": "-"
+    },
+    {
+      "no": "MP.0342",
+      "name": "CNC ROUTER (9)",
+      "wc": "WC091",
+      "area": "BED & DINING"
+    },
+    {
+      "no": "MP.0591",
+      "name": "CNC NC 272P HEIAN",
+      "wc": "WC094",
+      "area": "-"
+    },
+    {
+      "no": "MP.0190",
+      "name": "KITAKO 4 HEAD",
+      "wc": "WC093",
+      "area": "-"
+    },
+    {
+      "no": "MK.0003",
+      "name": "ARES 4818 PX5",
+      "wc": "WC096",
+      "area": "-"
+    },
+    {
+      "no": "MP.0225",
+      "name": "LOCATELLY",
+      "wc": "WC101",
+      "area": "-"
+    },
+    {
+      "no": "MK.0042",
+      "name": "BACCI",
+      "wc": "WC097",
+      "area": "-"
+    },
+    {
+      "no": "MP.0602",
+      "name": "CNC HEIAN NC-431PF",
+      "wc": "WC095",
+      "area": "-"
+    },
+    {
+      "no": "MP.0550",
+      "name": "CNC 3 AXIS",
+      "wc": "WC095",
+      "area": "-"
+    },
+    {
+      "no": "MP.0519",
+      "name": "CNC 5 AXIS",
+      "wc": "WC121",
+      "area": "CHAIR"
+    },
+    {
+      "no": "MP.0527",
+      "name": "CNC 5 AXIS BALESTRINI POWER 300",
+      "wc": "WC120",
+      "area": "-"
+    },
+    {
+      "no": "MP.0459",
+      "name": "KITAKO CARVING 10HEAD",
+      "wc": "WC125",
+      "area": "-"
+    },
+    {
+      "no": "MP.0507",
+      "name": "KITAKO CARVING 10HEAD",
+      "wc": "WC123",
+      "area": "-"
+    },
+    {
+      "no": "MP.0505",
+      "name": "KITAKO TRASER CARVING",
+      "wc": "WC125",
+      "area": "-"
+    },
+    {
+      "no": "MP.0530",
+      "name": "CNC 5 AXIS BALESTRINI IDEA",
+      "wc": "WC128",
+      "area": "-"
+    },
+    {
+      "no": "MP.0592",
+      "name": "CNC 3 AXIS HEIAN NC 431P",
+      "wc": "WC124",
+      "area": "-"
+    },
+    {
+      "no": "MP.0600",
+      "name": "CNC 3 AXIS HEIAN NC431PF",
+      "wc": "WC126",
+      "area": "-"
+    },
+    {
+      "no": "MT.0030",
+      "name": "CNC INTOREX",
+      "wc": "WC119",
+      "area": "-"
+    },
+    {
+      "no": "MP.0656",
+      "name": "CNC ROUTER ER-431P",
+      "wc": "WC141",
+      "area": "MACHINING CASE GOODS"
+    },
+    {
+      "no": "MP.0457",
+      "name": "CNC HEIAN (CNC 18)",
+      "wc": "WC157",
+      "area": "-"
+    },
+    {
+      "no": "MP.0549",
+      "name": "CNC HEIAN",
+      "wc": "WC149",
+      "area": "-"
+    },
+    {
+      "no": "MK.0040",
+      "name": "HYPSOS 4818",
+      "wc": "WC165",
+      "area": "-"
+    },
+    {
+      "no": "MK.0002",
+      "name": "ARES",
+      "wc": "WC159",
+      "area": "-"
+    },
+    {
+      "no": "MK.0041",
+      "name": "HYPSOS 4818",
+      "wc": "WC166",
+      "area": "-"
+    },
+    {
+      "no": "MK.0038",
+      "name": "BACCI",
+      "wc": "WC154",
+      "area": "-"
+    },
+    {
+      "no": "MP.0374",
+      "name": "CNC SHODA (CNC 14)",
+      "wc": "WC156",
+      "area": "-"
+    },
+    {
+      "no": "MP.0453",
+      "name": "BALESTRINI",
+      "wc": "WC146",
+      "area": "-"
+    },
+    {
+      "no": "MP.0278",
+      "name": "IMA",
+      "wc": "WC169",
+      "area": "-"
+    },
+    {
+      "no": "MT.0044",
+      "name": "IMA",
+      "wc": "WC170",
+      "area": "-"
+    },
+    {
+      "no": "MP.0503",
+      "name": "KITAKO",
+      "wc": "WC147",
+      "area": "-"
+    },
+    {
+      "no": "MP.0504",
+      "name": "KITAKO",
+      "wc": "WC148",
+      "area": "-"
+    },
+    {
+      "no": "MP.0373",
+      "name": "CNC 12",
+      "wc": "WC160",
+      "area": "-"
+    },
+    {
+      "no": "MP.0601",
+      "name": "CNC ROUTER NC 431PF",
+      "wc": "WC151",
+      "area": "-"
+    },
+    {
+      "no": "MP.0583",
+      "name": "CNC MACHINING CENTRE ARES 36/18 NEW.PX5",
+      "wc": "WC161",
+      "area": "-"
+    },
+    {
+      "no": "MT.0036",
+      "name": "CNC MACHINING CENTRE ARES 36/18 NEW.PX5",
+      "wc": "WC163",
+      "area": "-"
+    },
+    {
+      "no": "MT.0033",
+      "name": "CNC ARES 7820",
+      "wc": "WC162",
+      "area": "-"
+    },
+    {
+      "no": "MP.0245",
+      "name": "CNC HEIAN ER 331 (CNC 6)",
+      "wc": "WC150",
+      "area": "-"
+    },
+    {
+      "no": "MT.0015",
+      "name": "CNC BIESSE",
+      "wc": "WC199",
+      "area": "SAMPEL MAKER DAN RND"
+    },
+    {
+      "no": "MT.0018",
+      "name": "CNC BIESSE",
+      "wc": "WC199",
+      "area": "-"
+    },
+    {
+      "no": "MP.0185",
+      "name": "MESIN CNC BOR SHODA NCB-615",
+      "wc": "WC140",
+      "area": "CARTON BOX"
+    },
+    {
+      "no": "MT.0051",
+      "name": "BIESSE",
+      "wc": "WC142",
+      "area": "-"
+    },
+    {
+      "no": "MT.0049",
+      "name": "MESIN CNC ROUTER HEIAN NC-442P",
+      "wc": "WC139",
+      "area": "-"
+    },
+    {
+      "no": "MP.0438",
+      "name": "PRESS BODY",
+      "wc": "WC131",
+      "area": "CHAIR"
+    },
+    {
+      "no": "MP.0439",
+      "name": "PRESS KUPU-KUPU",
+      "wc": "WC130",
+      "area": "-"
+    },
+    {
+      "no": "MP.0443",
+      "name": "COOL PRESS",
+      "wc": "WC130",
+      "area": "-"
+    },
+    {
+      "no": "MP.0531",
+      "name": "PRESS BODY",
+      "wc": "WC131",
+      "area": "-"
+    },
+    {
+      "no": "MP.0594",
+      "name": "PRESS KUPU-KUPU",
+      "wc": "WC130",
+      "area": "-"
+    },
+    {
+      "no": "MP.0381",
+      "name": "COOLPRESS",
+      "wc": "WC117",
+      "area": "-"
+    },
+    {
+      "no": "MP.0253",
+      "name": "PRESS",
+      "wc": "WC130",
+      "area": "-"
+    },
+    {
+      "no": ".0479",
+      "name": "PRESS BODY",
+      "wc": "WC130",
+      "area": "-"
+    },
+    {
+      "no": "MP.0096",
+      "name": "PRESS NEW HF",
+      "wc": "WC404",
+      "area": "EDGE BANDING"
+    },
+    {
+      "no": "MP.0367",
+      "name": "PRESS TAKAGI",
+      "wc": "WC407",
+      "area": "-"
+    },
+    {
+      "no": "MP.0070",
+      "name": "COOL PRESS GM 22",
+      "wc": "WC406",
+      "area": "-"
+    },
+    {
+      "no": "MP.0349",
+      "name": "LAMINATING (HIGH FREQUENCY)",
+      "wc": "WC405",
+      "area": "-"
+    },
+    {
+      "no": "MT.0029",
+      "name": "PRESS LANDCASTER",
+      "wc": "WC409",
+      "area": "-"
+    },
+    {
+      "no": "MP.0286",
+      "name": "PRESS KOBAYASI",
+      "wc": "WC410",
+      "area": "SAMPLE MAKER RND"
+    },
+    {
+      "no": "MP.0508",
+      "name": "PRESS BODY",
+      "wc": "WC412",
+      "area": "-"
+    },
+    {
+      "no": "MP.0570",
+      "name": "PRESS BODY",
+      "wc": "WC411",
+      "area": "-"
+    },
+    {
+      "no": "MP.0121",
+      "name": "COOLPRESS",
+      "wc": "WC200",
+      "area": "-"
+    },
+    {
+      "no": "MP.0174",
+      "name": "PRESS BODY + TABLE LIFTER",
+      "wc": "WC200",
+      "area": "-"
+    }
+  ]
+}

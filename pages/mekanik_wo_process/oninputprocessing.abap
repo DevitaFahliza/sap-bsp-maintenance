@@ -162,7 +162,8 @@ IF lv_event = 'search_mat'.
     SHIFT ls_mat_search-matnr LEFT DELETING LEADING '0'.
     REPLACE ALL OCCURRENCES OF '"' IN ls_mat_search-maktx WITH '\"'.
 
-    lv_json_res = lv_json_res && |\{"matnr":"{ ls_mat_search-matnr }", "maktx":"{ ls_mat_search-maktx }", "stock":"{ lv_stock_str }", "meins":"{ ls_mat_search-meins }"\}|.
+    lv_json_res = lv_json_res &&
+      |\{"matnr":"{ ls_mat_search-matnr }", "maktx":"{ ls_mat_search-maktx }", "stock":"{ lv_stock_str }", "meins":"{ ls_mat_search-meins }"\}|.
   ENDLOOP.
   lv_json_res = lv_json_res && ']'.
 
@@ -233,11 +234,14 @@ ELSEIF lv_event = 'request_part'.
   CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_aufnr_conv IMPORTING output = lv_aufnr_conv.
 
   SELECT SINGLE aufpl FROM afko INTO lv_aufpl WHERE aufnr = lv_aufnr_conv.
-  IF sy-subrc = 0. SELECT SINGLE vornr FROM afvc INTO lv_vornr WHERE aufpl = lv_aufpl. ENDIF.
+  IF sy-subrc = 0.
+    SELECT SINGLE vornr FROM afvc INTO lv_vornr WHERE aufpl = lv_aufpl.
+  ENDIF.
   IF lv_vornr IS INITIAL. lv_vornr = '0010'. ENDIF.
 
   CLEAR lv_act_type.
-  SELECT SINGLE larnt INTO lv_act_type FROM afvc WHERE aufpl = lv_aufpl AND vornr = lv_vornr.
+  SELECT SINGLE larnt INTO lv_act_type FROM afvc
+    WHERE aufpl = lv_aufpl AND vornr = lv_vornr.
 
   DATA: lv_rsnum_old TYPE afko-rsnum,
         lt_resb_old  TYPE TABLE OF resb.
@@ -321,6 +325,32 @@ ELSEIF lv_event = 'request_part'.
     IF lv_part_matnr IS NOT INITIAL.
       ls_component-material            = lv_part_matnr.
       ls_comp_up-material              = 'X'.
+
+      " Validasi & Sinkronisasi Unit of Measure (UoM) dengan Master Material SAP
+      DATA: lv_mara_meins TYPE mara-meins.
+      SELECT SINGLE meins FROM mara INTO lv_mara_meins
+        WHERE matnr = lv_part_matnr.
+      IF sy-subrc = 0 AND lv_mara_meins IS NOT INITIAL.
+        SELECT SINGLE meinh FROM marm INTO @DATA(lv_chk_meinh)
+          WHERE matnr = @lv_part_matnr AND meinh = @lv_part_um.
+        IF sy-subrc <> 0 AND lv_part_um <> lv_mara_meins.
+          lv_part_um = lv_mara_meins.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+    " Konversi ke internal unit SAP jika perlu
+    DATA: lv_cunit_in  TYPE meins,
+          lv_cunit_out TYPE meins.
+    lv_cunit_in = lv_part_um.
+    CALL FUNCTION 'CONVERSION_EXIT_CUNIT_INPUT'
+      EXPORTING input          = lv_cunit_in
+                language       = sy-langu
+      IMPORTING output         = lv_cunit_out
+      EXCEPTIONS unit_not_found = 1
+                 OTHERS         = 2.
+    IF sy-subrc = 0 AND lv_cunit_out IS NOT INITIAL.
+      lv_part_um = lv_cunit_out.
     ENDIF.
 
     ls_component-requirement_quantity  = lv_qty_sap.
@@ -329,9 +359,34 @@ ELSEIF lv_event = 'request_part'.
     ls_component-matl_group            = lv_part_matkl.
     ls_component-pur_group             = lv_part_purgrp.
     ls_component-gl_account            = lv_part_gl.
+    DATA: lv_vendor_alpha TYPE lifnr,
+          lv_vendor_valid TYPE abap_bool.
+    lv_vendor_valid = abap_false.
+
     IF lv_part_vendor IS NOT INITIAL.
-      ls_component-vendor_no           = lv_part_vendor.
+      lv_vendor_alpha = lv_part_vendor.
+      CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+        EXPORTING input  = lv_vendor_alpha
+        IMPORTING output = lv_vendor_alpha.
+
+      IF lv_part_matnr IS NOT INITIAL.
+        DATA: lv_eina_infnr TYPE eina-infnr.
+        CLEAR lv_eina_infnr.
+        SELECT SINGLE infnr FROM eina INTO lv_eina_infnr
+          WHERE lifnr = lv_vendor_alpha AND matnr = lv_part_matnr.
+        IF sy-subrc = 0 AND lv_eina_infnr IS NOT INITIAL.
+          lv_vendor_valid = abap_true.
+        ENDIF.
+      ELSE.
+        lv_vendor_valid = abap_true.
+      ENDIF.
     ENDIF.
+
+    IF lv_vendor_valid = abap_true.
+      ls_component-vendor_no = lv_vendor_alpha.
+      ls_comp_up-vendor_no   = 'X'.
+    ENDIF.
+
     ls_component-item_text1            = lv_short_text.
     ls_component-purch_org             = '1000'.
 
@@ -344,13 +399,10 @@ ELSEIF lv_event = 'request_part'.
     ls_comp_up-requirement_quantity = 'X'. ls_comp_up-requirement_quantity_unit = 'X'.
     ls_comp_up-plant = 'X'. ls_comp_up-purch_org = 'X'. ls_comp_up-matl_group = 'X'.
     ls_comp_up-pur_group = 'X'. ls_comp_up-gl_account = 'X'.
-    IF lv_part_vendor IS NOT INITIAL.
-      ls_comp_up-vendor_no = 'X'.
-    ENDIF.
     ls_comp_up-price = 'X'. ls_comp_up-price_unit = 'X'. ls_comp_up-currency = 'X'.
     APPEND ls_comp_up TO lt_comp_up.
 
-    IF strlen( lv_part_desc ) > 40.
+    IF strlen( lv_part_desc ) > 40 OR ( lv_part_vendor IS NOT INITIAL AND lv_vendor_valid = abap_false ).
       lv_text_idx = lv_text_idx + 1.
       lv_ref_no   = lv_text_idx.
       CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_ref_no IMPORTING output = lv_ref_no.
@@ -375,13 +427,22 @@ ELSEIF lv_event = 'request_part'.
       ls_text-res_item   = lv_item_no.
       ls_text-langu      = sy-langu.
       ls_text-textstart  = lv_line_cnt + 1.
-      ls_text-textend    = lv_line_cnt + 1.
-      APPEND ls_text TO lt_text.
 
       CLEAR ls_text_lines.
       ls_text_lines-tdformat = '*'.
       ls_text_lines-tdline   = lv_part_desc.
       APPEND ls_text_lines TO lt_text_lines.
+
+      IF lv_part_vendor IS NOT INITIAL AND lv_vendor_valid = abap_false.
+        CLEAR ls_text_lines.
+        ls_text_lines-tdformat = '*'.
+        ls_text_lines-tdline   = |Info: Rekomendasi Vendor { lv_part_vendor } (Belum ada Info Record PIR)|.
+        APPEND ls_text_lines TO lt_text_lines.
+      ENDIF.
+
+      DESCRIBE TABLE lt_text_lines LINES lv_line_cnt.
+      ls_text-textend    = lv_line_cnt.
+      APPEND ls_text TO lt_text.
     ENDIF.
 
     lv_item_no = lv_item_no + 10.
@@ -502,39 +563,49 @@ ELSEIF lv_event = 'request_part'.
       lv_start_date_h = lv_end_date_h. lv_start_time_h = lv_end_time_h. lv_duration_h = 1.
     ENDIF.
 
-    DATA: lv_reason_frontend TYPE string.
+    DATA: lv_reason_frontend TYPE string,
+          lv_mach_cond       TYPE string,
+          lv_conf_text_buf   TYPE string.
     lv_reason_frontend = request->get_form_field( 'hold_reason' ).
-
-    IF lv_reason_frontend <> 'SKIP_UPDATE'.
-      CLEAR lt_timetickets. CLEAR ls_timeticket.
-      ls_timeticket-orderid         = lv_aufnr_conv.
-      ls_timeticket-operation       = lv_vornr.
-      ls_timeticket-act_work        = lv_duration_h.
-      ls_timeticket-un_work         = 'MIN'.
-      ls_timeticket-act_type        = lv_act_type.
-      ls_timeticket-exec_start_date = lv_start_date_h.
-      ls_timeticket-exec_start_time = lv_start_time_h.
-      ls_timeticket-exec_fin_date   = lv_end_date_h.
-      ls_timeticket-exec_fin_time   = lv_end_time_h.
-      ls_timeticket-fin_conf        = space.
-
-      IF lv_reason_frontend IS NOT INITIAL.
-        IF strlen( lv_reason_frontend ) > 40.
-          ls_timeticket-conf_text = lv_reason_frontend(40).
-        ELSE.
-          ls_timeticket-conf_text = lv_reason_frontend.
-        ENDIF.
-      ELSE.
-        ls_timeticket-conf_text = 'ON_HOLD (MENUNGGU PART)'.
-      ENDIF.
-
-      ls_timeticket-clear_res       = space.
-      ls_timeticket-pers_no         = gv_pernr.
-      APPEND ls_timeticket TO lt_timetickets.
-
-      CALL FUNCTION 'BAPI_ALM_CONF_CREATE' TABLES timetickets = lt_timetickets.
-      CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = 'X'.
+    lv_mach_cond       = request->get_form_field( 'machine_condition' ).
+    IF lv_mach_cond IS INITIAL.
+      lv_mach_cond = 'STOPPED'.
     ENDIF.
+
+    IF lv_reason_frontend = 'SKIP_UPDATE' OR lv_reason_frontend IS INITIAL.
+      lv_reason_frontend = 'Menunggu spare part'.
+    ENDIF.
+
+    CLEAR lt_timetickets. CLEAR ls_timeticket.
+    ls_timeticket-orderid         = lv_aufnr_conv.
+    ls_timeticket-operation       = lv_vornr.
+    ls_timeticket-act_work        = lv_duration_h.
+    ls_timeticket-un_work         = 'MIN'.
+    ls_timeticket-act_type        = lv_act_type.
+    ls_timeticket-exec_start_date = lv_start_date_h.
+    ls_timeticket-exec_start_time = lv_start_time_h.
+    ls_timeticket-exec_fin_date   = lv_end_date_h.
+    ls_timeticket-exec_fin_time   = lv_end_time_h.
+    ls_timeticket-fin_conf        = space.
+
+    IF lv_mach_cond = 'RUNNING'.
+      CONCATENATE 'HOLD-RUN: ' lv_reason_frontend INTO lv_conf_text_buf.
+    ELSE.
+      CONCATENATE 'HOLD-STP: ' lv_reason_frontend INTO lv_conf_text_buf.
+    ENDIF.
+
+    IF strlen( lv_conf_text_buf ) > 40.
+      ls_timeticket-conf_text = lv_conf_text_buf(40).
+    ELSE.
+      ls_timeticket-conf_text = lv_conf_text_buf.
+    ENDIF.
+
+    ls_timeticket-clear_res       = space.
+    ls_timeticket-pers_no         = gv_pernr.
+    APPEND ls_timeticket TO lt_timetickets.
+
+    CALL FUNCTION 'BAPI_ALM_CONF_CREATE' TABLES timetickets = lt_timetickets.
+    CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = 'X'.
 
     CLEAR lt_methods_hold. CLEAR lt_userstat_hold.
     CLEAR ls_method_hold.
@@ -559,7 +630,33 @@ ELSEIF lv_event = 'request_part'.
     CALL FUNCTION 'BAPI_ALM_ORDER_MAINTAIN' TABLES it_methods = lt_methods_hold it_userstatus = lt_userstat_hold.
     CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = 'X'.
 
-    gv_message = 'BERHASIL! Waktu dihentikan, Spare part diajukan & Status On Hold.'.
+    " Jika Mesin Berjalan, stop downtime notifikasi di SAP PM (VIQMEL / QMIH)
+    IF lv_mach_cond = 'RUNNING'.
+      DATA: lv_qmnum_hold TYPE qmnum,
+            ls_qmih_hold  TYPE qmih.
+      CLEAR: lv_qmnum_hold, ls_qmih_hold.
+      SELECT SINGLE qmnum FROM viaufks INTO lv_qmnum_hold WHERE aufnr = lv_aufnr_conv.
+      IF lv_qmnum_hold IS INITIAL.
+        SELECT SINGLE qmnum FROM viqmel INTO lv_qmnum_hold WHERE aufnr = lv_aufnr_conv.
+      ENDIF.
+      IF lv_qmnum_hold IS NOT INITIAL.
+        SELECT SINGLE * FROM qmih INTO ls_qmih_hold WHERE qmnum = lv_qmnum_hold.
+        IF sy-subrc = 0.
+          IF ls_qmih_hold-ausbs IS INITIAL OR ls_qmih_hold-ausbs = '00000000'.
+            ls_qmih_hold-ausbs = sy-datum.
+            ls_qmih_hold-auztb = sy-uzeit.
+            UPDATE qmih FROM ls_qmih_hold.
+            COMMIT WORK.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+    IF lv_mach_cond = 'RUNNING'.
+      gv_message = 'BERHASIL! Spare part diajukan, WO On Hold (Mesin Berjalan).'.
+    ELSE.
+      gv_message = 'BERHASIL! Spare part diajukan, WO On Hold (Mesin Berhenti).'.
+    ENDIF.
 
     TYPES: BEGIN OF ty_push_user,
              sub_endpoint TYPE string,
@@ -577,7 +674,9 @@ ELSEIF lv_event = 'request_part'.
     lv_wo_clean_pr = lv_aufnr_conv.
     SHIFT lv_wo_clean_pr LEFT DELETING LEADING '0'.
 
-    lv_target_url = |https://fiori-maintenance.kayumebel.net/sap(bD1lbiZjPTMwMA==)/bc/bsp/sap/z_maint_app/purchasing_req_detail.htm?wo_no={ lv_wo_clean_pr }&item_no={ lv_first_new_item }|.
+    lv_target_url =
+      |https://fiori-maintenance.kayumebel.net/sap(bD1lbiZjPTMwMA==)/bc/bsp/| &&
+      |sap/z_maint_app/purchasing_req_detail.htm?wo_no={ lv_wo_clean_pr }&item_no={ lv_first_new_item }|.
 
     SELECT sub_endpoint sub_p256dh sub_auth
       INTO TABLE lt_push_users
@@ -601,15 +700,37 @@ ELSEIF lv_event = 'request_part'.
           EXPORTING
             url                 = 'http://192.168.254.167:3000/kirim-notif'
           IMPORTING
-            client              = lo_client.
+            client              = lo_client
+          EXCEPTIONS
+            argument_not_found = 1
+            plugin_not_active  = 2
+            internal_error     = 3
+            OTHERS             = 4.
 
-        IF lo_client IS BOUND.
+        IF sy-subrc = 0 AND lo_client IS BOUND.
           lo_client->request->set_method( 'POST' ).
           lo_client->request->set_content_type( 'application/json' ).
           lo_client->request->set_cdata( lv_json_payload ).
 
-          lo_client->send( ).
-          lo_client->receive( ).
+          CALL METHOD lo_client->send
+            EXPORTING
+              timeout                    = 2
+            EXCEPTIONS
+              http_communication_failure = 1
+              http_invalid_state         = 2
+              http_processing_failed     = 3
+              http_invalid_timeout       = 4
+              OTHERS                     = 5.
+
+          IF sy-subrc = 0.
+            CALL METHOD lo_client->receive
+              EXCEPTIONS
+                http_communication_failure = 1
+                http_invalid_state         = 2
+                http_processing_failed     = 3
+                OTHERS                     = 4.
+          ENDIF.
+
           lo_client->close( ).
         ENDIF.
       ENDIF.
@@ -617,6 +738,305 @@ ELSEIF lv_event = 'request_part'.
 
   ELSE.
     CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
+  ENDIF.
+
+" =========================================================================
+" EVENT 1.2: EDIT REQUESTED SPARE PART
+" =========================================================================
+ELSEIF lv_event = 'edit_part'.
+
+  lv_aufnr_conv = request->get_form_field( 'aufnr' ).
+  IF lv_aufnr_conv IS INITIAL. lv_aufnr_conv = gv_aufnr. ENDIF.
+  CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+    EXPORTING input  = lv_aufnr_conv
+    IMPORTING output = lv_aufnr_conv.
+
+  DATA: lv_e_rsnum      TYPE resb-rsnum,
+        lv_e_rspos      TYPE resb-rspos,
+        lv_e_desc       TYPE string,
+        lv_e_qty_str    TYPE string,
+        lv_e_um         TYPE meins,
+        lv_e_price_str  TYPE string,
+        lv_e_gl         TYPE saknr,
+        lv_e_matkl      TYPE matkl,
+        lv_e_note       TYPE string,
+        lv_e_p1         TYPE string,
+        lv_e_p2         TYPE string,
+        lv_e_del_p1     TYPE string,
+        lv_e_del_p2     TYPE string.
+
+  lv_e_rsnum     = request->get_form_field( 'edit_rsnum' ).
+  lv_e_rspos     = request->get_form_field( 'edit_rspos' ).
+  lv_e_desc      = request->get_form_field( 'edit_desc' ).
+  lv_e_qty_str   = request->get_form_field( 'edit_qty' ).
+  lv_e_um        = request->get_form_field( 'edit_um' ).
+  lv_e_price_str = request->get_form_field( 'edit_price' ).
+  lv_e_gl        = request->get_form_field( 'edit_gl' ).
+  lv_e_matkl     = request->get_form_field( 'edit_matkl' ).
+  lv_e_note      = request->get_form_field( 'edit_note' ).
+  lv_e_p1        = request->get_form_field( 'edit_photo_1' ).
+  lv_e_p2        = request->get_form_field( 'edit_photo_2' ).
+  lv_e_del_p1    = request->get_form_field( 'delete_photo_1' ).
+  lv_e_del_p2    = request->get_form_field( 'delete_photo_2' ).
+
+  " Validasi keberadaan komponen di RESB
+  DATA: lv_e_ebeln     TYPE resb-ebeln,
+        lv_e_posnr     TYPE resb-posnr,
+        lv_e_old_bdmng TYPE resb-bdmng,
+        lv_e_old_matnr TYPE resb-matnr,
+        lv_e_old_werks TYPE resb-werks,
+        lv_e_old_banfn TYPE resb-banfn,
+        lv_e_old_bnfpo TYPE resb-bnfpo,
+        lv_e_old_saknr TYPE resb-saknr,
+        lv_e_old_potx1 TYPE resb-potx1.
+
+  SELECT SINGLE ebeln posnr bdmng matnr werks banfn bnfpo saknr potx1
+    FROM resb
+    INTO (lv_e_ebeln, lv_e_posnr, lv_e_old_bdmng, lv_e_old_matnr,
+          lv_e_old_werks, lv_e_old_banfn, lv_e_old_bnfpo, lv_e_old_saknr,
+          lv_e_old_potx1)
+    WHERE rsnum = lv_e_rsnum AND rspos = lv_e_rspos.
+
+  IF sy-subrc <> 0.
+    gv_message = 'GAGAL! Komponen tidak ditemukan di database SAP.'.
+  ELSEIF lv_e_ebeln IS NOT INITIAL.
+    DATA: lv_disp_ebeln TYPE string.
+    lv_disp_ebeln = lv_e_ebeln.
+    SHIFT lv_disp_ebeln LEFT DELETING LEADING '0'.
+    gv_message = |GAGAL! Tidak dapat diedit karena Purchase Order (#{ lv_disp_ebeln }) sudah terbit.|.
+  ELSE.
+    " Ambil Operation Activity (vornr)
+    DATA: lv_e_aufpl TYPE afko-aufpl,
+          lv_e_vornr TYPE afvc-vornr.
+    SELECT SINGLE aufpl FROM afko INTO lv_e_aufpl WHERE aufnr = lv_aufnr_conv.
+    IF sy-subrc = 0.
+      SELECT SINGLE vornr FROM afvc INTO lv_e_vornr WHERE aufpl = lv_e_aufpl.
+    ENDIF.
+    IF lv_e_vornr IS INITIAL. lv_e_vornr = '0010'. ENDIF.
+
+    " Parse Qty & Unit
+    DATA: lv_e_qty_sap TYPE bdmng.
+    lv_e_qty_sap = lv_e_qty_str.
+    IF lv_e_um = 'PC'. lv_e_um = 'ST'. ENDIF.
+
+    DATA: lv_cunit_in_edit  TYPE meins,
+          lv_cunit_out_edit TYPE meins.
+    lv_cunit_in_edit = lv_e_um.
+    CALL FUNCTION 'CONVERSION_EXIT_CUNIT_INPUT'
+      EXPORTING input          = lv_cunit_in_edit
+                language       = sy-langu
+      IMPORTING output         = lv_cunit_out_edit
+      EXCEPTIONS unit_not_found = 1
+                 OTHERS         = 2.
+    IF sy-subrc = 0 AND lv_cunit_out_edit IS NOT INITIAL.
+      lv_e_um = lv_cunit_out_edit.
+    ENDIF.
+
+    " Short text (max 40 char)
+    DATA: lv_e_short_txt TYPE c LENGTH 40.
+    IF strlen( lv_e_desc ) > 40.
+      lv_e_short_txt = lv_e_desc(40).
+    ELSE.
+      lv_e_short_txt = lv_e_desc.
+    ENDIF.
+
+    CLEAR: lt_methods, lt_component, lt_comp_up, lt_text, lt_text_lines, lt_return.
+    CLEAR lv_error_found.
+
+    " BAPI Method: CHANGE Component
+    CLEAR ls_method.
+    ls_method-refnumber           = '000001'.
+    ls_method-objecttype          = 'COMPONENT'.
+    ls_method-method              = 'CHANGE'.
+    ls_method-objectkey(12)       = lv_aufnr_conv.
+    ls_method-objectkey+12(4)     = lv_e_vornr.
+    ls_method-objectkey+16(4)     = lv_e_posnr.
+    APPEND ls_method TO lt_methods.
+
+    CLEAR: ls_component, ls_comp_up.
+    ls_component-reserv_no        = lv_e_rsnum.
+    ls_component-res_item         = lv_e_rspos.
+    ls_component-item_number      = lv_e_posnr.
+    ls_component-activity         = lv_e_vornr.
+    ls_comp_up-activity           = 'X'.
+    ls_comp_up-item_number        = 'X'.
+
+    IF lv_e_qty_sap > 0.
+      ls_component-requirement_quantity      = lv_e_qty_sap.
+      ls_component-requirement_quantity_unit = lv_e_um.
+      ls_comp_up-requirement_quantity        = 'X'.
+      ls_comp_up-requirement_quantity_unit   = 'X'.
+    ENDIF.
+
+    IF lv_e_short_txt IS NOT INITIAL.
+      ls_component-item_text1 = lv_e_short_txt.
+      ls_comp_up-item_text1   = 'X'.
+    ENDIF.
+
+    IF lv_e_gl IS NOT INITIAL.
+      ls_component-gl_account = lv_e_gl.
+      ls_comp_up-gl_account   = 'X'.
+    ENDIF.
+
+    IF lv_e_matkl IS NOT INITIAL.
+      ls_component-matl_group = lv_e_matkl.
+      ls_comp_up-matl_group   = 'X'.
+    ENDIF.
+
+    IF lv_e_price_str IS NOT INITIAL.
+      ls_component-price      = lv_e_price_str.
+      ls_component-price_unit = '1'.
+      ls_component-currency   = 'IDR'.
+      ls_comp_up-price        = 'X'.
+      ls_comp_up-price_unit   = 'X'.
+      ls_comp_up-currency     = 'X'.
+    ENDIF.
+
+    APPEND ls_component TO lt_component.
+    APPEND ls_comp_up TO lt_comp_up.
+
+    " Method SAVE
+    CLEAR ls_method.
+    ls_method-refnumber  = '000001'.
+    ls_method-objecttype = ''.
+    ls_method-method     = 'SAVE'.
+    ls_method-objectkey  = lv_aufnr_conv.
+    APPEND ls_method TO lt_methods.
+
+    TRY.
+        CALL FUNCTION 'BAPI_ALM_ORDER_MAINTAIN'
+          TABLES
+            it_methods      = lt_methods
+            it_component    = lt_component
+            it_component_up = lt_comp_up
+            return          = lt_return.
+      CATCH cx_sy_message_in_plugin_mode.
+        gv_message = 'GAGAL! Proses diblokir oleh User Exit SAP (ZXC01U23).'.
+        lv_error_found = 'X'.
+      CATCH cx_root INTO DATA(lx_e_root).
+        gv_message = |GAGAL SYSTEM: { lx_e_root->get_text( ) }|.
+        lv_error_found = 'X'.
+    ENDTRY.
+
+    IF lv_error_found IS INITIAL.
+      LOOP AT lt_return INTO ls_return WHERE type = 'E' OR type = 'A'.
+        gv_message = |GAGAL! Pesan SAP: { ls_return-message }|.
+        lv_error_found = 'X'.
+        EXIT.
+      ENDLOOP.
+    ENDIF.
+
+    IF lv_error_found IS INITIAL.
+      CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = 'X'.
+
+      " Sinkronisasi Short Text & Long Text di RESB
+      IF lv_e_desc IS NOT INITIAL.
+        UPDATE resb SET potx1 = lv_e_short_txt
+          WHERE rsnum = lv_e_rsnum AND rspos = lv_e_rspos.
+
+        DATA: lt_e_tlines TYPE TABLE OF tline,
+              ls_e_tline  TYPE tline,
+              ls_e_thead  TYPE thead.
+        CLEAR lt_e_tlines.
+        ls_e_tline-tdformat = '*'.
+        ls_e_tline-tdline   = lv_e_desc.
+        APPEND ls_e_tline TO lt_e_tlines.
+
+        ls_e_thead-tdobject = 'RESB'.
+        ls_e_thead-tdname   = lv_e_rsnum && lv_e_rspos.
+        ls_e_thead-tdid     = 'RM'.
+        ls_e_thead-tdspras  = sy-langu.
+
+        CALL FUNCTION 'SAVE_TEXT'
+          EXPORTING
+            header          = ls_e_thead
+            savemode_direct = 'X'
+          TABLES
+            lines           = lt_e_tlines
+          EXCEPTIONS
+            OTHERS          = 1.
+        CALL FUNCTION 'COMMIT_TEXT'
+          EXPORTING
+            object   = 'RESB'
+            name     = ls_e_thead-tdname
+            id       = 'RM'
+            language = sy-langu.
+      ENDIF.
+
+      " Update Foto & Catatan Spesifikasi Part di ZWO_PHOTO
+      DATA: ls_edit_photo TYPE zwo_photo,
+            lv_edit_ts    TYPE string.
+      lv_edit_ts = sy-datum && sy-uzeit.
+
+      " Foto 1 / Catatan
+      IF lv_e_del_p1 = 'X'.
+        DELETE FROM zwo_photo
+          WHERE aufnr = lv_aufnr_conv AND rspos = lv_e_rspos AND photo_id = '01'.
+        IF lv_e_note IS NOT INITIAL.
+          CLEAR ls_edit_photo.
+          ls_edit_photo-mandt      = sy-mandt.
+          ls_edit_photo-aufnr      = lv_aufnr_conv.
+          ls_edit_photo-rspos      = lv_e_rspos.
+          ls_edit_photo-photo_id   = '01'.
+          ls_edit_photo-timestamp  = lv_edit_ts.
+          ls_edit_photo-uploader   = gv_pernr.
+          ls_edit_photo-photo_note = lv_e_note.
+          MODIFY zwo_photo FROM ls_edit_photo.
+        ENDIF.
+      ELSE.
+        CLEAR ls_edit_photo.
+        SELECT SINGLE * FROM zwo_photo INTO ls_edit_photo
+          WHERE aufnr = lv_aufnr_conv AND rspos = lv_e_rspos AND photo_id = '01'.
+        IF sy-subrc = 0.
+          IF lv_e_p1 IS NOT INITIAL. ls_edit_photo-photo_b64 = lv_e_p1. ENDIF.
+          ls_edit_photo-photo_note = lv_e_note.
+          ls_edit_photo-timestamp  = lv_edit_ts.
+          ls_edit_photo-uploader   = gv_pernr.
+          MODIFY zwo_photo FROM ls_edit_photo.
+        ELSEIF lv_e_p1 IS NOT INITIAL OR lv_e_note IS NOT INITIAL.
+          CLEAR ls_edit_photo.
+          ls_edit_photo-mandt      = sy-mandt.
+          ls_edit_photo-aufnr      = lv_aufnr_conv.
+          ls_edit_photo-rspos      = lv_e_rspos.
+          ls_edit_photo-photo_id   = '01'.
+          ls_edit_photo-timestamp  = lv_edit_ts.
+          ls_edit_photo-uploader   = gv_pernr.
+          ls_edit_photo-photo_b64  = lv_e_p1.
+          ls_edit_photo-photo_note = lv_e_note.
+          MODIFY zwo_photo FROM ls_edit_photo.
+        ENDIF.
+      ENDIF.
+
+      " Foto 2
+      IF lv_e_del_p2 = 'X'.
+        DELETE FROM zwo_photo
+          WHERE aufnr = lv_aufnr_conv AND rspos = lv_e_rspos AND photo_id = '02'.
+      ELSEIF lv_e_p2 IS NOT INITIAL.
+        CLEAR ls_edit_photo.
+        SELECT SINGLE * FROM zwo_photo INTO ls_edit_photo
+          WHERE aufnr = lv_aufnr_conv AND rspos = lv_e_rspos AND photo_id = '02'.
+        IF sy-subrc = 0.
+          ls_edit_photo-photo_b64 = lv_e_p2.
+          ls_edit_photo-timestamp = lv_edit_ts.
+          ls_edit_photo-uploader  = gv_pernr.
+          MODIFY zwo_photo FROM ls_edit_photo.
+        ELSE.
+          CLEAR ls_edit_photo.
+          ls_edit_photo-mandt     = sy-mandt.
+          ls_edit_photo-aufnr     = lv_aufnr_conv.
+          ls_edit_photo-rspos     = lv_e_rspos.
+          ls_edit_photo-photo_id  = '02'.
+          ls_edit_photo-timestamp = lv_edit_ts.
+          ls_edit_photo-uploader  = gv_pernr.
+          ls_edit_photo-photo_b64 = lv_e_p2.
+          MODIFY zwo_photo FROM ls_edit_photo.
+        ENDIF.
+      ENDIF.
+
+      gv_message = 'BERHASIL! Data request komponen telah berhasil diperbarui.'.
+    ELSE.
+      CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
+    ENDIF.
   ENDIF.
 
 " =========================================================================
@@ -628,15 +1048,14 @@ ELSEIF lv_event = 'lanjut_wo'.
   CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_aufnr_conv IMPORTING output = lv_aufnr_conv.
 
   SELECT SINGLE aufpl FROM afko INTO lv_aufpl WHERE aufnr = lv_aufnr_conv.
-  IF sy-subrc = 0. SELECT SINGLE vornr FROM afvc INTO lv_vornr WHERE aufpl = lv_aufpl. ENDIF.
+  IF sy-subrc = 0.
+    SELECT SINGLE vornr FROM afvc INTO lv_vornr WHERE aufpl = lv_aufpl.
+  ENDIF.
   IF lv_vornr IS INITIAL. lv_vornr = '0010'. ENDIF.
 
   CLEAR lv_act_type.
-  SELECT SINGLE larnt INTO lv_act_type FROM afvc WHERE aufpl = lv_aufpl AND vornr = lv_vornr.
-
-  IF lv_act_type IS INITIAL.
-    lv_act_type = 'F001'.
-  ENDIF.
+  SELECT SINGLE larnt INTO lv_act_type FROM afvc
+    WHERE aufpl = lv_aufpl AND vornr = lv_vornr.
 
   CLEAR lt_methods_hold. CLEAR lt_userstat_hold. CLEAR lt_return_hold.
   CLEAR ls_method_hold.
@@ -723,14 +1142,14 @@ ELSEIF lv_event = 'hold_no_part'.
     ELSE.
 
       SELECT SINGLE aufpl FROM afko INTO lv_aufpl WHERE aufnr = lv_aufnr_conv.
-      IF sy-subrc = 0. SELECT SINGLE vornr FROM afvc INTO lv_vornr WHERE aufpl = lv_aufpl. ENDIF.
+      IF sy-subrc = 0.
+    SELECT SINGLE vornr FROM afvc INTO lv_vornr WHERE aufpl = lv_aufpl.
+  ENDIF.
       IF lv_vornr IS INITIAL. lv_vornr = '0010'. ENDIF.
 
       CLEAR lv_act_type.
-      SELECT SINGLE larnt INTO lv_act_type FROM afvc WHERE aufpl = lv_aufpl AND vornr = lv_vornr.
-      IF lv_act_type IS INITIAL.
-        lv_act_type = 'F001'.
-      ENDIF.
+      SELECT SINGLE larnt INTO lv_act_type FROM afvc
+    WHERE aufpl = lv_aufpl AND vornr = lv_vornr.
 
       DATA: lv_start_date_hnp TYPE datum, lv_start_time_hnp TYPE uzeit,
             lv_end_date_hnp   TYPE datum, lv_end_time_hnp   TYPE uzeit,
@@ -809,15 +1228,221 @@ ELSEIF lv_event = 'mulai_wo'.
   IF lv_aufnr_conv IS INITIAL. lv_aufnr_conv = gv_aufnr. ENDIF.
   CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_aufnr_conv IMPORTING output = lv_aufnr_conv.
 
+  " =========================================================================
+  " VALIDASI SCAN BARCODE / QR CODE MESIN SEBELUM MULAI
+  " =========================================================================
+  DATA: lv_scan_raw        TYPE string,
+        lv_scan_clean      TYPE string,
+        lv_scan_compact    TYPE string,
+        lv_tgt_equnr       TYPE equnr,
+        lv_tgt_tplnr       TYPE tplnr,
+        lv_tgt_invnr       TYPE equi-invnr,
+        lv_tgt_eqktx       TYPE eqkt-eqktx,
+        lv_scan_alpha      TYPE equnr,
+        lv_equnr_by_inv    TYPE equnr,
+        lv_match_found     TYPE c VALUE '',
+        lv_tgt_info        TYPE string,
+        lv_disp_eq         TYPE string,
+        lv_disp_eq_clean   TYPE string,
+        lv_scan_eq_clean   TYPE string,
+        lv_tgt_inv_up      TYPE string,
+        lv_tgt_inv_compact TYPE string,
+        lv_tgt_tpl_up      TYPE string,
+        lv_tgt_tpl_compact TYPE string,
+        lv_objnr_rel_chk   TYPE jsto-objnr,
+        lv_rel_stat_chk    TYPE jest-stat,
+        lt_rel_meth        TYPE TABLE OF bapi_alm_order_method,
+        ls_rel_meth        TYPE bapi_alm_order_method,
+        lt_rel_hdr         TYPE TABLE OF bapi_alm_order_headers_i,
+        ls_rel_hdr         TYPE bapi_alm_order_headers_i,
+        lt_rel_ret         TYPE TABLE OF bapiret2.
+
+  lv_scan_raw   = request->get_form_field( 'scanned_code' ).
+  lv_scan_clean = lv_scan_raw.
+  CONDENSE lv_scan_clean.
+  TRANSLATE lv_scan_clean TO UPPER CASE.
+
+  lv_scan_compact = lv_scan_clean.
+  CONDENSE lv_scan_compact NO-GAPS.
+  REPLACE ALL OCCURRENCES OF '-' IN lv_scan_compact WITH ''.
+  REPLACE ALL OCCURRENCES OF '.' IN lv_scan_compact WITH ''.
+  REPLACE ALL OCCURRENCES OF '/' IN lv_scan_compact WITH ''.
+
+  " Ambil data mesin target dari Work Order
+  DATA: lv_chk_pv_auart TYPE auart,
+        lv_chk_pv_gstrs TYPE viaufks-gstrs.
+  CLEAR: lv_chk_pv_auart, lv_chk_pv_gstrs.
+  SELECT SINGLE equnr tplnr auart gstrs FROM viaufks INTO (lv_tgt_equnr, lv_tgt_tplnr, lv_chk_pv_auart, lv_chk_pv_gstrs) WHERE aufnr = lv_aufnr_conv.
+
+  " Validasi tanggal mulai Preventive WO: tidak boleh start sebelum jadwal tiba
+  IF lv_chk_pv_auart = 'Z002' AND lv_chk_pv_gstrs IS NOT INITIAL AND lv_chk_pv_gstrs > sy-datum.
+    DATA: lv_gstrs_pv_disp TYPE string.
+    lv_gstrs_pv_disp = |{ lv_chk_pv_gstrs+6(2) }.{ lv_chk_pv_gstrs+4(2) }.{ lv_chk_pv_gstrs(4) }|.
+    gv_message = |GAGAL! Work Order Preventive #{ lv_aufnr_conv } baru dijadwalkan pada | &&
+      |{ lv_gstrs_pv_disp }, belum dapat dimulai sebelum tanggal jadwal tiba.|.
+    CALL METHOD _m_response->set_cdata EXPORTING data = gv_message.
+    CALL METHOD _m_response->set_header_field EXPORTING name = 'Content-Type' value = 'text/plain'.
+    RETURN.
+  ENDIF.
+
+  IF lv_tgt_equnr IS NOT INITIAL.
+    SELECT SINGLE invnr FROM equi INTO lv_tgt_invnr WHERE equnr = lv_tgt_equnr.
+    SELECT SINGLE eqktx FROM eqkt INTO lv_tgt_eqktx WHERE equnr = lv_tgt_equnr AND spras = sy-langu.
+  ENDIF.
+
+  " Jika WO memiliki data mesin / equipment / lokasi, wajib scan dan cocok:
+  " Pengecualian: WO Relocation (Z004) tidak memerlukan scan barcode mesin
+  IF ( lv_tgt_equnr IS NOT INITIAL OR lv_tgt_tplnr IS NOT INITIAL ) AND lv_chk_pv_auart <> 'Z004'.
+    IF lv_scan_clean IS INITIAL.
+      gv_message = 'GAGAL! Scan Barcode/QR Code mesin wajib dilakukan sebelum memulai WO.'.
+      CALL METHOD _m_response->set_cdata EXPORTING data = gv_message.
+      CALL METHOD _m_response->set_header_field EXPORTING name = 'Content-Type' value = 'text/plain'.
+      navigation->response_complete( ).
+      RETURN.
+    ENDIF.
+
+    " 1. Cek kecocokan dengan Inventory Number (stiker barcode fisik mesin)
+    IF lv_tgt_invnr IS NOT INITIAL.
+      lv_tgt_inv_up = lv_tgt_invnr.
+      TRANSLATE lv_tgt_inv_up TO UPPER CASE.
+      CONDENSE lv_tgt_inv_up.
+
+      lv_tgt_inv_compact = lv_tgt_inv_up.
+      CONDENSE lv_tgt_inv_compact NO-GAPS.
+      REPLACE ALL OCCURRENCES OF '-' IN lv_tgt_inv_compact WITH ''.
+      REPLACE ALL OCCURRENCES OF '.' IN lv_tgt_inv_compact WITH ''.
+      REPLACE ALL OCCURRENCES OF '/' IN lv_tgt_inv_compact WITH ''.
+
+      IF lv_scan_clean = lv_tgt_inv_up OR
+         lv_scan_compact = lv_tgt_inv_compact OR
+         lv_scan_compact CS lv_tgt_inv_compact.
+        lv_match_found = 'X'.
+      ENDIF.
+    ENDIF.
+
+    " 2. Cek kecocokan dengan Nomor Equipment SAP (dengan atau tanpa leading zeros)
+    IF lv_match_found IS INITIAL AND lv_tgt_equnr IS NOT INITIAL.
+      lv_disp_eq = lv_tgt_equnr.
+      SHIFT lv_disp_eq LEFT DELETING LEADING '0'.
+      lv_disp_eq_clean = lv_disp_eq.
+      CONDENSE lv_disp_eq_clean.
+
+      lv_scan_eq_clean = lv_scan_compact.
+      SHIFT lv_scan_eq_clean LEFT DELETING LEADING '0'.
+
+      IF lv_scan_clean = lv_tgt_equnr OR
+         lv_scan_compact = lv_tgt_equnr OR
+         lv_scan_eq_clean = lv_disp_eq_clean OR
+         lv_scan_compact CS lv_disp_eq_clean.
+        lv_match_found = 'X'.
+      ELSE.
+        lv_scan_alpha = lv_scan_clean.
+        CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_scan_alpha IMPORTING output = lv_scan_alpha.
+        IF lv_scan_alpha = lv_tgt_equnr.
+          lv_match_found = 'X'.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+    " 3. Cek apakah kode yang discan terdaftar sebagai INVNR di EQUI dan mengarah ke EQUNR yang sama
+    IF lv_match_found IS INITIAL AND lv_tgt_equnr IS NOT INITIAL.
+      SELECT SINGLE equnr FROM equi INTO lv_equnr_by_inv WHERE invnr = lv_scan_raw.
+      IF sy-subrc = 0 AND lv_equnr_by_inv = lv_tgt_equnr.
+        lv_match_found = 'X'.
+      ENDIF.
+    ENDIF.
+
+    " 4. Cek kecocokan dengan Functional Location (jika ada)
+    IF lv_match_found IS INITIAL AND lv_tgt_tplnr IS NOT INITIAL.
+      lv_tgt_tpl_up = lv_tgt_tplnr.
+      TRANSLATE lv_tgt_tpl_up TO UPPER CASE.
+      CONDENSE lv_tgt_tpl_up.
+
+      lv_tgt_tpl_compact = lv_tgt_tpl_up.
+      CONDENSE lv_tgt_tpl_compact NO-GAPS.
+      REPLACE ALL OCCURRENCES OF '-' IN lv_tgt_tpl_compact WITH ''.
+      REPLACE ALL OCCURRENCES OF '.' IN lv_tgt_tpl_compact WITH ''.
+      REPLACE ALL OCCURRENCES OF '/' IN lv_tgt_tpl_compact WITH ''.
+
+      IF lv_scan_clean = lv_tgt_tpl_up OR
+         lv_scan_compact = lv_tgt_tpl_compact OR
+         lv_scan_compact CS lv_tgt_tpl_compact.
+        lv_match_found = 'X'.
+      ENDIF.
+    ENDIF.
+
+    " JIKA TIDAK COCOK: TOLAK DENGAN DETAIL PESAN LENGKAP
+    IF lv_match_found IS INITIAL.
+      IF lv_tgt_eqktx IS NOT INITIAL.
+        lv_tgt_info = |"{ lv_tgt_eqktx }"|.
+        IF lv_tgt_invnr IS NOT INITIAL.
+          lv_tgt_info = |{ lv_tgt_info } (Asset/INV: { lv_tgt_invnr })|.
+        ELSE.
+          lv_disp_eq = lv_tgt_equnr.
+          SHIFT lv_disp_eq LEFT DELETING LEADING '0'.
+          lv_tgt_info = |{ lv_tgt_info } (Eq: { lv_disp_eq })|.
+        ENDIF.
+      ELSEIF lv_tgt_tplnr IS NOT INITIAL.
+        lv_tgt_info = |Lokasi: { lv_tgt_tplnr }|.
+      ELSE.
+        lv_disp_eq = lv_tgt_equnr.
+        SHIFT lv_disp_eq LEFT DELETING LEADING '0'.
+        lv_tgt_info = |Equipment #{ lv_disp_eq }|.
+      ENDIF.
+
+      gv_message = |GAGAL! Barcode/QR tidak sesuai. Mesin untuk WO ini adalah { lv_tgt_info }, | &&
+        |namun Anda memindai: "{ lv_scan_raw }". Harap scan barcode di mesin yang tepat.|.
+      CALL METHOD _m_response->set_cdata EXPORTING data = gv_message.
+      CALL METHOD _m_response->set_header_field EXPORTING name = 'Content-Type' value = 'text/plain'.
+      navigation->response_complete( ).
+      RETURN.
+    ENDIF.
+  ENDIF.
+
   SELECT SINGLE aufpl FROM afko INTO lv_aufpl WHERE aufnr = lv_aufnr_conv.
-  IF sy-subrc = 0. SELECT SINGLE vornr FROM afvc INTO lv_vornr WHERE aufpl = lv_aufpl. ENDIF.
+  IF sy-subrc = 0.
+    SELECT SINGLE vornr FROM afvc INTO lv_vornr WHERE aufpl = lv_aufpl.
+  ENDIF.
   IF lv_vornr IS INITIAL. lv_vornr = '0010'. ENDIF.
 
   CLEAR lv_act_type.
-  SELECT SINGLE larnt INTO lv_act_type FROM afvc WHERE aufpl = lv_aufpl AND vornr = lv_vornr.
+  SELECT SINGLE larnt INTO lv_act_type FROM afvc
+    WHERE aufpl = lv_aufpl AND vornr = lv_vornr.
 
-  IF lv_act_type IS INITIAL.
-    lv_act_type = 'F001'.
+  " =========================================================================
+  " AUTO-RELEASE GUARD: Pastikan WO sudah berstatus RELEASED (I0002) di SAP
+  " =========================================================================
+  lv_objnr_rel_chk = 'OR' && lv_aufnr_conv.
+  SELECT SINGLE stat FROM jest INTO lv_rel_stat_chk
+    WHERE objnr = lv_objnr_rel_chk AND stat = 'I0002' AND inact = space.
+
+  IF sy-subrc <> 0 OR lv_rel_stat_chk IS INITIAL.
+    CLEAR: lt_rel_meth, lt_rel_hdr, lt_rel_ret.
+
+    ls_rel_hdr-orderid = lv_aufnr_conv.
+    APPEND ls_rel_hdr TO lt_rel_hdr.
+
+    CLEAR ls_rel_meth.
+    ls_rel_meth-refnumber  = '000001'.
+    ls_rel_meth-objecttype = 'HEADER'.
+    ls_rel_meth-method     = 'RELEASE'.
+    ls_rel_meth-objectkey  = lv_aufnr_conv.
+    APPEND ls_rel_meth TO lt_rel_meth.
+
+    CLEAR ls_rel_meth.
+    ls_rel_meth-refnumber  = '000001'.
+    ls_rel_meth-objecttype = ''.
+    ls_rel_meth-method     = 'SAVE'.
+    ls_rel_meth-objectkey  = lv_aufnr_conv.
+    APPEND ls_rel_meth TO lt_rel_meth.
+
+    CALL FUNCTION 'BAPI_ALM_ORDER_MAINTAIN'
+      TABLES
+        it_methods = lt_rel_meth
+        it_header  = lt_rel_hdr
+        return     = lt_rel_ret.
+
+    CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = 'X'.
   ENDIF.
 
   CLEAR lt_timetickets. CLEAR ls_timeticket.
@@ -839,6 +1464,50 @@ ELSEIF lv_event = 'mulai_wo'.
   CALL FUNCTION 'BAPI_ALM_CONF_CREATE'
     IMPORTING return = ls_return_conf
     TABLES timetickets = lt_timetickets detail_return = lt_detail_return.
+
+  DATA: lv_need_rel_retry TYPE abap_bool.
+  lv_need_rel_retry = abap_false.
+
+  LOOP AT lt_detail_return INTO ls_detail_return WHERE type = 'E' OR type = 'A'.
+    IF ls_detail_return-message CS 'not released' OR
+       ls_detail_return-message CS 'nicht freigegeben'.
+      lv_need_rel_retry = abap_true.
+      EXIT.
+    ENDIF.
+  ENDLOOP.
+
+  IF lv_need_rel_retry = abap_true.
+    CLEAR: lt_rel_meth, lt_rel_hdr, lt_rel_ret.
+
+    ls_rel_hdr-orderid = lv_aufnr_conv.
+    APPEND ls_rel_hdr TO lt_rel_hdr.
+
+    CLEAR ls_rel_meth.
+    ls_rel_meth-refnumber  = '000001'.
+    ls_rel_meth-objecttype = 'HEADER'.
+    ls_rel_meth-method     = 'RELEASE'.
+    ls_rel_meth-objectkey  = lv_aufnr_conv.
+    APPEND ls_rel_meth TO lt_rel_meth.
+
+    CLEAR ls_rel_meth.
+    ls_rel_meth-refnumber  = '000001'.
+    ls_rel_meth-objecttype = ''.
+    ls_rel_meth-method     = 'SAVE'.
+    ls_rel_meth-objectkey  = lv_aufnr_conv.
+    APPEND ls_rel_meth TO lt_rel_meth.
+
+    CALL FUNCTION 'BAPI_ALM_ORDER_MAINTAIN'
+      TABLES
+        it_methods = lt_rel_meth
+        it_header  = lt_rel_hdr
+        return     = lt_rel_ret.
+    CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = 'X'.
+
+    CLEAR: ls_return_conf, lt_detail_return.
+    CALL FUNCTION 'BAPI_ALM_CONF_CREATE'
+      IMPORTING return = ls_return_conf
+      TABLES timetickets = lt_timetickets detail_return = lt_detail_return.
+  ENDIF.
 
   CLEAR lv_error_found.
   LOOP AT lt_detail_return INTO ls_detail_return WHERE type = 'E' OR type = 'A'.
@@ -870,11 +1539,14 @@ ELSEIF lv_event = 'selesai_wo'.
   CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_aufnr_conv IMPORTING output = lv_aufnr_conv.
 
   SELECT SINGLE aufpl FROM afko INTO lv_aufpl WHERE aufnr = lv_aufnr_conv.
-  IF sy-subrc = 0. SELECT SINGLE vornr FROM afvc INTO lv_vornr WHERE aufpl = lv_aufpl. ENDIF.
+  IF sy-subrc = 0.
+    SELECT SINGLE vornr FROM afvc INTO lv_vornr WHERE aufpl = lv_aufpl.
+  ENDIF.
   IF lv_vornr IS INITIAL. lv_vornr = '0010'. ENDIF.
 
   CLEAR lv_act_type.
-  SELECT SINGLE larnt INTO lv_act_type FROM afvc WHERE aufpl = lv_aufpl AND vornr = lv_vornr.
+  SELECT SINGLE larnt INTO lv_act_type FROM afvc
+    WHERE aufpl = lv_aufpl AND vornr = lv_vornr.
 
   DATA: lv_start_date_f TYPE datum, lv_start_time_f TYPE uzeit,
         lv_end_date_f   TYPE datum, lv_end_time_f   TYPE uzeit,
@@ -939,10 +1611,14 @@ ELSEIF lv_event = 'selesai_wo'.
 ELSEIF lv_event = 'ajukan_selesai'.
 
   DATA: lv_planner_input TYPE ingrp,
+        lv_sub_kat_in    TYPE char40,
+        lv_catatan_in    TYPE char100,
         lv_aufnr_aj      TYPE aufnr.
 
   lv_aufnr_aj      = request->get_form_field( 'aufnr' ).
   lv_planner_input = request->get_form_field( 'planner_grp' ).
+  lv_sub_kat_in    = request->get_form_field( 'sub_kat' ).
+  lv_catatan_in    = request->get_form_field( 'catatan_selesai' ).
 
   CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
     EXPORTING input  = lv_aufnr_aj
@@ -1011,7 +1687,15 @@ ELSEIF lv_event = 'ajukan_selesai'.
     ls_tt_aj-exec_fin_date   = lv_end_date_aj.
     ls_tt_aj-exec_fin_time   = lv_end_time_aj.
     ls_tt_aj-fin_conf        = 'X'.
-    ls_tt_aj-conf_text       = 'AJUKAN SELESAI'.
+    IF lv_sub_kat_in IS NOT INITIAL.
+      IF lv_catatan_in IS NOT INITIAL.
+        ls_tt_aj-conf_text = |SELESAI: { lv_sub_kat_in } - { lv_catatan_in }|.
+      ELSE.
+        ls_tt_aj-conf_text = |SELESAI: { lv_sub_kat_in }|.
+      ENDIF.
+    ELSE.
+      ls_tt_aj-conf_text = 'AJUKAN SELESAI'.
+    ENDIF.
     ls_tt_aj-clear_res       = 'X'.
     ls_tt_aj-pers_no         = gv_pernr.
     APPEND ls_tt_aj TO lt_tt_aj.
@@ -1064,6 +1748,8 @@ ELSEIF lv_event = 'ajukan_selesai'.
       ls_zmaint_aj-aufnr       = lv_aufnr_aj.
       ls_zmaint_aj-werks       = gv_plant.
       ls_zmaint_aj-planner_grp = lv_planner_input.
+      ls_zmaint_aj-sub_kat     = lv_sub_kat_in.
+      ls_zmaint_aj-catatan     = lv_catatan_in.
       ls_zmaint_aj-nik_teknisi = gv_pernr.
       ls_zmaint_aj-tgl_submit  = sy-datum.
       ls_zmaint_aj-jam_submit  = sy-uzeit.
@@ -1073,6 +1759,8 @@ ELSEIF lv_event = 'ajukan_selesai'.
       IF sy-subrc <> 0.
         UPDATE zmaint_wo_breakd
           SET planner_grp = lv_planner_input
+              sub_kat     = lv_sub_kat_in
+              catatan     = lv_catatan_in
               nik_teknisi = gv_pernr
               tgl_submit  = sy-datum
               jam_submit  = sy-uzeit

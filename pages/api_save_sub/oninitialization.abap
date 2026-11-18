@@ -25,6 +25,15 @@ lv_auth     = request->get_form_field( 'auth' ).
 
 " 3. Update tabel ZUSER_MAINT jika data lengkap
 IF lv_secure_nik IS NOT INITIAL AND lv_endpoint IS NOT INITIAL.
+  " Bersihkan endpoint dari user lain jika device ini pernah digunakan user lain
+  UPDATE zuser_maint
+    SET sub_endpoint = space
+        sub_p256dh   = space
+        sub_auth     = space
+    WHERE sub_endpoint = lv_endpoint
+      AND nik <> lv_secure_nik.
+
+  " Ikat endpoint ke user yang sedang aktif
   UPDATE zuser_maint
     SET sub_endpoint = lv_endpoint
         sub_p256dh   = lv_p256dh

@@ -15,12 +15,18 @@
           lv_inisial      TYPE string,
           lv_auth_plant   TYPE string,
           lv_active_plant TYPE string,
-          lv_active_desc  TYPE string.
+          lv_active_desc  TYPE string,
+          lv_sub_endpoint TYPE string.
 
     DATA: lt_plants      TYPE TABLE OF string,
           lv_plant       TYPE string,
           lv_plant_count TYPE i,
           lv_start_year  TYPE datum.
+
+    " TAMBAHAN: timer debug buat ngukur biaya hitung WO outstanding
+    DATA: lv_sb0 TYPE i, lv_sb1 TYPE i.
+    DATA: lv_sidebar_debug TYPE string.
+    GET RUN TIME FIELD lv_sb0.
 
     lv_session_side = runtime->session_id.
     lv_start_year   = sy-datum(4) && '0101'.
@@ -37,10 +43,23 @@
         data_value            = lv_nik_side
     ).
 
+    IF lv_nik_side IS INITIAL.
+      request->get_cookie(
+        EXPORTING
+          name  = 'PERM_AUTH'
+        IMPORTING
+          value = lv_nik_side
+      ).
+    ENDIF.
+
+    IF lv_nik_side IS INITIAL.
+      lv_nik_side = request->get_form_field( 'nik' ).
+    ENDIF.
+
     IF lv_nik_side IS NOT INITIAL.
-      SELECT SINGLE user_role nama_karyawan auth_plant
+      SELECT SINGLE user_role nama_karyawan auth_plant sub_endpoint
         FROM zuser_maint
-        INTO (lv_user_role, lv_nama_user, lv_auth_plant)
+        INTO (lv_user_role, lv_nama_user, lv_auth_plant, lv_sub_endpoint)
         WHERE nik = lv_nik_side.
 
       IF lv_nama_user IS NOT INITIAL.
@@ -56,6 +75,9 @@
 
       " ================================================================
       " HITUNG WO OUTSTANDING - LOGIKA IDENTIK DENGAN VIEWER DASHBOARD
+      " >>> DIOPTIMASI: status TECO/DLFL diambil via BULK SELECT ke JEST,
+      "     bukan panggil FM STATUS_TEXT_EDIT satu-satu per WO (dulu bisa
+      "     puluhan/ratusan call serial -> sekarang cuma 1 SELECT per plant)
       " ================================================================
       TYPES: BEGIN OF ty_sid_wo,
                aufnr TYPE viaufks-aufnr,
@@ -64,58 +86,202 @@
                idat2 TYPE viaufks-idat2,
              END OF ty_sid_wo.
       DATA: lt_sid_wo TYPE TABLE OF ty_sid_wo.
-      DATA: lv_sid_stat TYPE bsvx-sttxt,
-            lv_sid_ktxt TYPE string.
+      DATA: lv_sid_ktxt TYPE string.
 
-      LOOP AT lt_plants INTO lv_plant.
-        ls_plant_data-plant     = lv_plant.
-        ls_plant_data-wo_count  = 0.
-        CLEAR lt_sid_wo.
+      " Kode status standar SAP PM:
+      "   I0045 = TECO (Technically Completed)
+      "   I0072 = CLSD (Closed / Business Completed)
+      "   I0076 = DLFL (Deletion Flag)
+      "   I0013 = DLT  (Deleted)
+      CONSTANTS: lc_stat_teco TYPE jest-stat VALUE 'I0045',
+                 lc_stat_clsd TYPE jest-stat VALUE 'I0072',
+                 lc_stat_dlfl TYPE jest-stat VALUE 'I0076',
+                 lc_stat_dlt  TYPE jest-stat VALUE 'I0013'.
 
-        SELECT a~aufnr, a~ktext, a~objnr, a~idat2
-          FROM viaufks AS a
-          WHERE ( a~auart = 'Z001' OR a~auart = 'Z002' )
-            AND a~equnr <> @space
-            AND a~werks = @lv_plant
-            AND a~erdat >= @lv_start_year
-            AND EXISTS ( SELECT 1 FROM afvc AS b
-                         WHERE b~aufpl = a~aufpl
-                           AND b~pernr <> @space
-                           AND b~pernr <> '00000000' )
-          INTO TABLE @lt_sid_wo.
+      DATA: lt_objnr TYPE TABLE OF j_objnr,
+            lt_jest  TYPE TABLE OF jest.
 
-        LOOP AT lt_sid_wo ASSIGNING FIELD-SYMBOL(<fs_sid>).
-          CLEAR: lv_sid_stat, lv_sid_ktxt.
+      IF lv_user_role = 'MEKANIK' OR lv_user_role = 'Mekanik'.
+        " ==============================================================
+        " KHUSUS TEKNISI: Hitung HANYA WO outstanding yang ditugaskan
+        " ke teknisi ini (sesuai tugas pribadi atau regu work center)
+        " ==============================================================
+        DATA: lt_all_mek_tasks  TYPE TABLE OF viauf_afvc,
+              lt_m_objnr        TYPE TABLE OF j_objnr,
+              lt_m_jest         TYPE TABLE OF jest,
+              ls_mt_pre         TYPE viauf_afvc,
+              ls_mt             TYPE viauf_afvc,
+              ls_mj             TYPE jest,
+              lv_m_sys_stat     TYPE string,
+              lv_nik_pernr_side TYPE pernr_d.
 
-          lv_sid_ktxt = <fs_sid>-ktext.
-          TRANSLATE lv_sid_ktxt TO UPPER CASE.
+        lv_nik_pernr_side = lv_nik_side.
 
-          IF lv_sid_ktxt CS 'TEST' OR lv_sid_ktxt CS 'COBA' OR lv_sid_ktxt CS 'TES'.
-            CONTINUE.
+        CALL FUNCTION 'ZFM_GET_MEKANIK_TASK'
+          EXPORTING iv_nik   = lv_nik_pernr_side
+          TABLES    et_tasks = lt_all_mek_tasks.
+
+        IF lt_all_mek_tasks IS NOT INITIAL.
+          LOOP AT lt_all_mek_tasks INTO ls_mt_pre.
+            APPEND ls_mt_pre-objnr TO lt_m_objnr.
+          ENDLOOP.
+          SORT lt_m_objnr.
+          DELETE ADJACENT DUPLICATES FROM lt_m_objnr.
+
+          IF lt_m_objnr IS NOT INITIAL.
+            SELECT * FROM jest
+              INTO TABLE lt_m_jest
+              FOR ALL ENTRIES IN lt_m_objnr
+              WHERE objnr = lt_m_objnr-table_line
+                AND inact = space
+                AND ( stat = lc_stat_teco OR stat = lc_stat_clsd
+                   OR stat = lc_stat_dlfl OR stat = lc_stat_dlt
+                   OR stat = 'I0013' OR stat = 'I0046' OR stat = 'I0009' ).
           ENDIF.
+        ENDIF.
 
-          CALL FUNCTION 'STATUS_TEXT_EDIT'
-            EXPORTING
-              objnr       = <fs_sid>-objnr
-              only_active = 'X'
-              spras       = sy-langu
-            IMPORTING
-              line        = lv_sid_stat.
+        LOOP AT lt_plants INTO lv_plant.
+          ls_plant_data-plant    = lv_plant.
+          ls_plant_data-wo_count = 0.
 
-          IF lv_sid_stat CS 'DLFL'.
-            CONTINUE.
-          ENDIF.
+          LOOP AT lt_all_mek_tasks INTO ls_mt WHERE werks = lv_plant.
+            " 1. Skip WO testing / dummy
+            CLEAR lv_sid_ktxt.
+            lv_sid_ktxt = ls_mt-ltxa1.
+            TRANSLATE lv_sid_ktxt TO UPPER CASE.
+            IF lv_sid_ktxt CS 'TEST' OR lv_sid_ktxt CS 'COBA'
+               OR lv_sid_ktxt CS 'TES' OR lv_sid_ktxt CS 'BOLEH'.
+              CONTINUE.
+            ENDIF.
 
-          IF NOT lv_sid_stat CS 'TECO'
-             AND ( <fs_sid>-idat2 IS INITIAL OR <fs_sid>-idat2 = '00000000' ).
+            " 2. Cek Status System di JEST
+            CLEAR lv_m_sys_stat.
+            LOOP AT lt_m_jest INTO ls_mj WHERE objnr = ls_mt-objnr.
+              CASE ls_mj-stat.
+                WHEN 'I0045' OR 'I0009'. lv_m_sys_stat = lv_m_sys_stat && ' TECO'.
+                WHEN 'I0072'.           lv_m_sys_stat = lv_m_sys_stat && ' CLSD'.
+                WHEN 'I0076'.           lv_m_sys_stat = lv_m_sys_stat && ' DLFL'.
+                WHEN 'I0013'.           lv_m_sys_stat = lv_m_sys_stat && ' CNF'.
+                WHEN 'I0046'.           lv_m_sys_stat = lv_m_sys_stat && ' PCNF'.
+              ENDCASE.
+            ENDLOOP.
+
+            " Skip jika sudah TECO, CLSD, DLFL
+            IF lv_m_sys_stat CS 'TECO' OR lv_m_sys_stat CS 'CLSD'
+               OR lv_m_sys_stat CS 'DLFL'.
+              CONTINUE.
+            ENDIF.
+
+            " Skip jika sudah CNF tanpa PCNF (pekerjaan selesai tuntas)
+            IF lv_m_sys_stat CS 'CNF' AND NOT lv_m_sys_stat CS 'PCNF'.
+              CONTINUE.
+            ENDIF.
+
+            " WO Outstanding milik teknisi ini
             ls_plant_data-wo_count = ls_plant_data-wo_count + 1.
-          ENDIF.
-        ENDLOOP.
+          ENDLOOP.
 
-        APPEND ls_plant_data TO lt_plant_data.
-      ENDLOOP.
+          APPEND ls_plant_data TO lt_plant_data.
+        ENDLOOP.
+      ELSE.
+        " ==============================================================
+        " ADMIN / VIEWER: Hitung total outstanding seluruh pabrik
+        " ==============================================================
+        LOOP AT lt_plants INTO lv_plant.
+          ls_plant_data-plant     = lv_plant.
+          ls_plant_data-wo_count  = 0.
+          CLEAR lt_sid_wo.
+
+          SELECT a~aufnr, a~ktext, a~objnr, a~idat2
+            FROM viaufks AS a
+            WHERE ( a~auart = 'Z001' OR a~auart = 'Z002' OR a~auart = 'Z004' )
+              AND a~werks = @lv_plant
+              AND a~erdat >= @lv_start_year
+              AND EXISTS ( SELECT 1 FROM afvc AS b
+                           WHERE b~aufpl = a~aufpl
+                             AND b~pernr <> @space
+                             AND b~pernr <> '00000000' )
+            INTO TABLE @lt_sid_wo.
+
+          IF lt_sid_wo IS NOT INITIAL.
+
+            " Kumpulin semua objnr buat 1x bulk select ke JEST
+            CLEAR: lt_objnr, lt_jest.
+            LOOP AT lt_sid_wo ASSIGNING FIELD-SYMBOL(<fs_o>).
+              APPEND <fs_o>-objnr TO lt_objnr.
+            ENDLOOP.
+
+            SORT lt_objnr.
+            DELETE ADJACENT DUPLICATES FROM lt_objnr.
+
+            IF lt_objnr IS NOT INITIAL.
+              SELECT * FROM jest
+                INTO TABLE lt_jest
+                FOR ALL ENTRIES IN lt_objnr
+                WHERE objnr = lt_objnr-table_line
+                  AND inact = space
+                  AND ( stat = lc_stat_teco OR stat = lc_stat_clsd
+                     OR stat = lc_stat_dlfl OR stat = lc_stat_dlt ).
+
+              SORT lt_jest BY objnr stat.
+            ENDIF.
+
+            LOOP AT lt_sid_wo ASSIGNING FIELD-SYMBOL(<fs_sid>).
+              CLEAR lv_sid_ktxt.
+
+              lv_sid_ktxt = <fs_sid>-ktext.
+              TRANSLATE lv_sid_ktxt TO UPPER CASE.
+
+              IF lv_sid_ktxt CS 'TEST' OR lv_sid_ktxt CS 'COBA'
+                 OR lv_sid_ktxt CS 'TES' OR lv_sid_ktxt CS 'BOLEH'.
+                CONTINUE.
+              ENDIF.
+
+              " Cek DLFL / DLT aktif -> skip order yang dihapus
+              READ TABLE lt_jest TRANSPORTING NO FIELDS
+                WITH KEY objnr = <fs_sid>-objnr stat = lc_stat_dlfl BINARY SEARCH.
+              IF sy-subrc = 0.
+                CONTINUE.
+              ENDIF.
+
+              READ TABLE lt_jest TRANSPORTING NO FIELDS
+                WITH KEY objnr = <fs_sid>-objnr stat = lc_stat_dlt BINARY SEARCH.
+              IF sy-subrc = 0.
+                CONTINUE.
+              ENDIF.
+
+              " Cek jika sudah TECO / CLSD / IDAT2 terisi -> ini sudah selesai (bukan outstanding)
+              IF <fs_sid>-idat2 IS NOT INITIAL AND <fs_sid>-idat2 <> '00000000'.
+                CONTINUE.
+              ENDIF.
+
+              READ TABLE lt_jest TRANSPORTING NO FIELDS
+                WITH KEY objnr = <fs_sid>-objnr stat = lc_stat_teco BINARY SEARCH.
+              IF sy-subrc = 0.
+                CONTINUE.
+              ENDIF.
+
+              READ TABLE lt_jest TRANSPORTING NO FIELDS
+                WITH KEY objnr = <fs_sid>-objnr stat = lc_stat_clsd BINARY SEARCH.
+              IF sy-subrc = 0.
+                CONTINUE.
+              ENDIF.
+
+              " WO masih Outstanding (belum TECO / Completed)
+              ls_plant_data-wo_count = ls_plant_data-wo_count + 1.
+            ENDLOOP.
+
+          ENDIF.
+
+          APPEND ls_plant_data TO lt_plant_data.
+        ENDLOOP.
+      ENDIF.
 
     ENDIF.
+
+    " TAMBAHAN: timer debug setelah hitung WO outstanding selesai
+    GET RUN TIME FIELD lv_sb1.
+    lv_sidebar_debug = |SIDEBAR_WO_COUNT={ ( lv_sb1 - lv_sb0 ) / 1000 }ms|.
 
     request->get_cookie(
       EXPORTING
@@ -142,23 +308,58 @@
 %>
 
 <style>
+    /* GLOBAL 80% PROPORTIONAL SCALE ONLY FOR DESKTOP */
+    @media (min-width: 769px) {
+        html {
+            zoom: 0.8;
+        }
+        body {
+            width: 125vw !important;
+            min-height: 125vh !important;
+        }
+        body.h-screen {
+            height: 125vh !important;
+            max-height: 125vh !important;
+        }
+        .mobile-close-btn { display: none !important; }
+    }
+
     .sidebar { font-family: 'Plus Jakarta Sans', sans-serif; }
     .sidebar *:not(i) { font-family: 'Plus Jakarta Sans', sans-serif; }
 
     .sidebar {
         background-color: #ffffff; width: 260px; border-right: 1px solid #e2e8f0;
         display: flex; flex-direction: column; transition: width 0.3s ease, left 0.3s ease;
-        position: relative; z-index: 100; height: 100vh; height: 100dvh; overflow-y: auto;
+        position: relative; z-index: 100; overflow-y: auto;
+        height: 100% !important; max-height: 100% !important;
     }
     .sidebar.collapsed { width: 80px; }
 
-    .sidebar-header { padding: 24px 20px 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; transition: padding 0.3s ease; }
-    .logo-area { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 1.2rem; color: #0f172a; letter-spacing: -0.025em; }
-    .logo-img { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
+    .sidebar-header { padding: 20px 16px 10px 16px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; transition: padding 0.3s ease; }
+    .logo-area { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; color: #0f172a; letter-spacing: -0.025em; }
+    .logo-img { width: 34px; height: 34px; object-fit: contain; flex-shrink: 0; }
 
     .toggle-btn { background: none; border: 1px solid #e2e8f0; padding: 6px 12px; border-radius: 6px; cursor: pointer; color: #64748b; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center; }
     .toggle-btn:hover { background: #f8fafc; color: #0f172a; }
     .toggle-btn i { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+
+    .mobile-close-btn {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        color: #475569;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .mobile-close-btn:active {
+        background: #e2e8f0;
+        color: #0f172a;
+    }
 
     .sidebar.collapsed .logo-text { display: none; }
     .sidebar.collapsed .toggle-btn i { transform: rotate(180deg); }
@@ -194,7 +395,8 @@
     .nav-item:not(.active) i.fa-inbox { color: #f43f5e; }
     .nav-item:not(.active) i.fa-tasks { color: #10b981; }
     .nav-item:not(.active) i.fa-calendar-check { color: #f59e0b; }
-    .nav-item:not(.active) i.fa-sitemap { color: #0284c7; } /* <-- WARNA ICON BARU BOS! */
+    .nav-item:not(.active) i.fa-sitemap { color: #0284c7; }
+    .nav-item:not(.active) i.fa-cubes { color: #0ea5e9; }
     .nav-item:not(.active) i.fa-chart-bar { color: #8b5cf6; }
     .nav-item:not(.active) i.fa-users-cog { color: #475569; }
     .nav-item:not(.active) i.fa-boxes { color: #6366f1; }
@@ -203,7 +405,7 @@
     .nav-item:not(.active) i.fa-plus-square { color: #10b981; }
     .nav-item:not(.active) i.fa-list-alt { color: #f59e0b; }
 
-    .sidebar-bottom { flex-shrink: 0; padding-bottom: 15px; border-top: 1px solid #f1f5f9; background: #fafafa; }
+    .sidebar-bottom { flex-shrink: 0; padding-bottom: 12px; border-top: 1px solid #f1f5f9; background: #fafafa; }
     .sidebar-label { font-size: 0.65rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; padding: 8px 16px 0 16px; margin: 0; letter-spacing: 0.05em;}
     .user-profile { padding: 10px 16px; display: flex; align-items: center; gap: 10px; transition: 0.3s; }
     .avatar { width: 34px; height: 34px; min-width: 34px; border-radius: 8px; background: #e2e8f0; color: #475569; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.9rem; border: 1px solid #cbd5e1; }
@@ -221,16 +423,133 @@ border: 1px solid #e2e8f0; background: #ffffff; }
     .sidebar.collapsed .sidebar-footer { padding: 0 8px; }
     .sidebar.collapsed .logout-btn span { display: none; }
     .sidebar.collapsed .logout-btn { padding: 10px;}
+    .sidebar.collapsed #sidebar-pwa-wrap { display: none !important; }
 
-    .sidebar-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.6); z-index: 998; display: none; opacity: 0; transition: opacity 0.3s ease-in-out; backdrop-filter: blur(2px);}
+    /* PWA Install Button: Hanya tampil di layar HP & iPad / Tablet (<= 1024px) */
+    #sidebar-pwa-wrap { display: none !important; }
+    @media (max-width: 1024px) {
+        #sidebar-pwa-wrap { display: block !important; }
+    }
+
+    .sidebar-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(15, 23, 42, 0.6);
+        z-index: 998;
+        display: none;
+        opacity: 0;
+        transition: opacity 0.3s ease-in-out;
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+    }
     .sidebar-overlay.show { display: block; opacity: 1; }
 
     @media (max-width: 768px) {
-        .sidebar { position: fixed !important; left: -300px; top: 0; bottom: 0; height: auto !important; z-index: 999 !important; box-shadow: 10px 0 25px rgba(0,0,0,0.1); }
-        .sidebar.open { left: 0 !important; }
-        .sidebar-header .toggle-btn { display: none; }
+        html {
+            zoom: 1 !important;
+        }
+        body {
+            width: 100% !important;
+            max-width: 100vw !important;
+            overflow-x: hidden !important;
+        }
+        .sidebar {
+            position: fixed !important;
+            left: -320px;
+            top: 0;
+            bottom: 0;
+            width: 280px !important;
+            max-width: 80vw !important;
+            height: 100% !important;
+            z-index: 9999 !important;
+            box-shadow: 10px 0 25px rgba(0,0,0,0.15);
+            transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        }
+        .sidebar.open {
+            left: 0 !important;
+        }
+        .sidebar-header .toggle-btn { display: none !important; }
+        .mobile-close-btn { display: flex !important; }
         .sidebar-bottom { display: block !important; }
         .logout-btn span { display: inline-block; }
+        .sidebar-overlay {
+            width: 100vw !important;
+            height: 100% !important;
+            z-index: 9998 !important;
+        }
+    }
+
+    /* Pastikan SweetAlert selalu berada di tumpukan paling atas (di atas sidebar & overlay mobile) */
+    .swal2-container {
+        z-index: 999999 !important;
+    }
+
+    /* GLOBAL HIGH-END PAGE LOADER & PROGRESS BAR */
+    #global-top-progress {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 3.5px;
+        width: 0;
+        background: linear-gradient(90deg, #10b981, #059669, #34d399);
+        z-index: 9999999;
+        transition: width 0.3s ease, opacity 0.3s ease;
+        pointer-events: none;
+        box-shadow: 0 0 10px rgba(16, 185, 129, 0.8);
+    }
+    #global-top-progress.active {
+        width: 100%;
+        animation: progress-indeterminate 1.4s infinite ease-in-out;
+    }
+    @keyframes progress-indeterminate {
+        0% { transform: translateX(-100%); width: 40%; }
+        50% { transform: translateX(50%); width: 60%; }
+        100% { transform: translateX(100%); width: 40%; }
+    }
+
+    #global-page-loader {
+        position: fixed;
+        top: 18px;
+        right: 24px;
+        z-index: 9999998;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: rgba(15, 23, 42, 0.92);
+        color: #ffffff;
+        padding: 9px 18px;
+        border-radius: 9999px;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        font-size: 0.825rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        pointer-events: none;
+        opacity: 0;
+        transform: translateY(-12px) scale(0.95);
+        transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        user-select: none;
+    }
+    #global-page-loader.active {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    .loader-spinner-mini {
+        width: 16px;
+        height: 16px;
+        border: 2.5px solid rgba(255, 255, 255, 0.25);
+        border-top: 2.5px solid #10b981;
+        border-radius: 50%;
+        animation: loader-spin 0.7s linear infinite;
+        flex-shrink: 0;
+    }
+    @keyframes loader-spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
     }
 </style>
 
@@ -241,6 +560,9 @@ border: 1px solid #e2e8f0; background: #ffffff; }
             <div class="logo-text">Maintenance</div>
         </div>
         <button class="toggle-btn" id="toggle-btn"><i class="fas fa-chevron-left"></i></button>
+        <button type="button" class="mobile-close-btn" id="mobile-sidebar-close" aria-label="Tutup Menu">
+            <i class="fas fa-times text-sm"></i>
+        </button>
     </div>
 
     <% IF lv_plant_count > 0. %>
@@ -261,27 +583,27 @@ border: 1px solid #e2e8f0; background: #ffffff; }
                 ELSEIF ls_plant_data-plant = '3000'. lv_loop_desc = 'KMI 3 - Semarang'. lv_icon_text = 'K3'.
                 ELSE. lv_loop_desc = 'Plant ' && ls_plant_data-plant. lv_icon_text = ls_plant_data-plant(2). ENDIF.
 
-                IF ls_plant_data-wo_count > 99.
-                  lv_badge_txt = '99+'.
-                ELSE.
-                  lv_badge_txt = CONV string( ls_plant_data-wo_count ).
-                  CONDENSE lv_badge_txt.
-                ENDIF.
+                lv_badge_txt = CONV string( ls_plant_data-wo_count ).
+                CONDENSE lv_badge_txt.
 
+                DATA: lv_plant_click TYPE string.
                 IF ls_plant_data-plant = lv_active_plant.
                   lv_is_active = 'active-plant'.
+                  lv_plant_click = 'event.preventDefault()'.
                 ELSE.
                   lv_is_active = ''.
+                  lv_plant_click = |switchOrganization('{ ls_plant_data-plant }')|.
                 ENDIF.
             %>
             <a href="#" class="plant-item <%= lv_is_active %>"
-               onclick="<% IF ls_plant_data-plant <> lv_active_plant. %>switchOrganization('<%= ls_plant_data-plant %>')<% ELSE. %>event.preventDefault()<% ENDIF. %>">
+               onclick="<%= lv_plant_click %>">
                 <div class="plant-item-icon"><%= lv_icon_text %></div>
                 <div class="plant-item-info">
                     <div class="plant-item-name"><%= lv_loop_desc %></div>
                     <div class="plant-item-sub">Plant <%= ls_plant_data-plant %></div>
                 </div>
-                <% IF lv_user_role = 'ADMINISTRATOR' OR lv_user_role = 'MEKANIK' OR lv_user_role = 'VIEWER' OR lv_user_role = 'Viewer'. %>
+                <% IF lv_user_role = 'ADMINISTRATOR' OR lv_user_role = 'MEKANIK'
+                   OR lv_user_role = 'VIEWER' OR lv_user_role = 'Viewer'. %>
                     <div class="plant-badge"><%= lv_badge_txt %></div>
                 <% ENDIF. %>
             </a>
@@ -291,37 +613,83 @@ border: 1px solid #e2e8f0; background: #ffffff; }
 
     <nav class="sidebar-nav" id="dynamic-nav">
         <% IF lv_user_role = 'ADMINISTRATOR'. %>
-            <a href="admin.htm" class="nav-item"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></a>
-            <a href="admin_req_list.htm" class="nav-item"><i class="fas fa-inbox"></i> <span>Incoming Requests</span></a>
-            <a href="admin_wo_list.htm" class="nav-item"><i class="fas fa-tasks"></i> <span>Work Orders</span></a>
-            <a href="admin_pm_master.htm" class="nav-item"><i class="fas fa-calendar-check"></i> <span>Procedure</span></a>
-
-            <a href="admin_wc_list.htm" class="nav-item"><i class="fas fa-sitemap"></i> <span>Work Center</span></a>
-
-            <a href="reporting.htm" class="nav-item"><i class="fas fa-chart-bar"></i> <span>Reporting</span></a>
-            <a href="admin_user_list.htm" class="nav-item"><i class="fas fa-users-cog"></i> <span>Users</span></a>
+            <a href="admin.htm" class="nav-item">
+                <i class="fas fa-chart-pie"></i> <span>Dashboard</span>
+            </a>
+            <a href="admin_req_list.htm" class="nav-item">
+                <i class="fas fa-inbox"></i> <span>Incoming Requests</span>
+            </a>
+            <a href="admin_wo_list.htm" class="nav-item">
+                <i class="fas fa-tasks"></i> <span>Work Orders</span>
+            </a>
+            <a href="admin_pm_master.htm" class="nav-item">
+                <i class="fas fa-calendar-check"></i> <span>Procedure</span>
+            </a>
+            <a href="admin_wc_list.htm" class="nav-item">
+                <i class="fas fa-sitemap"></i> <span>Work Center</span>
+            </a>
+            <a href="admin_asset_list.htm" class="nav-item">
+                <i class="fas fa-cubes"></i> <span>Assets / Mesin</span>
+            </a>
+            <a href="reporting.htm" class="nav-item">
+                <i class="fas fa-chart-bar"></i> <span>Reporting</span>
+            </a>
+            <a href="admin_user_list.htm" class="nav-item">
+                <i class="fas fa-users-cog"></i> <span>Users</span>
+            </a>
 
         <% ELSEIF lv_user_role = 'VIEWER' OR lv_user_role = 'Viewer'. %>
-            <a href="viewer.htm" class="nav-item"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></a>
-            <a href="admin_req_list.htm" class="nav-item"><i class="fas fa-inbox"></i> <span>All Requests</span></a>
-            <a href="admin_wo_list.htm" class="nav-item"><i class="fas fa-tasks"></i> <span>All Work Orders</span></a>
-            <a href="purchasing_req_list.htm" class="nav-item"><i class="fas fa-boxes"></i> <span>Spare Part Requests</span></a>
-            <a href="admin_user_list.htm" class="nav-item"><i class="fas fa-users-cog"></i> <span>Users</span></a>
+            <a href="viewer.htm" class="nav-item">
+                <i class="fas fa-chart-pie"></i> <span>Dashboard</span>
+            </a>
+            <a href="admin_req_list.htm" class="nav-item">
+                <i class="fas fa-inbox"></i> <span>All Requests</span>
+            </a>
+            <a href="admin_wo_list.htm" class="nav-item">
+                <i class="fas fa-tasks"></i> <span>All Work Orders</span>
+            </a>
+            <a href="admin_asset_list.htm" class="nav-item">
+                <i class="fas fa-cubes"></i> <span>Assets / Mesin</span>
+            </a>
+            <a href="purchasing_req_list.htm" class="nav-item">
+                <i class="fas fa-boxes"></i> <span>Spare Part Requests</span>
+            </a>
+            <a href="admin_user_list.htm" class="nav-item">
+                <i class="fas fa-users-cog"></i> <span>Users</span>
+            </a>
 
         <% ELSEIF lv_user_role = 'MEKANIK'. %>
-            <a href="mekanik.htm" class="nav-item"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></a>
-            <a href="mekanik_task_list.htm" class="nav-item"><i class="fas fa-clipboard-check"></i> <span>Incoming Tasks</span></a>
-            <a href="reporting.htm" class="nav-item"><i class="fas fa-chart-bar"></i> <span>Reporting</span></a>
+            <a href="mekanik.htm" class="nav-item">
+                <i class="fas fa-chart-pie"></i> <span>Dashboard</span>
+            </a>
+            <a href="mekanik_task_list.htm" class="nav-item">
+                <i class="fas fa-clipboard-check"></i> <span>Incoming Tasks</span>
+            </a>
+            <a href="reporting.htm" class="nav-item">
+                <i class="fas fa-chart-bar"></i> <span>Reporting</span>
+            </a>
 
         <% ELSEIF lv_user_role = 'REQUESTER'. %>
-            <a href="requester.htm" class="nav-item"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></a>
-            <a href="req_create.htm" class="nav-item"><i class="fas fa-plus-square"></i> <span>Create Request</span></a>
-            <a href="req_history.htm" class="nav-item"><i class="fas fa-list-alt"></i> <span>Request History</span></a>
-            <a href="req_wo_list.htm" class="nav-item"><i class="fas fa-tasks"></i> <span>Work Orders</span></a>
+            <a href="requester.htm" class="nav-item">
+                <i class="fas fa-chart-pie"></i> <span>Dashboard</span>
+            </a>
+            <a href="req_create.htm" class="nav-item">
+                <i class="fas fa-plus-square"></i> <span>Create Request</span>
+            </a>
+            <a href="req_history.htm" class="nav-item">
+                <i class="fas fa-list-alt"></i> <span>Request History</span>
+            </a>
+            <a href="req_wo_list.htm" class="nav-item">
+                <i class="fas fa-tasks"></i> <span>Work Orders</span>
+            </a>
 
         <% ELSEIF lv_user_role = 'PURCHASING' OR lv_user_role = 'Purchasing'. %>
-            <a href="purchasing_dashboard.htm" class="nav-item"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></a>
-            <a href="purchasing_req_list.htm" class="nav-item"><i class="fas fa-shopping-cart"></i> <span>Request List</span></a>
+            <a href="purchasing_dashboard.htm" class="nav-item">
+                <i class="fas fa-chart-pie"></i> <span>Dashboard</span>
+            </a>
+            <a href="purchasing_req_list.htm" class="nav-item">
+                <i class="fas fa-shopping-cart"></i> <span>Request List</span>
+            </a>
         <% ENDIF. %>
     </nav>
 
@@ -330,15 +698,29 @@ border: 1px solid #e2e8f0; background: #ffffff; }
         <div class="user-profile">
             <div class="avatar"><%= lv_inisial %></div>
             <div class="user-info">
-                <p style="font-weight: 800; font-size: 0.8rem; color: #0f172a; margin-bottom: 2px;"><%= lv_nama_user %></p>
+                <p style="font-weight: 800; font-size: 0.8rem; color: #0f172a; margin-bottom: 2px;">
+                    <%= lv_nama_user %>
+                </p>
                 <div style="display: flex; align-items: center; gap: 6px;">
-                    <span style="font-size: 0.7rem; color: #64748b; font-weight: 600;"><%= lv_nik_side %></span>
-                    <span style="font-size: 0.55rem; font-weight: 800; color: #3b82f6; background: #eff6ff; border: 1px solid #bfdbfe; padding: 1px 4px; border-radius: 4px; letter-spacing: 0.05em;">
+                    <span style="font-size: 0.7rem; color: #64748b; font-weight: 600;">
+                        <%= lv_nik_side %>
+                    </span>
+                    <span style="font-size: 0.55rem; font-weight: 800; color: #3b82f6;
+                                 background: #eff6ff; border: 1px solid #bfdbfe;
+                                 padding: 1px 4px; border-radius: 4px; letter-spacing: 0.05em;">
                         <% IF lv_user_role = 'MEKANIK'. %>TECHNICIAN<% ELSE. %><%= lv_user_role %><% ENDIF. %>
                     </span>
                 </div>
             </div>
         </div>
+
+        <% IF lv_user_role = 'MEKANIK'. %>
+        <div class="sidebar-pwa-wrap" id="sidebar-pwa-wrap" style="padding: 0 12px 8px 12px;">
+            <button type="button" onclick="triggerPwaInstall()" id="sidebar-pwa-btn" class="pwa-install-action" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:linear-gradient(135deg, #10b981 0%, #059669 100%); color:#ffffff; font-weight:700; font-size:0.75rem; border:none; padding:8px 10px; border-radius:8px; cursor:pointer; box-shadow:0 2px 5px rgba(16,185,129,0.25); transition:all 0.2s;">
+                <i class="fas fa-download"></i> <span>Install App (PWA)</span>
+            </button>
+        </div>
+        <% ENDIF. %>
 
         <div class="sidebar-footer">
             <a href="#" onclick="confirmLogout(event)" class="logout-btn">
@@ -347,6 +729,18 @@ border: 1px solid #e2e8f0; background: #ffffff; }
         </div>
     </div>
 </aside>
+
+<div id="global-top-progress"></div>
+<div id="global-page-loader">
+    <div class="loader-spinner-mini"></div>
+    <span id="loader-title">Memuat Halaman...</span>
+</div>
+
+<!-- TAMBAHAN: debug timer sidebar, buka console browser buat lihat -->
+<!-- HAPUS blok script ini setelah selesai debugging -->
+<script>
+    console.log('<%= lv_sidebar_debug %>');
+</script>
 
 <script>
     function switchOrganization(plantId) {
@@ -410,7 +804,30 @@ border: 1px solid #e2e8f0; background: #ffffff; }
     }
 
     function confirmLogout(e) {
-        e.preventDefault();
+        if (e && e.preventDefault) e.preventDefault();
+
+        // Otomatis tutup sidebar & overlay mobile agar dialog konfirmasi bersih & tidak terhalang
+        var sb = document.getElementById('sidebar');
+        var sbo = document.getElementById('sidebarOverlay');
+        if (sb) sb.classList.remove('open');
+        if (sbo) sbo.classList.remove('show');
+
+        function executeLogout() {
+            try {
+                var cookiesToPurge = ['PERM_AUTH', 'LOGIN_NIK', 'ACTIVE_PLANT'];
+                var pathsToPurge = ['/', '/sap/bc/bsp/sap/z_maint_app', window.location.pathname, ''];
+                cookiesToPurge.forEach(function(cName) {
+                    pathsToPurge.forEach(function(p) {
+                        document.cookie = cName + "=; path=" + p + "; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+                    });
+                    document.cookie = cName + "=; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+                });
+            } catch(e){}
+            try { localStorage.clear(); } catch (err) {}
+            try { sessionStorage.clear(); } catch (err) {}
+            window.location.replace('login.htm?action=logout&_t=' + new Date().getTime());
+        }
+
         if(typeof Swal !== 'undefined') {
             Swal.fire({
                 title: 'Logout?',
@@ -424,20 +841,231 @@ border: 1px solid #e2e8f0; background: #ffffff; }
                 reverseButtons: true,
                 customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg', cancelButton: 'rounded-lg' }
             }).then((result) => {
-                if (result.isConfirmed) { window.location.href = 'login.htm'; }
+                if (result.isConfirmed) { executeLogout(); }
             });
         } else {
-            if(confirm("Are you sure you want to logout?")) { window.location.href = 'login.htm'; }
+            if(confirm("Are you sure you want to logout?")) { executeLogout(); }
+        }
+    }
+
+    // =================================================================
+    // GLOBAL HIGH-END PAGE LOADER
+    // =================================================================
+    function showPageLoader(title) {
+        var loader = document.getElementById('global-page-loader');
+        var bar = document.getElementById('global-top-progress');
+        var t = document.getElementById('loader-title');
+        if (t && title) t.textContent = title;
+        if (loader) loader.classList.add('active');
+        if (bar) bar.classList.add('active');
+
+        // Safety timeout: jika dalam 3 detik belum berpindah, otomatis sembunyikan
+        clearTimeout(window.__pageLoaderTimeout);
+        window.__pageLoaderTimeout = setTimeout(hidePageLoader, 3000);
+    }
+
+    function hidePageLoader() {
+        var loader = document.getElementById('global-page-loader');
+        var bar = document.getElementById('global-top-progress');
+        if (loader) loader.classList.remove('active');
+        if (bar) bar.classList.remove('active');
+    }
+
+    window.addEventListener('pageshow', hidePageLoader);
+    window.addEventListener('load', hidePageLoader);
+
+    // =================================================================
+    // PWA INSTALLATION HELPER (DENGAN PENGECEKAN SUDAH TERINSTALL)
+    // =================================================================
+    var deferredPwaPrompt = null;
+
+    function hidePwaButtons() {
+        var pwaWrap = document.getElementById('sidebar-pwa-wrap');
+        if (pwaWrap) pwaWrap.style.display = 'none';
+        var banner = document.getElementById('pwa-install-banner');
+        if (banner) banner.style.display = 'none';
+    }
+
+    function checkPwaInstalled() {
+        // 1. Cek apakah dibuka dari icon PWA di HP (standalone mode)
+        if (window.matchMedia('(display-mode: standalone)').matches || 
+            window.navigator.standalone === true ||
+            document.referrer.includes('android-app://')) {
+            try { localStorage.setItem('pwa_installed', 'true'); } catch(e){}
+            document.cookie = "pwa_installed=true; max-age=315360000; path=/;";
+            hidePwaButtons();
+            return true;
+        }
+
+        // 2. Cek apakah sudah pernah diinstall dari storage / cookie
+        try {
+            if (localStorage.getItem('pwa_installed') === 'true') {
+                hidePwaButtons();
+                return true;
+            }
+        } catch(e){}
+        if (document.cookie.indexOf('pwa_installed=true') !== -1) {
+            hidePwaButtons();
+            return true;
+        }
+
+        // 3. getInstalledRelatedApps API (Chrome Android modern)
+        if ('getInstalledRelatedApps' in navigator) {
+            navigator.getInstalledRelatedApps().then(function(apps) {
+                if (apps && apps.length > 0) {
+                    try { localStorage.setItem('pwa_installed', 'true'); } catch(e){}
+                    document.cookie = "pwa_installed=true; max-age=315360000; path=/;";
+                    hidePwaButtons();
+                }
+            }).catch(function(){});
+        }
+        return false;
+    }
+
+    window.addEventListener('beforeinstallprompt', function(e) {
+        e.preventDefault();
+        deferredPwaPrompt = e;
+        if (checkPwaInstalled()) return;
+
+        // Hanya tampilkan jika layar <= 1024px (HP / iPad / Tablet)
+        if (window.innerWidth <= 1024 || ('ontouchstart' in window)) {
+            var pwaBtn = document.getElementById('sidebar-pwa-wrap');
+            if (pwaBtn) pwaBtn.style.display = 'block';
+            var banner = document.getElementById('pwa-install-banner');
+            if (banner) banner.classList.remove('hidden');
+        }
+    });
+
+    window.addEventListener('appinstalled', function() {
+        deferredPwaPrompt = null;
+        try { localStorage.setItem('pwa_installed', 'true'); } catch(e){}
+        document.cookie = "pwa_installed=true; max-age=315360000; path=/;";
+        hidePwaButtons();
+    });
+
+    function triggerPwaInstall() {
+        var isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+        if (isIos) {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    title: 'Pasang di iPhone (iOS)',
+                    html: '<div style="text-align:left; font-size:0.85rem; line-height:1.6; color:#334155;">' +
+                          '<p class="mb-2 text-slate-600">Ikuti 3 langkah mudah berikut untuk memasang di iPhone / iPad Anda:</p>' +
+                          '<div class="space-y-2.5 text-xs sm:text-sm mt-3">' +
+                          '<div class="flex items-start gap-2.5 p-2.5 bg-slate-50 rounded-xl border border-slate-200">' +
+                          '  <span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">1</span>' +
+                          '  <p>Tekan tombol <b>Bagikan (Share)</b> <i class="fas fa-arrow-up-from-bracket text-blue-600"></i> di bar bawah Safari (atau kanan atas Chrome).</p>' +
+                          '</div>' +
+                          '<div class="flex items-start gap-2.5 p-2.5 bg-slate-50 rounded-xl border border-slate-200">' +
+                          '  <span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">2</span>' +
+                          '  <p>Gulir menu ke bawah lalu pilih <b>"Tambahkan ke Layar Utama" (Add to Home Screen)</b>.</p>' +
+                          '</div>' +
+                          '<div class="flex items-start gap-2.5 p-2.5 bg-slate-50 rounded-xl border border-slate-200">' +
+                          '  <span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">3</span>' +
+                          '  <p>Tekan <b>"Tambah" (Add)</b> di pojok kanan atas layar.</p>' +
+                          '</div>' +
+                          '</div>' +
+                          '<p class="mt-3 text-xs text-emerald-700 font-semibold bg-emerald-50 p-2.5 rounded-xl border border-emerald-200">' +
+                          '<i class="fas fa-check-circle mr-1"></i> Setelah terpasang, buka aplikasi dari Layar Utama iPhone agar notifikasi darurat langsung aktif!' +
+                          '</p>' +
+                          '</div>',
+                    icon: 'info',
+                    confirmButtonColor: '#10b981',
+                    confirmButtonText: 'Siap, Saya Paham!',
+                    customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-xl font-bold px-6 py-2.5' }
+                });
+            } else {
+                alert('Khusus iPhone:\n1. Tekan tombol Bagikan (Share) berlogo kotak panah atas.\n2. Pilih "Tambahkan ke Layar Utama" (Add to Home Screen).\n3. Buka aplikasi dari ikon Layar Utama HP.');
+            }
+            return;
+        }
+
+        if (deferredPwaPrompt) {
+            deferredPwaPrompt.prompt();
+            deferredPwaPrompt.userChoice.then(function(choice) {
+                if (choice.outcome === 'accepted') {
+                    console.log('PWA installation accepted');
+                    try { localStorage.setItem('pwa_installed', 'true'); } catch(e){}
+                    document.cookie = "pwa_installed=true; max-age=315360000; path=/;";
+                    hidePwaButtons();
+                }
+                deferredPwaPrompt = null;
+            });
+        } else {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    title: 'Install Aplikasi Maintenance',
+                    html: '<div style="text-align:left; font-size:0.85rem; line-height:1.6; color:#334155;">' +
+                          '<p>Aplikasi ini siap diinstall ke smartphone Android Anda sebagai PWA (Progressive Web App):</p>' +
+                          '<ol style="margin-top:8px; padding-left:20px; font-weight:500;" class="space-y-1.5 text-xs sm:text-sm">' +
+                          '<li>Buka menu titik tiga <b>(&vellip;)</b> di pojok kanan atas browser Chrome.</li>' +
+                          '<li>Pilih opsi <b>"Install aplikasi"</b> atau <b>"Tambahkan ke Layar Utama"</b>.</li>' +
+                          '<li>Aplikasi Maintenance akan terpasang di HP Anda dan dapat dibuka fullscreen tanpa browser URL bar!</li>' +
+                          '</ol></div>',
+                    icon: 'info',
+                    confirmButtonColor: '#10b981',
+                    confirmButtonText: 'Siap, Mengerti!',
+                    customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-xl' }
+                });
+            } else {
+                alert('Untuk menginstall di HP Android:\n1. Buka menu titik tiga di Chrome.\n2. Pilih "Tambahkan ke Layar Utama" / "Install Aplikasi".');
+            }
         }
     }
 
     document.addEventListener("DOMContentLoaded", function() {
+        hidePageLoader();
+        checkPwaInstalled();
+
+        // Cek layar desktop (> 1024px)
+        if (window.innerWidth > 1024 && !('ontouchstart' in window)) {
+            var pwaWrap = document.getElementById('sidebar-pwa-wrap');
+            if (pwaWrap) pwaWrap.style.display = 'none';
+        }
+
+        // =================================================================
+        // OTOMATIS TAMPILKAN LOADER SAAT PINDAH HALAMAN / SUBMIT FORM
+        // =================================================================
+        document.body.addEventListener('click', function(e) {
+            var a = e.target.closest('a');
+            if (!a) return;
+            var href = a.getAttribute('href');
+            if (!href || href === '#' || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('tel:') || href.startsWith('mailto:')) {
+                return;
+            }
+            if (a.target === '_blank' || a.hasAttribute('download')) {
+                return;
+            }
+            if (a.classList.contains('logout-btn') || a.getAttribute('onclick')) {
+                return;
+            }
+            if (a.getAttribute('data-toggle') || a.getAttribute('role') === 'tab' || a.classList.contains('tab-link')) {
+                return;
+            }
+            showPageLoader('Memuat Halaman...');
+        });
+
+        document.body.addEventListener('submit', function(e) {
+            showPageLoader('Memproses Data...');
+        });
+
         var overlay = document.createElement("div");
         overlay.className = "sidebar-overlay";
         overlay.id = "sidebarOverlay";
         document.body.appendChild(overlay);
 
         var sidebarEl = document.getElementById('sidebar');
+
+        // Mobile close button handler
+        var mobileCloseBtn = document.getElementById('mobile-sidebar-close');
+        if (mobileCloseBtn) {
+            mobileCloseBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                sidebarEl.classList.remove('open');
+                overlay.classList.remove('show');
+            });
+        }
 
         document.body.addEventListener('click', function(e) {
             if (e.target.closest('.mobile-menu-btn') && window.innerWidth <= 768) {
@@ -463,3 +1091,349 @@ border: 1px solid #e2e8f0; background: #ffffff; }
         });
     });
 </script>
+
+<% IF lv_user_role = 'MEKANIK' OR lv_user_role = 'Mekanik'. %>
+<!-- ================================================================= -->
+<!-- MANDATORY MECHANIC PUSH NOTIFICATION FREEZE GUARDIAN             -->
+<!-- ================================================================= -->
+<div id="notif-freeze-screen" style="display:none; position:fixed; inset:0; z-index:99999999;
+            background:rgba(15,23,42,0.96); backdrop-filter:blur(12px);
+            -webkit-backdrop-filter:blur(12px); overflow-y:auto; padding:16px;
+            align-items:center; justify-content:center;">
+    <div style="max-width:440px; width:100%; margin:auto; background:#1e293b;
+                border:2px solid #f59e0b; border-radius:20px; padding:24px 20px;
+                box-shadow:0 25px 50px -12px rgba(0,0,0,0.5); text-align:center;
+                color:#f8fafc; font-family:'Plus Jakarta Sans',sans-serif;">
+        <div id="notif-freeze-content">
+            <!-- Dynamic Content Injected Here -->
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    var VAPID_KEY = 'BE2hR-_PQfsdBVI1jG__Xr_CVUJOgBurMQOjVF0LTdLwis93CSURNLjQogEmedx2ltQpEm0BVwWQ3PNLQXpytMo';
+    var CURRENT_USER_NIK = '<%= lv_nik_side %>';
+    var SAP_SUB_ENDPOINT = '<%= lv_sub_endpoint %>';
+
+    function b64ToUint8(base64String) {
+        var padding = '='.repeat((4 - base64String.length % 4) % 4);
+        var base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+        var rawData = window.atob(base64);
+        var output = new Uint8Array(rawData.length);
+        for (var i = 0; i < rawData.length; ++i) {
+            output[i] = rawData.charCodeAt(i);
+        }
+        return output;
+    }
+
+    function lockScreen(html) {
+        var screen = document.getElementById('notif-freeze-screen');
+        var container = document.getElementById('notif-freeze-content');
+        if (screen && container) {
+            container.innerHTML = html;
+            screen.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+            window.__mechanicSystemLocked = true;
+        }
+    }
+
+    function unlockScreen() {
+        window.__mechanicSystemLocked = false;
+        var screen = document.getElementById('notif-freeze-screen');
+        if (screen) {
+            screen.style.transition = 'opacity 0.3s ease';
+            screen.style.opacity = '0';
+            setTimeout(function() {
+                screen.style.display = 'none';
+                screen.style.opacity = '1';
+                document.body.style.overflow = '';
+            }, 300);
+        }
+        var btn = document.getElementById('btnNotifStatus');
+        if (btn) {
+            btn.className = "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 " +
+                            "px-4 py-2 sm:px-5 sm:py-2.5 rounded-lg text-xs sm:text-sm " +
+                            "font-bold transition-colors flex items-center justify-center " +
+                            "gap-2 border border-emerald-300 shadow-xs w-full sm:w-auto cursor-pointer";
+            btn.innerHTML = '<i class="fas fa-check-circle text-emerald-600"></i> Notifikasi Aktif';
+        }
+        if (typeof updateNotificationButtonState === 'function') {
+            updateNotificationButtonState();
+        }
+    }
+
+    function renderDefaultPrompt() {
+        var html = '<div style="width:64px; height:64px; border-radius:50%; background:rgba(245,158,11,0.15);' +
+                   ' border:2px solid rgba(245,158,11,0.4); display:flex; align-items:center; justify-content:center;' +
+                   ' margin:0 auto 16px auto; color:#fbbf24; font-size:28px;">' +
+                   '<i class="fas fa-bell"></i></div>' +
+                   '<span style="display:inline-block; font-size:10px; font-weight:800; letter-spacing:0.05em;' +
+                   ' color:#f59e0b; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3);' +
+                   ' padding:4px 12px; border-radius:9999px; text-transform:uppercase; margin-bottom:8px;">' +
+                   'SISTEM TERKUNCI &bull; WAJIB AKTIF</span>' +
+                   '<h3 style="font-size:18px; font-weight:800; margin:0 0 8px 0; color:#ffffff;">' +
+                   'Aktifkan Notifikasi Teknisi</h3>' +
+                   '<p style="font-size:12px; line-height:1.6; color:#94a3b8; margin:0 0 16px 0;">' +
+                   'Sistem Maintenance <b>TIDAK DAPAT DIGUNAKAN</b> sebelum notifikasi diizinkan. ' +
+                   'Notifikasi wajib aktif agar panggilan darurat breakdown mesin berdering & bergetar langsung di HP Anda.' +
+                   '</p>' +
+                   '<div style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25);' +
+                   ' border-radius:12px; padding:10px 12px; margin-bottom:16px; font-size:11px; color:#fca5a5; font-weight:600;">' +
+                   '<i class="fas fa-lock" style="margin-right:6px;"></i> Layar dibekukan sampai Anda menekan tombol di bawah.' +
+                   '</div>' +
+                   '<button id="btnNotifActivateNow" style="width:100%; padding:14px 20px; border-radius:12px;' +
+                   ' background:linear-gradient(135deg, #10b981, #059669); color:#ffffff; font-weight:800;' +
+                   ' font-size:14px; border:none; cursor:pointer; box-shadow:0 10px 25px -5px rgba(16,185,129,0.5);' +
+                   ' display:flex; align-items:center; justify-content:center; gap:8px;">' +
+                   '<i class="fas fa-bell"></i> AKTIFKAN NOTIFIKASI SEKARANG</button>' +
+                   '<p style="font-size:11px; color:#64748b; margin:10px 0 0 0;">' +
+                   'Tekan tombol di atas, lalu pilih <b>"Izinkan" (Allow)</b> pada kotak dialog browser.' +
+                   '</p>';
+        lockScreen(html);
+
+        var btn = document.getElementById('btnNotifActivateNow');
+        if (btn) {
+            btn.onclick = function() {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menghubungkan Perangkat...';
+                startWebPushActivation();
+            };
+        }
+    }
+
+    function renderDeniedPrompt() {
+        var html = '<div style="width:64px; height:64px; border-radius:50%; background:rgba(239,68,68,0.15);' +
+                   ' border:2px solid rgba(239,68,68,0.4); display:flex; align-items:center; justify-content:center;' +
+                   ' margin:0 auto 16px auto; color:#f87171; font-size:28px;">' +
+                   '<i class="fas fa-ban"></i></div>' +
+                   '<span style="display:inline-block; font-size:10px; font-weight:800; letter-spacing:0.05em;' +
+                   ' color:#ef4444; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3);' +
+                   ' padding:4px 12px; border-radius:9999px; text-transform:uppercase; margin-bottom:8px;">' +
+                   'IZIN DIBLOKIR BROWSER</span>' +
+                   '<h3 style="font-size:18px; font-weight:800; margin:0 0 8px 0; color:#ffffff;">' +
+                   'Buka Blokir Notifikasi</h3>' +
+                   '<p style="font-size:12px; line-height:1.6; color:#cbd5e1; margin:0 0 14px 0;">' +
+                   'Notifikasi browser Anda dalam status <b>DIBLOKIR</b>. ' +
+                   'Sistem tetap terkunci sampai Anda membuka izin di browser:' +
+                   '</p>' +
+                   '<div style="text-align:left; background:rgba(15,23,42,0.6); border:1px solid #334155;' +
+                   ' border-radius:12px; padding:12px 14px; margin-bottom:16px; font-size:11.5px; color:#e2e8f0; line-height:1.6;">' +
+                   '<p style="margin:0 0 6px 0; font-weight:800; color:#38bdf8;">' +
+                   '<i class="fas fa-info-circle" style="margin-right:4px;"></i> 3 Langkah Membuka Blokir:</p>' +
+                   '<div style="margin-bottom:6px;">1. Ketuk ikon <b>Gembok / Setelan Situs</b> ' +
+                   '(<i class="fas fa-sliders" style="color:#38bdf8;"></i>) di sebelah kiri alamat web atas.</div>' +
+                   '<div style="margin-bottom:6px;">2. Ketuk <b>Izin (Permissions)</b> &rarr; <b>Notifikasi</b>.</div>' +
+                   '<div>3. Ubah dari Blokir menjadi <b>"Izinkan" (Allow)</b>.</div>' +
+                   '</div>' +
+                   '<button id="btnNotifRecheckNow" style="width:100%; padding:14px 20px; border-radius:12px;' +
+                   ' background:linear-gradient(135deg, #0284c7, #0369a1); color:#ffffff; font-weight:800;' +
+                   ' font-size:14px; border:none; cursor:pointer; box-shadow:0 10px 25px -5px rgba(2,132,199,0.5);' +
+                   ' display:flex; align-items:center; justify-content:center; gap:8px;">' +
+                   '<i class="fas fa-sync-alt"></i> SAYA SUDAH IZINKAN, CEK SEKARANG</button>';
+        lockScreen(html);
+
+        var btn = document.getElementById('btnNotifRecheckNow');
+        if (btn) {
+            btn.onclick = function() {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memeriksa Izin Browser...';
+                if (Notification.permission === 'granted') {
+                    startWebPushActivation();
+                } else {
+                    setTimeout(function() {
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="fas fa-sync-alt"></i> SAYA SUDAH IZINKAN, CEK SEKARANG';
+                        alert('Izin notifikasi masih dalam status Blokir. Harap ubah ke "Izinkan" pada setelan browser Anda terlebih dahulu.');
+                    }, 500);
+                }
+            };
+        }
+    }
+
+    function renderIosPrompt() {
+        var html = '<div style="width:64px; height:64px; border-radius:50%; background:rgba(255,255,255,0.1);' +
+                   ' border:2px solid rgba(255,255,255,0.25); display:flex; align-items:center; justify-content:center;' +
+                   ' margin:0 auto 16px auto; color:#ffffff; font-size:28px;">' +
+                   '<i class="fab fa-apple"></i></div>' +
+                   '<span style="display:inline-block; font-size:10px; font-weight:800; letter-spacing:0.05em;' +
+                   ' color:#38bdf8; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3);' +
+                   ' padding:4px 12px; border-radius:9999px; text-transform:uppercase; margin-bottom:8px;">' +
+                   'KHUSUS IPHONE (iOS)</span>' +
+                   '<h3 style="font-size:18px; font-weight:800; margin:0 0 8px 0; color:#ffffff;">' +
+                   'Pasang ke Layar Utama</h3>' +
+                   '<p style="font-size:12px; line-height:1.6; color:#cbd5e1; margin:0 0 14px 0;">' +
+                   'Aturan resmi Apple mewajibkan aplikasi di-install ke Layar Utama iPhone ' +
+                   'agar notifikasi & nada dering darurat dapat aktif:' +
+                   '</p>' +
+                   '<div style="text-align:left; background:rgba(15,23,42,0.6); border:1px solid #334155;' +
+                   ' border-radius:12px; padding:12px 14px; margin-bottom:16px; font-size:11.5px; color:#e2e8f0; line-height:1.6;">' +
+                   '<div style="margin-bottom:6px;">1. Ketuk tombol <b>Bagikan (Share)</b> ' +
+                   '<i class="fas fa-arrow-up-from-bracket" style="color:#38bdf8;"></i> di bar bawah Safari.</div>' +
+                   '<div style="margin-bottom:6px;">2. Pilih menu <b>"Tambahkan ke Layar Utama" (Add to Home Screen)</b>.</div>' +
+                   '<div style="margin-bottom:6px;">3. Ketuk <b>"Tambah" (Add)</b> di kanan atas.</div>' +
+                   '<div>4. <b>Buka aplikasi dari ikon Layar Utama iPhone</b> Anda.</div>' +
+                   '</div>' +
+                   '<button onclick="location.reload()" style="width:100%; padding:14px 20px; border-radius:12px;' +
+                   ' background:linear-gradient(135deg, #10b981, #059669); color:#ffffff; font-weight:800;' +
+                   ' font-size:14px; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;">' +
+                   '<i class="fas fa-check-circle"></i> SAYA SUDAH PASANG, REFRESH</button>';
+        lockScreen(html);
+    }
+
+    function renderDeviceSwitchPrompt() {
+        var html = '<div style="width:64px; height:64px; border-radius:50%; background:rgba(59,130,246,0.15);' +
+                   ' border:2px solid rgba(59,130,246,0.4); display:flex; align-items:center; justify-content:center;' +
+                   ' margin:0 auto 16px auto; color:#60a5fa; font-size:26px;">' +
+                   '<i class="fas fa-mobile-alt"></i></div>' +
+                   '<span style="display:inline-block; font-size:10px; font-weight:800; letter-spacing:0.05em;' +
+                   ' color:#38bdf8; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3);' +
+                   ' padding:4px 12px; border-radius:9999px; text-transform:uppercase; margin-bottom:8px;">' +
+                   'PINDAH PERANGKAT &bull; KONFIRMASI WAJIB</span>' +
+                   '<h3 style="font-size:18px; font-weight:800; margin:0 0 8px 0; color:#ffffff;">' +
+                   'Hubungkan Notifikasi ke HP Ini</h3>' +
+                   '<p style="font-size:12px; line-height:1.6; color:#cbd5e1; margin:0 0 16px 0;">' +
+                   'Notifikasi panggilan darurat breakdown mesin akun Anda saat ini ' +
+                   '<b>belum terikat di HP ini</b> (masih terikat di HP lama atau belum tersimpan di SAP). ' +
+                   'Klik tombol di bawah untuk mengalihkan ke HP ini.' +
+                   '</p>' +
+                   '<button id="btnNotifBindNow" style="width:100%; padding:14px 20px; border-radius:12px;' +
+                   ' background:linear-gradient(135deg, #2563eb, #1d4ed8); color:#ffffff; font-weight:800;' +
+                   ' font-size:14px; border:none; cursor:pointer; box-shadow:0 10px 25px -5px rgba(37,99,235,0.5);' +
+                   ' display:flex; align-items:center; justify-content:center; gap:8px;">' +
+                   '<i class="fas fa-link"></i> HUBUNGKAN & AKTIFKAN DI HP INI</button>';
+        lockScreen(html);
+
+        var btn = document.getElementById('btnNotifBindNow');
+        if (btn) {
+            btn.onclick = function() {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mengikat HP ke Server SAP...';
+                startWebPushActivation();
+            };
+        }
+    }
+
+    function renderSuccess() {
+        var html = '<div style="width:64px; height:64px; border-radius:50%; background:rgba(16,185,129,0.15);' +
+                   ' border:2px solid rgba(16,185,129,0.4); display:flex; align-items:center; justify-content:center;' +
+                   ' margin:0 auto 16px auto; color:#34d399; font-size:28px;">' +
+                   '<i class="fas fa-check-circle"></i></div>' +
+                   '<h3 style="font-size:18px; font-weight:800; margin:0 0 8px 0; color:#ffffff;">' +
+                   'Notifikasi Berhasil Aktif!</h3>' +
+                   '<p style="font-size:12px; line-height:1.6; color:#94a3b8; margin:0;">' +
+                   'HP Anda sudah terhubung. Panggilan darurat breakdown mesin akan otomatis berdering. ' +
+                   'Membuka kunci sistem...' +
+                   '</p>';
+        var container = document.getElementById('notif-freeze-content');
+        if (container) container.innerHTML = html;
+
+        window.__mechanicSystemLocked = false;
+        var btn = document.getElementById('btnNotifStatus');
+        if (btn) {
+            btn.className = "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 " +
+                            "px-4 py-2 sm:px-5 sm:py-2.5 rounded-lg text-xs sm:text-sm " +
+                            "font-bold transition-colors flex items-center justify-center " +
+                            "gap-2 border border-emerald-300 shadow-xs w-full sm:w-auto cursor-pointer";
+            btn.innerHTML = '<i class="fas fa-check-circle text-emerald-600"></i> Notifikasi Aktif';
+        }
+
+        setTimeout(unlockScreen, 700);
+    }
+
+    async function startWebPushActivation() {
+        try {
+            var permission = await Notification.requestPermission();
+            if (permission !== 'granted') {
+                renderDeniedPrompt();
+                return;
+            }
+
+            var register = await navigator.serviceWorker.register('sw.js?v=20260910v4', { updateViaCache: 'none' });
+            await register.update();
+            var subscription = await register.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: b64ToUint8(VAPID_KEY)
+            });
+
+            var formData = new URLSearchParams();
+            formData.append('endpoint', subscription.endpoint);
+            formData.append('p256dh', btoa(String.fromCharCode.apply(null, new Uint8Array(subscription.getKey('p256dh')))));
+            formData.append('auth', btoa(String.fromCharCode.apply(null, new Uint8Array(subscription.getKey('auth')))));
+
+            await fetch('api_save_sub.htm', {
+                method: 'POST',
+                body: formData
+            });
+
+            SAP_SUB_ENDPOINT = subscription.endpoint;
+            try {
+                localStorage.setItem('active_bound_nik', CURRENT_USER_NIK);
+                sessionStorage.setItem('synced_push_endpoint', subscription.endpoint);
+                if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+            } catch(e) {}
+
+            renderSuccess();
+        } catch (err) {
+            console.error('Push activation failed:', err);
+            if (Notification.permission === 'denied') {
+                renderDeniedPrompt();
+            } else {
+                renderDefaultPrompt();
+            }
+        }
+    }
+
+    async function evaluateMechanicNotifGuardian() {
+        var isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        var isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+                           window.navigator.standalone === true;
+
+        if (isIos && !isStandalone) {
+            renderIosPrompt();
+            return;
+        }
+
+        if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+            return;
+        }
+
+        if (Notification.permission === 'denied') {
+            renderDeniedPrompt();
+            return;
+        }
+
+        if (Notification.permission === 'default') {
+            renderDefaultPrompt();
+            return;
+        }
+
+        if (Notification.permission === 'granted') {
+            var activeBoundNik = '';
+            try { activeBoundNik = localStorage.getItem('active_bound_nik'); } catch(e){}
+
+            var reg = null;
+            var sub = null;
+            try {
+                reg = await navigator.serviceWorker.getRegistration();
+                sub = reg ? await reg.pushManager.getSubscription() : null;
+            } catch(e) {}
+
+            var isBoundToSap = (sub && SAP_SUB_ENDPOINT && sub.endpoint === SAP_SUB_ENDPOINT);
+            var isBoundToNik = (CURRENT_USER_NIK && activeBoundNik === CURRENT_USER_NIK);
+
+            if (!isBoundToSap || !isBoundToNik) {
+                renderDeviceSwitchPrompt();
+                return;
+            }
+
+            unlockScreen();
+        }
+    }
+
+    window.addEventListener('DOMContentLoaded', evaluateMechanicNotifGuardian);
+    window.addEventListener('pageshow', evaluateMechanicNotifGuardian);
+})();
+</script>
+<% ENDIF. %>

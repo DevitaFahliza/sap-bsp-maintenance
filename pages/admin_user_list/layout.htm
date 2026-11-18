@@ -106,6 +106,7 @@
                         <option value="MEKANIK">Technician</option> <option value="PURCHASING">Purchasing</option>
                         <option value="REQUESTER">Requester</option>
                         <option value="VIEWER">Viewer</option>
+                        <option value="KORLINE">Korline</option>
                     </select>
 
                     <div class="relative w-full sm:w-64">
@@ -150,6 +151,8 @@ NIK / Name...">
                                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold bg-purple-50 text-purple-600 border border-purple-200"><i class="fas fa-shopping-cart"></i> Purchasing</span>
                                     <% ELSEIF gs_user-user_role = 'VIEWER' OR gs_user-user_role = 'Viewer'. %>
                                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold bg-slate-100 text-slate-600 border border-slate-300"><i class="fas fa-eye"></i> Viewer</span>
+                                    <% ELSEIF gs_user-user_role = 'KORLINE' OR gs_user-user_role = 'Korline'. %>
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200"><i class="fas fa-user-tie"></i> Korline</span>
                                     <% ELSE. %>
                                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold bg-emerald-50 text-emerald-600 border border-emerald-200"><i class="fas fa-user-circle"></i> Requester</span>
                                     <% ENDIF. %>
@@ -219,6 +222,7 @@ transition-all disabled:opacity-50 disabled:cursor-not-allowed">
                     if(role.includes('PURCHASING')) normalizedRole = 'PURCHASING';
                     if(role.includes('REQUESTER')) normalizedRole = 'REQUESTER';
                     if(role.includes('VIEWER')) normalizedRole = 'VIEWER';
+                    if(role.includes('KORLINE')) normalizedRole = 'KORLINE';
 
                     const matchRole = selectedRole === 'ALL' || normalizedRole === selectedRole;
                     return matchSearch && matchRole;

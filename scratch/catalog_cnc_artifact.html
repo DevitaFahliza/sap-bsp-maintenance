@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Catalog Breakdown — CNC Center</title>
+<style>
+  :root{
+    --graphite:#1b2027;
+    --graphite-2:#242b34;
+    --paper:#eef1f4;
+    --card:#ffffff;
+    --steel:#c6cdd6;
+    --steel-soft:#e3e8ee;
+    --ink:#1b2027;
+    --ink-soft:#5a636e;
+    --amber:#e07b00;          /* signal / breakdown */
+    --walnut:#6b4f34;         /* wood furniture tie */
+    /* catalog type accents */
+    --t5:#2f6f9e;   /* Bagian Objek  */
+    --tD:#c8410c;   /* Kerusakan     */
+    --t2:#6b4fb0;   /* Penyebab      */
+    --tA:#2f8f5b;   /* Aktivitas     */
+    --mono:"SFMono-Regular",ui-monospace,"Roboto Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);
+    font-family:var(--sans);line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- header ---------- */
+  header{
+    background:var(--graphite);color:#fff;
+    padding:26px 20px 22px;
+    border-bottom:4px solid var(--amber);
+  }
+  .head-wrap{max-width:1080px;margin:0 auto}
+  .kicker{
+    font-family:var(--mono);font-size:12px;letter-spacing:.06em;
+    color:#9aa6b3;margin:0 0 6px;
+  }
+  h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}
+  .sub{margin:8px 0 0;color:#c3ccd6;font-size:14px;max-width:60ch}
+  .meta{
+    display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;
+  }
+  .chip{
+    font-family:var(--mono);font-size:12px;
+    background:var(--graphite-2);border:1px solid #333c47;
+    color:#d6dde5;padding:4px 10px;border-radius:4px;
+  }
+  .chip b{color:#fff}
+
+  /* ---------- toolbar ---------- */
+  .toolbar{
+    position:sticky;top:0;z-index:20;
+    background:rgba(238,241,244,.92);backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--steel);
+    padding:12px 20px;
+  }
+  .toolbar-wrap{max-width:1080px;margin:0 auto;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .search{
+    flex:1;min-width:200px;display:flex;align-items:center;gap:8px;
+    background:#fff;border:1px solid var(--steel);border-radius:6px;padding:8px 12px;
+  }
+  .search input{border:0;outline:0;font-size:15px;width:100%;background:transparent;font-family:var(--sans)}
+  .search svg{flex:0 0 auto;color:var(--ink-soft)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{
+    font-family:var(--mono);font-size:13px;cursor:pointer;
+    border:1px solid var(--steel);background:#fff;color:var(--ink-soft);
+    padding:7px 12px;border-radius:6px;user-select:none;
+    transition:background .12s,color .12s,border-color .12s;
+  }
+  .tab:hover{border-color:var(--ink-soft)}
+  .tab[data-active="true"]{background:var(--graphite);color:#fff;border-color:var(--graphite)}
+  .tab .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:middle}
+
+  /* ---------- layout ---------- */
+  main{max-width:1080px;margin:0 auto;padding:22px 20px 60px}
+  .type-block{margin-bottom:34px;scroll-margin-top:80px}
+  .type-head{
+    display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;
+    padding-bottom:10px;margin-bottom:16px;
+    border-bottom:2px solid var(--type-color,#999);
+  }
+  .type-tag{
+    font-family:var(--mono);font-weight:700;font-size:13px;color:#fff;
+    background:var(--type-color,#999);padding:3px 9px;border-radius:4px;
+  }
+  .type-name{font-size:19px;font-weight:700;margin:0}
+  .type-en{font-size:13px;color:var(--ink-soft);font-family:var(--mono)}
+  .type-count{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--ink-soft)}
+
+  .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+  .group{
+    background:var(--card);border:1px solid var(--steel-soft);border-radius:8px;
+    overflow:hidden;border-left:3px solid var(--type-color,#999);
+  }
+  .group-head{
+    display:flex;align-items:center;gap:10px;
+    padding:11px 14px;background:#f7f9fb;border-bottom:1px solid var(--steel-soft);
+  }
+  .group-code{
+    font-family:var(--mono);font-size:12px;font-weight:700;
+    background:#eef2f6;border:1px solid var(--steel-soft);
+    padding:2px 7px;border-radius:4px;color:var(--ink);
+  }
+  .group-label{font-weight:600;font-size:14px}
+  .rows{list-style:none;margin:0;padding:4px 0}
+  .row{
+    display:flex;gap:12px;align-items:baseline;
+    padding:6px 14px;cursor:pointer;transition:background .1s;
+  }
+  .row:hover{background:#f3f7fb}
+  .row .c{
+    font-family:var(--mono);font-size:12.5px;color:var(--type-color,#333);
+    font-weight:600;flex:0 0 auto;min-width:74px;
+  }
+  .row .d{font-size:13.5px;color:var(--ink)}
+  .row.copied .d::after{content:" ✓ disalin";color:var(--tA);font-size:11px}
+
+  .empty{
+    text-align:center;color:var(--ink-soft);padding:40px 0;font-size:15px;
+    display:none;
+  }
+
+  /* ---------- SAP note ---------- */
+  .note{
+    background:#fff;border:1px solid var(--steel-soft);border-radius:8px;
+    padding:18px 20px;margin-top:10px;
+  }
+  .note h3{margin:0 0 10px;font-size:15px}
+  .note h3 .badge{
+    font-family:var(--mono);font-size:11px;background:var(--walnut);color:#fff;
+    padding:2px 7px;border-radius:4px;margin-right:8px;vertical-align:middle;
+  }
+  .note p{margin:0 0 10px;font-size:13.5px;color:#3a424c}
+  .path{
+    font-family:var(--mono);font-size:12.5px;background:#f3f5f8;
+    border:1px solid var(--steel-soft);border-radius:5px;padding:9px 11px;
+    color:#33404b;overflow-x:auto;white-space:nowrap;
+  }
+  .note ol{margin:10px 0 0;padding-left:20px;font-size:13.5px;color:#3a424c}
+  .note ol li{margin-bottom:5px}
+  code{font-family:var(--mono);background:#eef2f6;padding:1px 5px;border-radius:3px;font-size:.9em}
+
+  footer{max-width:1080px;margin:0 auto;padding:0 20px 50px;color:var(--ink-soft);font-size:12px}
+
+  @media (max-width:520px){
+    h1{font-size:22px}
+    .groups{grid-template-columns:1fr}
+    .type-count{width:100%;margin:4px 0 0;order:5}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-wrap">
+    <p class="kicker">SAP S/4HANA PM 1809 · Notification M2 · Breakdown MSAUS</p>
+    <h1>Catalog Breakdown — CNC Center</h1>
+    <p class="sub">Katalog standar coding kerusakan untuk 48 work center CNC (wood furniture). Dipakai teknisi saat mengisi notification breakdown, dan bisa di-map ke cause group di Maintenance Suite.</p>
+    <div class="meta">
+      <span class="chip"><b>48</b> WC CNC</span>
+      <span class="chip"><b>10</b> section</span>
+      <span class="chip">4 tipe katalog</span>
+      <span class="chip" id="totalChip">— codes</span>
+    </div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="toolbar-wrap">
+    <div class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+      <input id="q" type="text" placeholder="Cari code atau deskripsi… (mis. spindle, vacuum, servo, overload)">
+    </div>
+    <div class="tabs" id="tabs">
+      <span class="tab" data-target="all" data-active="true">Semua</span>
+      <span class="tab" data-target="t5"><span class="dot" style="background:var(--t5)"></span>Bagian Objek</span>
+      <span class="tab" data-target="tD"><span class="dot" style="background:var(--tD)"></span>Kerusakan</span>
+      <span class="tab" data-target="t2"><span class="dot" style="background:var(--t2)"></span>Penyebab</span>
+      <span class="tab" data-target="tA"><span class="dot" style="background:var(--tA)"></span>Aktivitas</span>
+    </div>
+  </div>
+</div>
+
+<main id="main"></main>
+
+<p class="empty" id="empty">Tidak ada code yang cocok dengan pencarian.</p>
+
+<footer>
+  <p>Tip: klik baris code untuk menyalin (mis. <code>SPDL-02</code>) ke clipboard. Deskripsi teknis sengaja dibiarkan dalam bahasa Inggris agar konsisten dengan istilah SAP/maintenance.</p>
+</footer>
+
+<script>
+const CATALOG = {
+  t5:{ type:"5", name:"Bagian Objek", en:"Object Part", color:"var(--t5)", groups:[
+    {code:"CNC-SPDL", label:"Spindle", codes:[
+      ["SPDL-01","Spindle motor"],["SPDL-02","Spindle bearing"],["SPDL-03","Collet / tool holder (HSK/ISO)"],
+      ["SPDL-04","Drawbar / clamping unit"],["SPDL-05","Spindle cooling / fan"],["SPDL-06","Spindle encoder"]]},
+    {code:"CNC-ATC", label:"Automatic Tool Changer", codes:[
+      ["ATC-01","Tool magazine / carousel"],["ATC-02","Gripper arm"],["ATC-03","Tool clamp cylinder"],
+      ["ATC-04","Tool sensor / proximity switch"],["ATC-05","Magazine drive motor"]]},
+    {code:"CNC-AXIS", label:"Axis / Motion (X-Y-Z)", codes:[
+      ["AXIS-01","Servo motor X/Y/Z"],["AXIS-02","Ball screw"],["AXIS-03","Linear guide / rail"],
+      ["AXIS-04","Rack & pinion"],["AXIS-05","Coupling"],["AXIS-06","Encoder / linear scale"],["AXIS-07","Limit / home switch"]]},
+    {code:"CNC-VAC", label:"Vacuum System", codes:[
+      ["VAC-01","Vacuum pump"],["VAC-02","Vacuum valve / manifold"],["VAC-03","Vacuum table / pods"],
+      ["VAC-04","Seal / gasket"],["VAC-05","Vacuum sensor / gauge"]]},
+    {code:"CNC-PNEU", label:"Pneumatic", codes:[
+      ["PNEU-01","Air supply line"],["PNEU-02","FRL unit (filter/regulator/lubricator)"],["PNEU-03","Solenoid valve"],
+      ["PNEU-04","Pneumatic cylinder"],["PNEU-05","Air hose / fitting"],["PNEU-06","Pressure switch"]]},
+    {code:"CNC-ELEC", label:"Electrical / Power", codes:[
+      ["ELEC-01","Main supply / MCB"],["ELEC-02","Servo drive / amplifier"],["ELEC-03","VFD / inverter"],
+      ["ELEC-04","Contactor / relay"],["ELEC-05","Wiring / terminal"],["ELEC-06","PSU 24V / transformer"],["ELEC-07","Panel cooling fan"]]},
+    {code:"CNC-CTRL", label:"Controller / Software", codes:[
+      ["CTRL-01","CNC controller (NC unit)"],["CTRL-02","HMI / operator panel"],["CTRL-03","PLC"],
+      ["CTRL-04","I/O module"],["CTRL-05","Network / fieldbus"],["CTRL-06","NC program / parameter"]]},
+    {code:"CNC-LUBE", label:"Lubrication", codes:[
+      ["LUBE-01","Central lubrication pump"],["LUBE-02","Metering / distributor"],["LUBE-03","Lube line / nozzle"],["LUBE-04","Level sensor"]]},
+    {code:"CNC-DUST", label:"Dust Extraction", codes:[
+      ["DUST-01","Extraction fan / blower"],["DUST-02","Hood / duct"],["DUST-03","Filter / bag"],["DUST-04","Damper / gate"]]},
+    {code:"CNC-SAFE", label:"Safety", codes:[
+      ["SAFE-01","E-stop circuit"],["SAFE-02","Door / interlock"],["SAFE-03","Light curtain"],["SAFE-04","Safety relay"]]},
+  ]},
+
+  tD:{ type:"D", name:"Kerusakan / Problem", en:"Damage", color:"var(--tD)", groups:[
+    {code:"DMG-MECH", label:"Mechanical", codes:[
+      ["MECH-01","Abnormal noise / vibration"],["MECH-02","Wear / worn component"],["MECH-03","Breakage / crack"],
+      ["MECH-04","Loose / misalignment"],["MECH-05","Jam / stuck"],["MECH-06","Excessive backlash / play"]]},
+    {code:"DMG-ELEC", label:"Electrical", codes:[
+      ["DELE-01","No power / dead"],["DELE-02","Short circuit / trip"],["DELE-03","Overheat"],
+      ["DELE-04","Signal loss / intermittent"],["DELE-05","Fuse / MCB blown"]]},
+    {code:"DMG-CTRL", label:"Control / Software", codes:[
+      ["DCTL-01","Alarm / fault code"],["DCTL-02","Servo error / overload"],["DCTL-03","Communication error"],
+      ["DCTL-04","Following / position error"],["DCTL-05","HMI freeze / no display"],["DCTL-06","Program error"]]},
+    {code:"DMG-PNV", label:"Pneumatic / Vacuum", codes:[
+      ["DPNV-01","Air / vacuum leak"],["DPNV-02","Low pressure / vacuum"],["DPNV-03","Valve not actuating"],["DPNV-04","Cylinder not moving"]]},
+    {code:"DMG-PROC", label:"Process / Quality", codes:[
+      ["DPRC-01","Poor cut quality / burn mark"],["DPRC-02","Dimension out of tolerance"],
+      ["DPRC-03","Tool breakage"],["DPRC-04","Workpiece slip (vacuum loss)"]]},
+    {code:"DMG-FLD", label:"Fluid / Lube", codes:[
+      ["DFLD-01","Lube starvation / low level"],["DFLD-02","Oil leak"],["DFLD-03","Cooling failure / overheat"]]},
+  ]},
+
+  t2:{ type:"2", name:"Penyebab", en:"Cause", color:"var(--t2)", groups:[
+    {code:"CAU-WEAR", label:"Wear & Tear", codes:[
+      ["WEAR-01","Normal wear / end of life"],["WEAR-02","Bearing worn"],["WEAR-03","Seal deterioration"],["WEAR-04","Consumable / tool worn"]]},
+    {code:"CAU-MAINT", label:"Maintenance Related", codes:[
+      ["MNT-01","Missed / overdue PM"],["MNT-02","Improper lubrication"],["MNT-03","Improper install / repair"],["MNT-04","Not retorqued / loose"]]},
+    {code:"CAU-OPER", label:"Operation Related", codes:[
+      ["OPR-01","Operator error / misuse"],["OPR-02","Overload / wrong feed-speed"],["OPR-03","Crash / collision"],["OPR-04","Wrong setup / fixture"]]},
+    {code:"CAU-ENV", label:"Environmental", codes:[
+      ["ENV-01","Dust contamination"],["ENV-02","Humidity / temperature"],["ENV-03","Power surge / fluctuation"],["ENV-04","Air contamination (water/oil)"]]},
+    {code:"CAU-MATL", label:"Material / Spare Part", codes:[
+      ["MTL-01","Defective spare part"],["MTL-02","Wrong spare part"],["MTL-03","Workpiece material defect"]]},
+    {code:"CAU-UNK", label:"Undetermined", codes:[
+      ["UNK-01","Unknown / under investigation"],["UNK-02","No fault found"]]},
+  ]},
+
+  tA:{ type:"A", name:"Aktivitas", en:"Activity", color:"var(--tA)", groups:[
+    {code:"ACT-REP", label:"Repair Action", codes:[
+      ["ACT-01","Replace component"],["ACT-02","Repair / rework"],["ACT-03","Adjust / align"],["ACT-04","Clean"],
+      ["ACT-05","Lubricate"],["ACT-06","Tighten / retorque"],["ACT-07","Reset / reboot"],
+      ["ACT-08","Reprogram / set parameter"],["ACT-09","Inspect only"]]},
+  ]},
+};
+
+const main = document.getElementById('main');
+let total = 0;
+
+function render(){
+  main.innerHTML = "";
+  Object.entries(CATALOG).forEach(([key,cat])=>{
+    let codeCount = cat.groups.reduce((s,g)=>s+g.codes.length,0);
+    total += codeCount;
+    const block = document.createElement('section');
+    block.className='type-block';
+    block.id=key;
+    block.style.setProperty('--type-color',cat.color);
+    block.innerHTML = `
+      <div class="type-head">
+        <span class="type-tag">TYPE ${cat.type}</span>
+        <h2 class="type-name">${cat.name}</h2>
+        <span class="type-en">${cat.en}</span>
+        <span class="type-count">${cat.groups.length} code group · ${codeCount} code</span>
+      </div>
+      <div class="groups">
+        ${cat.groups.map(g=>`
+          <div class="group" data-group>
+            <div class="group-head">
+              <span class="group-code">${g.code}</span>
+              <span class="group-label">${g.label}</span>
+            </div>
+            <ul class="rows">
+              ${g.codes.map(([c,d])=>`
+                <li class="row" data-code="${c}" data-search="${(c+' '+d).toLowerCase()}">
+                  <span class="c">${c}</span><span class="d">${d}</span>
+                </li>`).join('')}
+            </ul>
+          </div>`).join('')}
+      </div>`;
+    main.appendChild(block);
+  });
+
+  // SAP note appended at end
+  const note = document.createElement('div');
+  note.className='note';
+  note.innerHTML = `
+    <h3><span class="badge">SETUP SAP</span>Cara pasang katalog ini di S/4HANA 1809</h3>
+    <p>Code group + code di atas dimasukkan sebagai <b>catalog</b>, lalu di-bundle jadi <b>Catalog Profile</b> yang di-assign ke notification type <code>M2</code>. IMG/SPRO tetap lewat classic GUI (Fiori tidak menggantikan konfigurasi ini di 1809).</p>
+    <div class="path">SPRO → Plant Maintenance and Customer Service → Maintenance and Service Processing → Maintenance and Service Notifications → Notification Creation → Notification Content → Maintain Catalogs / Define Catalog Profile</div>
+    <ol>
+      <li>Buat / edit code group per tipe katalog lewat <code>QS41</code> (Edit Catalog): tipe <code>5</code>, <code>D</code>, <code>2</code>, <code>A</code>.</li>
+      <li>Masukkan code group (mis. <code>CNC-SPDL</code>) dan code-nya (<code>SPDL-01</code> dst) sesuai tabel di atas.</li>
+      <li>Rangkai semua code group ke satu <b>Catalog Profile</b>, mis. <code>CNC_BRKDWN</code>.</li>
+      <li>Assign catalog profile <code>CNC_BRKDWN</code> ke notification type <code>M2</code> pada konfigurasi notification type.</li>
+      <li>Untuk breakdown, pastikan flag <code>MSAUS</code> aktif agar terhitung di MTTR/MTBF & Availability.</li>
+    </ol>
+    <p style="margin-top:12px"><b>Map ke Maintenance Suite:</b> pakai <b>Type 2 (Penyebab)</b> — <code>CAU-*</code> — sebagai cause group untuk Pareto "Downtime per WC". <b>Type 5 (Bagian Objek)</b> berguna untuk analisa Repeat Failure per subsistem. <b>Response Time</b> tetap dari two-step flow (report → mulai perbaikan → close), bukan dari katalog.</p>`;
+  main.appendChild(note);
+
+  document.getElementById('totalChip').innerHTML = `<b>${total}</b> codes`;
+  attachCopy();
+}
+
+function attachCopy(){
+  document.querySelectorAll('.row').forEach(row=>{
+    row.addEventListener('click',()=>{
+      const code=row.dataset.code;
+      navigator.clipboard?.writeText(code).catch(()=>{});
+      document.querySelectorAll('.row.copied').forEach(r=>r.classList.remove('copied'));
+      row.classList.add('copied');
+      setTimeout(()=>row.classList.remove('copied'),1200);
+    });
+  });
+}
+
+/* filter */
+const q=document.getElementById('q');
+const empty=document.getElementById('empty');
+function applyFilter(){
+  const term=q.value.trim().toLowerCase();
+  const activeTab=document.querySelector('.tab[data-active="true"]').dataset.target;
+  let anyVisible=false;
+  document.querySelectorAll('.type-block').forEach(block=>{
+    const typeMatch = activeTab==='all' || activeTab===block.id;
+    let blockHas=false;
+    block.querySelectorAll('.group').forEach(group=>{
+      let groupHas=false;
+      group.querySelectorAll('.row').forEach(row=>{
+        const hit = typeMatch && (term==='' || row.dataset.search.includes(term));
+        row.style.display = hit?'flex':'none';
+        if(hit){groupHas=true;blockHas=true;anyVisible=true;}
+      });
+      group.style.display = groupHas?'':'none';
+    });
+    block.style.display = (typeMatch && blockHas)?'':'none';
+  });
+  empty.style.display = anyVisible?'none':'block';
+}
+q.addEventListener('input',applyFilter);
+
+/* tabs */
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.dataset.active='false');
+    tab.dataset.active='true';
+    applyFilter();
+    if(tab.dataset.target!=='all'){
+      document.getElementById(tab.dataset.target)?.scrollIntoView({behavior:'smooth',block:'start'});
+    }else{
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+  });
+});
+
+render();
+</script>
+</body>
+</html>

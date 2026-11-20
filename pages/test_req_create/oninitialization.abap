@@ -42,20 +42,20 @@ ENDIF.
 
 TYPES: BEGIN OF ty_iflot,
          tplnr TYPE tplnr,
-         pltxt TYPE pltxt,
        END OF ty_iflot.
 DATA: lt_iflot TYPE TABLE OF ty_iflot,
       ls_iflot TYPE ty_iflot.
 
-SELECT a~tplnr, b~pltxt
+SELECT tplnr
   INTO TABLE @lt_iflot
-  FROM iflot AS a
-  LEFT OUTER JOIN iflotx AS b
-    ON a~tplnr = b~tplnr
-   AND b~spras = @sy-langu
-  WHERE a~iwerk = @lv_active_plant.
+  FROM iflot
+  WHERE iwerk = @lv_active_plant
+  ORDER BY tplnr.
+
+SORT lt_iflot BY tplnr.
+DELETE ADJACENT DUPLICATES FROM lt_iflot COMPARING tplnr.
 
 CLEAR gv_floc_options.
 LOOP AT lt_iflot INTO ls_iflot.
-  gv_floc_options = gv_floc_options && |<option value="{ ls_iflot-tplnr }">{ ls_iflot-tplnr } - { ls_iflot-pltxt }</option>|.
+  gv_floc_options = gv_floc_options && |<option value="{ ls_iflot-tplnr }">{ ls_iflot-tplnr }</option>|.
 ENDLOOP.

@@ -1,0 +1,342 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detail Work Order - Requester</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = { theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <% IF gv_message IS NOT INITIAL. %>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                var msg = '<%= gv_message %>';
+                var isError = msg.includes("GAGAL");
+                Swal.fire({
+                    icon: isError ? 'error' : 'success', title: isError ? 'Oops..' : 'Mantap!', text: msg,
+                    confirmButtonColor: '#10b981', customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                });
+            });
+        </script>
+    <% ENDIF. %>
+
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <%
+          DATA: lv_invnr        TYPE equi-invnr,
+                lv_eqktx        TYPE eqkt-eqktx,
+                lv_mekanik_name TYPE string,
+                lv_equnr_sap    TYPE equnr.
+
+          CLEAR: lv_invnr, lv_eqktx, lv_mekanik_name.
+
+          IF gv_equnr IS NOT INITIAL.
+            lv_equnr_sap = gv_equnr.
+            CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT' EXPORTING input = lv_equnr_sap IMPORTING output = lv_equnr_sap.
+            SELECT SINGLE invnr FROM equi INTO lv_invnr WHERE equnr = lv_equnr_sap.
+            SELECT SINGLE eqktx FROM eqkt INTO lv_eqktx WHERE equnr = lv_equnr_sap AND spras = sy-langu.
+          ENDIF.
+
+          IF gv_pernr IS NOT INITIAL.
+            SELECT SINGLE nama_karyawan FROM zuser_maint INTO lv_mekanik_name WHERE nik = gv_pernr.
+          ENDIF.
+        %>
+
+        <div class="p-6 md:p-10 pb-24">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative max-w-5xl mx-auto">
+                <div class="h-1 w-full bg-brand-500"></div>
+
+                <div class="p-6 md:p-8">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-5 mb-6 flex-wrap gap-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-brand-50 border border-brand-100 text-brand-600 flex items-center justify-center">
+                                <i class="fas fa-eye text-xl"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-800 capitalize">Detail Work Order</h2>
+                                <p class="text-slate-500 text-sm mt-0.5">Rincian data Work Order terkait laporan Anda.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="bg-slate-100 text-slate-700 border border-slate-300 px-4 py-1.5 rounded-full text-sm font-bold tracking-wide">#<%= gv_aufnr %></span>
+                            <% IF gv_tplnr IS NOT INITIAL AND gv_equnr IS INITIAL. %>
+                                <span class="bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1">
+                                    <i class="fas fa-building text-[10px]"></i> Gedung
+                                </span>
+                            <% ELSE. %>
+                                <span class="bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1">
+                                    <i class="fas fa-industry text-[10px]"></i> Mesin
+                                </span>
+                            <% ENDIF. %>
+                        </div>
+                    </div>
+
+                    <form method="post" action="" onsubmit="return handleMainFormSubmit(event, this);">
+                        <input type="hidden" name="aufnr" value="<%= gv_aufnr %>">
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                            <% IF gv_qmnum IS NOT INITIAL. %>
+                            <a href="test_req_detail.htm?qmnum=<%= gv_qmnum %>" class="md:col-span-2 bg-indigo-50 border border-indigo-100 p-4 rounded-xl flex items-center justify-between hover:bg-indigo-100/70 transition-colors group">
+                                <div class="flex items-center gap-3">
+                                    <i class="fas fa-bell text-indigo-500 text-xl"></i>
+                                    <div>
+                                        <p class="text-xs font-bold text-indigo-500 uppercase">Terhubung dengan Laporan Anda</p>
+                                        <p class="text-sm font-bold text-indigo-900">Notifikasi #<%= gv_qmnum %></p>
+                                    </div>
+                                </div>
+                                <span class="text-indigo-600 text-xs font-bold flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    Lihat Notifikasi <i class="fas fa-arrow-right"></i>
+                                </span>
+                            </a>
+                            <% ENDIF. %>
+
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Judul Kerusakan / Pekerjaan</label>
+                                <input type="text" value="<%= gv_ktext %>"
+                                    class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-sm font-extrabold focus:outline-none shadow-sm" disabled>
+                            </div>
+
+                            <% IF gv_equnr IS NOT INITIAL. %>
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Equipment Asset</label>
+                                <div class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 flex flex-col justify-center min-h-[46px] shadow-sm">
+                                    <% IF lv_invnr IS NOT INITIAL. %>
+                                        <span class="font-extrabold text-slate-900 text-[13px] whitespace-normal leading-tight"><%= lv_eqktx %></span>
+                                        <div class="flex items-center gap-1.5 mt-1 text-slate-500">
+                                            <i class="fas fa-barcode text-[10px]"></i>
+                                            <span class="font-bold uppercase text-[11px] tracking-wider"><%= lv_invnr %></span>
+                                        </div>
+                                    <% ELSE. %>
+                                        <span class="font-extrabold text-slate-900 text-[13px] whitespace-normal leading-tight"><%= lv_eqktx %></span>
+                                        <div class="flex items-center gap-1.5 mt-1 text-slate-500">
+                                            <i class="fas fa-cog text-[10px]"></i>
+                                            <span class="font-bold uppercase text-[11px] tracking-wider"><%= gv_equnr %></span>
+                                        </div>
+                                    <% ENDIF. %>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Lokasi (Functional Location)</label>
+                                <input type="text" value="<%= gv_tplnr %>" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-sm font-extrabold shadow-sm" disabled>
+                            </div>
+                            <% ELSE. %>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Lokasi Area Gedung (Functional Location)</label>
+                                <div class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 flex items-center justify-between min-h-[46px] shadow-sm">
+                                    <div class="flex items-center gap-2.5">
+                                        <i class="fas fa-building text-amber-500"></i>
+                                        <span class="text-slate-900 text-sm font-extrabold"><%= gv_tplnr %></span>
+                                    </div>
+                                    <span class="text-[11px] font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">Fasilitas Gedung</span>
+                                </div>
+                            </div>
+                            <% ENDIF. %>
+
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Start Date</label>
+                                <input type="text" value="<%= gv_gstrs_html %>" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-sm font-extrabold shadow-sm" disabled>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Ditugaskan Kepada (Mekanik)</label>
+                                <div class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-100 flex flex-col justify-center min-h-[46px] shadow-sm">
+                                    <% IF gv_pernr IS NOT INITIAL. %>
+                                        <span class="font-extrabold text-slate-900 text-[13px] whitespace-normal leading-tight"><%= lv_mekanik_name %></span>
+                                        <div class="flex items-center gap-1.5 mt-1 text-slate-500">
+                                            <i class="fas fa-id-badge text-[10px]"></i>
+                                            <span class="font-bold uppercase text-[11px] tracking-wider"><%= gv_pernr %></span>
+                                        </div>
+                                    <% ELSE. %>
+                                        <span class="text-slate-400 text-sm font-bold">Belum ada mekanik</span>
+                                    <% ENDIF. %>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-4 md:col-span-2">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Plant</label>
+                                    <input type="text" value="<%= gv_werks %>" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-sm font-extrabold shadow-sm" disabled>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Work Center</label>
+                                    <input type="text" value="<%= gv_arbpl %>" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-sm font-extrabold shadow-sm" disabled>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Planner Grp</label>
+                                    <input type="text" value="<%= gv_ingpr %>" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-100 text-slate-900 text-sm font-extrabold shadow-sm" disabled>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-10 border-t border-slate-100 pt-8">
+
+                            <div>
+                                <% IF gt_history[] IS NOT INITIAL. %>
+                                    <h3 class="font-bold text-lg text-slate-800 mb-6 flex items-center gap-2">
+                                        <i class="fas fa-history text-emerald-500"></i> Status History
+                                    </h3>
+
+                                    <div class="relative pl-5 sm:pl-7 border-l-2 border-slate-200 space-y-6 ml-3 mt-4">
+                                        <% DATA: ls_hist TYPE ty_history. %>
+                                        <% LOOP AT gt_history INTO ls_hist. %>
+                                        <div class="relative">
+                                            <div class="absolute -left-[37px] sm:-left-[45px] bg-white w-8 h-8 rounded-full border border-slate-200 shadow-sm flex items-center justify-center <%= ls_hist-icon_class %>">
+                                                <i class="fas <%= ls_hist-icon %> text-[13px]"></i>
+                                            </div>
+
+                                            <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm hover:shadow-md transition-shadow relative">
+                                                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                                    <div class="flex items-center gap-2.5">
+                                                        <h4 class="font-bold text-slate-800 text-sm"><%= ls_hist-title %></h4>
+                                                        <span class="text-[10px] font-bold px-2.5 py-0.5 rounded uppercase tracking-wide border <%= ls_hist-badge_class %>">
+                                                            <%= ls_hist-status %>
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                <p class="text-[13px] text-slate-600 leading-relaxed mb-4"><%= ls_hist-note %></p>
+
+                                                <div class="flex items-center justify-between pt-3 border-t border-slate-100/80">
+                                                    <div class="flex items-center gap-2 text-[11px] text-slate-500 font-bold">
+                                                        <i class="fas fa-user-circle text-slate-300 text-sm"></i> Oleh: <span class="text-slate-700"><%= ls_hist-actor %></span>
+                                                    </div>
+                                                    <div class="flex items-center gap-3">
+                                                        <% IF ls_hist-duration IS NOT INITIAL. %>
+                                                            <span class="inline-flex items-center gap-1 bg-slate-50 text-slate-500 text-[10px] font-bold px-2 py-1 rounded border border-slate-200">
+                                                                <i class="fas fa-stopwatch"></i> <%= ls_hist-duration %>
+                                                            </span>
+                                                        <% ENDIF. %>
+                                                        <span class="text-[11px] font-bold text-slate-400">
+                                                            <i class="far fa-clock mr-1"></i> <%= ls_hist-datetime %>
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <% ENDLOOP. %>
+                                    </div>
+                                <% ENDIF. %>
+                            </div>
+
+                            <div>
+                                <h3 class="font-bold text-lg text-slate-800 mb-6 flex items-center gap-2">
+                                    <i class="fas fa-comments text-brand-500"></i> Ruang Diskusi
+                                </h3>
+                                <div class="bg-slate-100 border border-slate-200 rounded-2xl flex flex-col h-[500px] overflow-hidden shadow-inner">
+
+                                    <div class="flex-1 overflow-y-auto p-4 space-y-4" id="chatContainer">
+                                      <% IF gt_chat[] IS INITIAL. %>
+                                          <div class="h-full flex flex-col items-center justify-center text-slate-400">
+                                              <i class="far fa-comments text-4xl mb-2"></i>
+                                              <p class="text-sm font-semibold">Belum ada diskusi untuk WO ini.</p>
+                                          </div>
+                                      <% ELSE. %>
+                                          <% DATA: ls_chat TYPE ty_chat. %>
+                                          <% LOOP AT gt_chat INTO ls_chat. %>
+                                              <% IF ls_chat-is_mine = 'X'. %>
+                                                  <div class="flex justify-end">
+                                                      <div class="bg-brand-600 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 max-w-[85%] shadow-sm">
+                                                          <p class="text-[10px] text-brand-200 mb-1 font-bold"><%= ls_chat-sender %> • <%= ls_chat-time_fmt %></p>
+                                                          <p class="text-sm leading-relaxed"><%= ls_chat-message %></p>
+                                                      </div>
+                                                  </div>
+                                              <% ELSE. %>
+                                                  <div class="flex justify-start">
+                                                      <div class="bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-sm px-4 py-2.5 max-w-[85%] shadow-sm">
+                                                          <p class="text-[10px] text-slate-400 mb-1 font-bold flex items-center gap-1">
+                                                              <%= ls_chat-sender %>
+                                                              <% IF ls_chat-role = 'PURCHASING' OR ls_chat-role = 'Purchasing'. %>
+                                                                  <span class="text-purple-500 font-extrabold ml-0.5"><i class="fas fa-shopping-cart"></i> Purchasing</span>
+                                                              <% ELSEIF ls_chat-role = 'MEKANIK' OR ls_chat-role = 'Mekanik'. %>
+                                                                  <span class="text-amber-500 font-extrabold ml-0.5"><i class="fas fa-wrench"></i> Teknisi</span>
+                                                              <% ELSEIF ls_chat-role = 'ADMINISTRATOR' OR ls_chat-role = 'Administrator'. %>
+                                                                  <span class="text-blue-500 font-extrabold ml-0.5"><i class="fas fa-user-shield"></i> Admin</span>
+                                                              <% ELSE. %>
+                                                                  <span class="text-slate-500 font-extrabold ml-0.5">(<%= ls_chat-role %>)</span>
+                                                              <% ENDIF. %>
+                                                              <span class="font-normal text-slate-400 ml-1">• <%= ls_chat-time_fmt %></span>
+                                                          </p>
+                                                          <p class="text-sm leading-relaxed"><%= ls_chat-message %></p>
+                                                      </div>
+                                                  </div>
+                                              <% ENDIF. %>
+                                          <% ENDLOOP. %>
+                                      <% ENDIF. %>
+                                  </div>
+
+                                    <div class="bg-white border-t border-slate-200 p-3">
+                                        <div class="flex items-center gap-2">
+                                            <input type="text" name="chat_msg" placeholder="Ketik pesan untuk teknisi/admin..." class="flex-1 px-4 py-2.5 rounded-full border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500
+focus:bg-white transition-colors" autocomplete="off" required>
+                                            <button type="submit" name="OnInputProcessing" value="send_chat" class="bg-brand-600 hover:bg-brand-700 text-white w-11 h-11 rounded-full flex items-center justify-center transition-transform hover:scale-105
+shrink-0 shadow-sm">
+                                                <i class="fas fa-paper-plane -ml-1"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end gap-3 pt-5 border-t border-slate-100 mt-6">
+                            <a href="test_req_wo_list.htm" class="px-6 py-2.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-lg hover:bg-slate-50 transition-colors">Kembali ke Daftar WO</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            var chatBox = document.getElementById("chatContainer");
+            if (chatBox) { chatBox.scrollTop = chatBox.scrollHeight; }
+
+            // Clean up history prevent resubmission
+            if (window.history.replaceState) { window.history.replaceState(null, null, window.location.href); }
+        });
+
+        window.handleMainFormSubmit = function(event, form) {
+            const submitter = event.submitter;
+
+            if (submitter && submitter.value === 'send_chat') {
+                const input = form.querySelector('input[name="chat_msg"]');
+                const icon = submitter.querySelector('i');
+
+                if (input.value.trim() === '') {
+                    event.preventDefault();
+                    return false;
+                }
+
+                icon.className = 'fas fa-spinner fa-spin';
+                submitter.classList.remove('hover:scale-105', 'hover:bg-brand-700');
+                submitter.classList.add('opacity-70', 'cursor-not-allowed', 'pointer-events-none');
+                input.setAttribute('readonly', true);
+                input.classList.add('bg-slate-100', 'text-slate-400');
+
+                return true;
+            }
+            return true;
+        };
+    </script>
+</body>
+</html>

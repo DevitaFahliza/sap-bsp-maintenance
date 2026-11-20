@@ -1,4 +1,4 @@
-﻿DATA: lv_event        TYPE string,
+DATA: lv_event        TYPE string,
       lv_equipment    TYPE string,
       lv_short_txt    TYPE string,
       lv_long_txt     TYPE string,
@@ -18,8 +18,7 @@ DATA: lv_photo_1 TYPE string,
 
 " 1. Tangkap Inputan User
 DATA: lv_kat_lapor TYPE string,
-      lv_funct_loc TYPE tplnr,
-      lv_nama_fas  TYPE string.
+      lv_funct_loc TYPE tplnr.
 
 lv_event     = request->get_form_field( 'OnInputProcessing' ).
 lv_equipment = request->get_form_field( 'equipment' ).
@@ -28,7 +27,6 @@ lv_long_txt  = request->get_form_field( 'long_text' ).
 lv_priority  = request->get_form_field( 'priority' ).
 lv_kat_lapor = request->get_form_field( 'kategori_lapor' ).
 lv_funct_loc = request->get_form_field( 'funct_loc' ).
-lv_nama_fas  = request->get_form_field( 'nama_fasilitas' ).
 
 " Tangkap Foto Base64
 lv_photo_1   = request->get_form_field( 'wo_photo_1' ).
@@ -121,15 +119,10 @@ ELSEIF lv_event = 'submit_notif' AND lv_short_txt IS NOT INITIAL AND ( lv_equipm
   IF lv_kat_lapor = 'GEDUNG'.
     ls_notif_header-funct_loc  = lv_funct_loc.
     ls_notif_header-equipment  = space.
-    IF lv_nama_fas IS NOT INITIAL.
-      ls_notif_header-short_text = |{ lv_nama_fas }: { lv_short_txt }|.
-    ELSE.
-      ls_notif_header-short_text = lv_short_txt.
-    ENDIF.
   ELSE.
     ls_notif_header-equipment  = lv_equipment.
-    ls_notif_header-short_text = lv_short_txt.
   ENDIF.
+  ls_notif_header-short_text = lv_short_txt.
   ls_notif_header-priority   = lv_priority.
 
   " --- MAPPING DATA LONGTEXT ---
@@ -137,7 +130,7 @@ ELSEIF lv_event = 'submit_notif' AND lv_short_txt IS NOT INITIAL AND ( lv_equipm
     CLEAR ls_longtext.
     ls_longtext-objtype    = 'QMEL'.
     ls_longtext-format_col = '*'.
-    ls_longtext-text_line  = |Gejala Detail: { lv_long_txt }|.
+    ls_longtext-text_line  = lv_long_txt.
     APPEND ls_longtext TO lt_longtext.
   ENDIF.
 

@@ -1,4 +1,4 @@
-﻿<%@page language="abap"%>
+<%@page language="abap"%>
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -92,31 +92,44 @@ onclick="capturePhotoAct()">
         <%@include file="header.htm" %>
 
         <div class="p-6 md:p-10 pb-24">
+
+            <!-- CARD PILIHAN KATEGORI (di luar white card) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+                <div class="cursor-pointer rounded-xl border-2 border-brand-500 bg-brand-50 p-4 shadow-sm transition-all flex items-center gap-4"
+                     onclick="switchKategori('MESIN')" id="cardMesin">
+                    <div class="w-10 h-10 rounded-lg bg-brand-600 flex items-center justify-center text-white shrink-0">
+                        <i class="fas fa-industry text-sm"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="text-sm font-bold text-brand-700">Mesin Produksi</h3>
+                        <p class="text-brand-600 text-xs mt-0.5">Buat laporan untuk mesin produksi.</p>
+                    </div>
+                    <i class="fas fa-check-circle text-brand-500 text-lg" id="checkMesin"></i>
+                </div>
+                <div class="cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-4 shadow-sm transition-all flex items-center gap-4 hover:border-slate-300"
+                     onclick="switchKategori('GEDUNG')" id="cardGedung">
+                    <div class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 shrink-0">
+                        <i class="fas fa-building text-sm"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="text-sm font-bold text-slate-600">Fasilitas Gedung</h3>
+                        <p class="text-slate-400 text-xs mt-0.5">Buat laporan untuk fasilitas gedung.</p>
+                    </div>
+                    <i class="fas fa-circle text-slate-200 text-lg" id="checkGedung"></i>
+                </div>
+            </div>
+
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
                 <div class="h-1 w-full bg-brand-600"></div>
 
                 <div class="p-6 md:p-8">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5 mb-6">
-                        <div class="flex items-center gap-4">
-                            <div class="w-12 h-12 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600 shrink-0">
-                                <i class="fas fa-tools text-xl" id="headerIcon"></i>
-                            </div>
-                            <div>
-                                <h2 class="text-xl font-bold text-slate-800" id="headerTitle">Buat Notifikasi Kerusakan (M2)</h2>
-                                <p class="text-slate-500 text-sm mt-0.5" id="headerSubtitle">Lengkapi detail informasi untuk pembuatan tiket perbaikan mesin.</p>
-                            </div>
+                    <div class="flex items-center gap-4 border-b border-slate-100 pb-5 mb-6">
+                        <div class="w-12 h-12 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600 shrink-0">
+                            <i class="fas fa-tools text-xl" id="headerIcon"></i>
                         </div>
-
-                        <!-- SEGMENTED PILL SWITCH (RAPI, SEJAJAR DENGAN HEADER) -->
-                        <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200 shrink-0 shadow-inner">
-                            <button type="button" id="tabMesin" onclick="switchKategori('MESIN')"
-                                    class="px-4 py-2 rounded-lg font-bold text-xs transition-all flex items-center gap-2 bg-white text-brand-700 shadow-sm cursor-pointer">
-                                <i class="fas fa-industry text-xs"></i> <span>Mesin Produksi</span>
-                            </button>
-                            <button type="button" id="tabGedung" onclick="switchKategori('GEDUNG')"
-                                    class="px-4 py-2 rounded-lg font-semibold text-xs transition-all flex items-center gap-2 text-slate-500 hover:text-slate-700 cursor-pointer">
-                                <i class="fas fa-building text-xs"></i> <span>Fasilitas Gedung</span>
-                            </button>
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800" id="headerTitle">Buat Notifikasi Kerusakan (M2)</h2>
+                            <p class="text-slate-500 text-sm mt-0.5" id="headerSubtitle">Lengkapi detail informasi untuk pembuatan tiket perbaikan mesin.</p>
                         </div>
                     </div>
 
@@ -124,6 +137,8 @@ onclick="capturePhotoAct()">
                         <input type="hidden" name="equipment" id="hidden_equnr" value="<%= gv_equnr %>">
                         <input type="hidden" name="nik" value="<%= request->get_form_field( 'nik' ) %>">
                         <input type="hidden" name="kategori_lapor" id="kategori_lapor" value="MESIN">
+                        <input type="hidden" name="priority" id="final_priority" value="<% IF gv_priority IS NOT INITIAL. %><%= gv_priority %><% ELSE. %>3<% ENDIF. %>">
+                        <input type="hidden" name="long_text" id="final_long_text" value="<%= gv_detail %>">
 
                         <!-- 1. SECTION MESIN PRODUKSI -->
                         <div id="sectionMesin" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
@@ -144,7 +159,7 @@ onclick="capturePhotoAct()">
                             <div>
                                 <label class="block text-sm font-semibold text-slate-700 mb-2">Tingkat Prioritas</label>
                                 <div class="relative">
-                                    <select name="priority" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium appearance-none focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all cursor-pointer shadow-sm">
+                                    <select id="priority_mesin" onchange="syncPriority(this.value)" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium appearance-none focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all cursor-pointer shadow-sm">
                                         <option value="1" <% IF gv_priority = '1'. %>selected<% ENDIF. %>>High (Tinggi - Berdampak pada Produksi)</option>
                                         <option value="2" <% IF gv_priority = '2'. %>selected<% ENDIF. %>>Medium (Sedang)</option>
                                         <option value="3" <% IF gv_priority = '3' OR gv_priority IS INITIAL. %>selected<% ENDIF. %>>Low (Rendah - Penjadwalan Rutin)</option>
@@ -156,12 +171,12 @@ onclick="capturePhotoAct()">
                             </div>
                         </div>
 
-                        <!-- 2. SECTION FASILITAS GEDUNG (TAMPILAN BERSIH & SERASI DENGAN FORM ASLI) -->
-                        <div id="sectionGedung" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <!-- 2. SECTION FASILITAS GEDUNG -->
+                        <div id="sectionGedung" class="hidden grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                             <div>
                                 <label class="block text-sm font-semibold text-slate-700 mb-2">Lokasi Area Gedung SAP <span class="text-red-500">*</span></label>
                                 <div class="relative">
-                                    <select name="funct_loc" id="funct_loc" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-semibold focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all cursor-pointer shadow-sm">
+                                    <select name="funct_loc" id="funct_loc" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-semibold appearance-none focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all cursor-pointer shadow-sm">
                                         <option value="" disabled selected>-- Pilih Lokasi Gedung (IFLOT) --</option>
                                         <%= gv_floc_options %>
                                     </select>
@@ -172,26 +187,32 @@ onclick="capturePhotoAct()">
                             </div>
 
                             <div>
-                                <label class="block text-sm font-semibold text-slate-700 mb-2">Nama Fasilitas / Kerusakan <span class="text-red-500">*</span></label>
-                                <input type="text" name="nama_fasilitas" id="nama_fasilitas"
-                                       class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all shadow-sm"
-                                       placeholder="Contoh: AC Ruang Server, Pipa Wastafel, Lampu Gudang">
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">Tingkat Prioritas</label>
+                                <div class="relative">
+                                    <select id="priority_gedung" onchange="syncPriority(this.value)" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium appearance-none focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all cursor-pointer shadow-sm">
+                                        <option value="1" <% IF gv_priority = '1'. %>selected<% ENDIF. %>>High (Tinggi - Butuh Perbaikan Segera)</option>
+                                        <option value="2" <% IF gv_priority = '2'. %>selected<% ENDIF. %>>Medium (Sedang)</option>
+                                        <option value="3" <% IF gv_priority = '3' OR gv_priority IS INITIAL. %>selected<% ENDIF. %>>Low (Rendah - Penjadwalan Rutin)</option>
+                                    </select>
+                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-500">
+                                        <i class="fas fa-chevron-down text-xs"></i>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
                         </div>
 
                         <div class="mb-6">
-                            <label class="block text-sm font-semibold text-slate-700 mb-2">Judul Laporan <span class="text-red-500">*</span></label>
-                            <input type="text" name="short_text" value="<%= gv_judul %>"
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Judul Laporan Kerusakan <span class="text-red-500">*</span></label>
+                            <input type="text" name="short_text" id="short_text" value="<%= gv_judul %>"
                                 class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white focus:bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all shadow-sm"
                                 placeholder="Contoh: Alarm Mesin Menyala" maxlength="40" required>
                         </div>
 
-                        <div class="mb-8">
+                        <!-- PENJELASAN DETAIL (DROPDOWN GEJALA UNTUK MESIN) -->
+                        <div id="containerDetailMesin" class="mb-8">
                             <label class="block text-sm font-semibold text-slate-700 mb-2">Penjelasan Detail (Gejala) <span class="text-slate-400 font-normal text-xs ml-1">(Opsional)</span></label>
                             <div class="relative">
-                                <select name="long_text" class="w-full px-4 py-3 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium appearance-none focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500
-transition-all cursor-pointer shadow-sm">
+                                <select id="selectDetailMesin" class="w-full px-4 py-3 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium appearance-none focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all cursor-pointer shadow-sm">
                                     <option value="" <% IF gv_detail IS INITIAL. %>selected<% ENDIF. %>>-- Tidak Ada / Lewati --</option>
                                     <option value="MESIN BUNYI" <% IF gv_detail = 'MESIN BUNYI'. %>selected<% ENDIF. %>>MESIN BUNYI</option>
                                     <option value="MESIN BERGETAR/VIBRATION" <% IF gv_detail = 'MESIN BERGETAR/VIBRATION'. %>selected<% ENDIF. %>>MESIN BERGETAR/VIBRATION</option>
@@ -201,6 +222,14 @@ transition-all cursor-pointer shadow-sm">
                                     <i class="fas fa-chevron-down text-xs"></i>
                                 </div>
                             </div>
+                        </div>
+
+                        <!-- PENJELASAN DETAIL (KOLOM DESKRIPSI TEXTAREA UNTUK FASILITAS GEDUNG) -->
+                        <div id="containerDetailGedung" class="mb-8 hidden">
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Penjelasan Detail / Deskripsi Kendala <span class="text-slate-400 font-normal text-xs ml-1">(Opsional)</span></label>
+                            <textarea id="textDetailGedung" rows="3"
+                                class="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all shadow-sm resize-y"
+                                placeholder="Contoh: Lampu kerja assembling mati sehingga area perakitan gelap"><%= gv_detail %></textarea>
                         </div>
 
                         <div id="photoAttachmentSection" class="mt-6 mb-8 bg-slate-50 p-5 rounded-xl border border-slate-200 shadow-sm">
@@ -514,32 +543,84 @@ Foto)</span></label>
         // =================================================================
         // KONFIRMASI & LOADING ANIMASI TOMBOL SUBMIT
         // =================================================================
+        function syncPriority(val) {
+            var hiddenP = document.getElementById('final_priority');
+            if (hiddenP) hiddenP.value = val;
+            var pMesin = document.getElementById('priority_mesin');
+            var pGedung = document.getElementById('priority_gedung');
+            if (pMesin) pMesin.value = val;
+            if (pGedung) pGedung.value = val;
+        }
+
         function switchKategori(kategori) {
             document.getElementById('kategori_lapor').value = kategori;
-            var tabM = document.getElementById('tabMesin');
-            var tabG = document.getElementById('tabGedung');
             var secM = document.getElementById('sectionMesin');
             var secG = document.getElementById('sectionGedung');
             var hIcon = document.getElementById('headerIcon');
             var hTitle = document.getElementById('headerTitle');
             var hSub = document.getElementById('headerSubtitle');
+            var inpJudul = document.getElementById('short_text');
+            var detMesin = document.getElementById('containerDetailMesin');
+            var detGedung = document.getElementById('containerDetailGedung');
+
+            // Card elements
+            var cardM = document.getElementById('cardMesin');
+            var cardG = document.getElementById('cardGedung');
+            var checkM = document.getElementById('checkMesin');
+            var checkG = document.getElementById('checkGedung');
 
             if (kategori === 'GEDUNG') {
-                tabG.className = "px-4 py-2 rounded-lg font-bold text-xs transition-all flex items-center gap-2 bg-white text-emerald-700 shadow-sm cursor-pointer";
-                tabM.className = "px-4 py-2 rounded-lg font-semibold text-xs transition-all flex items-center gap-2 text-slate-500 hover:text-slate-700 cursor-pointer";
+                // Card Gedung → aktif (hijau)
+                cardG.className = "cursor-pointer rounded-xl border-2 border-brand-500 bg-brand-50 p-4 shadow-sm transition-all flex items-center gap-4";
+                cardG.querySelector('div').className = "w-10 h-10 rounded-lg bg-brand-600 flex items-center justify-center text-white shrink-0";
+                cardG.querySelectorAll('h3')[0].className = "text-sm font-bold text-brand-700";
+                cardG.querySelectorAll('p')[0].className = "text-brand-600 text-xs mt-0.5";
+                checkG.className = "fas fa-check-circle text-brand-500 text-lg";
+                // Card Mesin → nonaktif
+                cardM.className = "cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-4 shadow-sm transition-all flex items-center gap-4 hover:border-slate-300";
+                cardM.querySelector('div').className = "w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 shrink-0";
+                cardM.querySelectorAll('h3')[0].className = "text-sm font-bold text-slate-600";
+                cardM.querySelectorAll('p')[0].className = "text-slate-400 text-xs mt-0.5";
+                checkM.className = "fas fa-circle text-slate-200 text-lg";
+
+                // Form section
                 secM.classList.add('hidden');
                 secG.classList.remove('hidden');
+                secG.classList.add('grid');
                 if (hIcon) hIcon.className = 'fas fa-building text-xl';
                 if (hTitle) hTitle.innerText = 'Buat Laporan Fasilitas Gedung';
-                if (hSub) hSub.innerText = 'Lengkapi detail lokasi gedung dan nama fasilitas untuk perbaikan.';
+                if (hSub) hSub.innerText = 'Lengkapi detail lokasi gedung dan kendala fasilitas untuk perbaikan.';
+                if (inpJudul) inpJudul.placeholder = 'Contoh: Lampu Kerja Assembling Mati / Keran Toilet Bocor';
+
+                // Beralih ke kolom textarea untuk deskripsi kendala gedung
+                if (detMesin) detMesin.classList.add('hidden');
+                if (detGedung) detGedung.classList.remove('hidden');
             } else {
-                tabM.className = "px-4 py-2 rounded-lg font-bold text-xs transition-all flex items-center gap-2 bg-white text-brand-700 shadow-sm cursor-pointer";
-                tabG.className = "px-4 py-2 rounded-lg font-semibold text-xs transition-all flex items-center gap-2 text-slate-500 hover:text-slate-700 cursor-pointer";
+                // Card Mesin → aktif (hijau)
+                cardM.className = "cursor-pointer rounded-xl border-2 border-brand-500 bg-brand-50 p-4 shadow-sm transition-all flex items-center gap-4";
+                cardM.querySelector('div').className = "w-10 h-10 rounded-lg bg-brand-600 flex items-center justify-center text-white shrink-0";
+                cardM.querySelectorAll('h3')[0].className = "text-sm font-bold text-brand-700";
+                cardM.querySelectorAll('p')[0].className = "text-brand-600 text-xs mt-0.5";
+                checkM.className = "fas fa-check-circle text-brand-500 text-lg";
+                // Card Gedung → nonaktif
+                cardG.className = "cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-4 shadow-sm transition-all flex items-center gap-4 hover:border-slate-300";
+                cardG.querySelector('div').className = "w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 shrink-0";
+                cardG.querySelectorAll('h3')[0].className = "text-sm font-bold text-slate-600";
+                cardG.querySelectorAll('p')[0].className = "text-slate-400 text-xs mt-0.5";
+                checkG.className = "fas fa-circle text-slate-200 text-lg";
+
+                // Form section
                 secM.classList.remove('hidden');
                 secG.classList.add('hidden');
+                secG.classList.remove('grid');
                 if (hIcon) hIcon.className = 'fas fa-tools text-xl';
                 if (hTitle) hTitle.innerText = 'Buat Notifikasi Kerusakan (M2)';
                 if (hSub) hSub.innerText = 'Lengkapi detail informasi untuk pembuatan tiket perbaikan mesin.';
+                if (inpJudul) inpJudul.placeholder = 'Contoh: Alarm Mesin Menyala';
+
+                // Beralih ke dropdown gejala mesin
+                if (detMesin) detMesin.classList.remove('hidden');
+                if (detGedung) detGedung.classList.add('hidden');
             }
         }
 
@@ -554,23 +635,24 @@ Foto)</span></label>
 
             var katVal = document.getElementById('kategori_lapor').value;
             if (katVal === 'GEDUNG') {
+                var pGedung = document.getElementById('priority_gedung');
+                if (pGedung) document.getElementById('final_priority').value = pGedung.value;
+                var tGedung = document.getElementById('textDetailGedung');
+                if (tGedung) document.getElementById('final_long_text').value = tGedung.value;
+            } else {
+                var pMesin = document.getElementById('priority_mesin');
+                if (pMesin) document.getElementById('final_priority').value = pMesin.value;
+                var sMesin = document.getElementById('selectDetailMesin');
+                if (sMesin) document.getElementById('final_long_text').value = sMesin.value;
+            }
+
+            if (katVal === 'GEDUNG') {
                 var floc = document.getElementById('funct_loc').value;
-                var namaFas = document.getElementById('nama_fasilitas').value;
                 if (!floc || floc.trim() === '') {
                     Swal.fire({
                         icon: 'warning',
                         title: 'Lokasi Belum Dipilih!',
                         text: 'Silakan pilih Lokasi Area Gedung SAP terlebih dahulu.',
-                        confirmButtonColor: '#059669',
-                        customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg px-6 py-2' }
-                    });
-                    return;
-                }
-                if (!namaFas || namaFas.trim() === '') {
-                    Swal.fire({
-                        icon: 'warning',
-                        title: 'Nama Fasilitas Kosong!',
-                        text: 'Silakan ketik nama fasilitas atau alat yang rusak (contoh: AC Daikin Server).',
                         confirmButtonColor: '#059669',
                         customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg px-6 py-2' }
                     });

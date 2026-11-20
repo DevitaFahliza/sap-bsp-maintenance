@@ -1,0 +1,682 @@
+<%@page language="abap" %>
+    <% IF gv_is_ajax IS INITIAL. %>
+        <!DOCTYPE html>
+        <html lang="en">
+
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Maintenance - Request List (Test)</title>
+
+            <link rel="icon" type="image/png" href="logo_pm.png">
+            <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+            <link rel="preconnect" href="https://fonts.googleapis.com">
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+            <link
+                href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+                rel="stylesheet">
+
+            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+            <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+            <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+            <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+            <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+
+            <script src="https://cdn.tailwindcss.com"></script>
+
+            <script>
+                tailwind.config = {
+                    theme: { extend: { colors: { brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' } }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } }
+                }
+            </script>
+
+            <style>
+                ::-webkit-scrollbar {
+                    width: 8px;
+                    height: 8px;
+                }
+
+                ::-webkit-scrollbar-track {
+                    background: transparent;
+                }
+
+                ::-webkit-scrollbar-thumb {
+                    background: #cbd5e1;
+                    border-radius: 10px;
+                }
+
+                table.dataTable {
+                    border-bottom: none !important;
+                    margin-top: 0 !important;
+                    width: 100% !important;
+                    border-collapse: collapse;
+                    margin-bottom: 0 !important;
+                }
+
+                table.dataTable.no-footer {
+                    border-bottom: none !important;
+                }
+
+                table.dataTable thead th {
+                    border-bottom: 1px solid #e2e8f0 !important;
+                    background: #f8fafc;
+                    color: #475569;
+                    font-size: 0.75rem;
+                    text-transform: uppercase;
+                    padding: 1rem 1.25rem;
+                    text-align: left;
+                    font-weight: 700;
+                    letter-spacing: 0.05em;
+                    white-space: nowrap;
+                }
+
+                table.dataTable tbody td {
+                    padding: 1.25rem 1.5rem;
+                    border-bottom: 1px solid #f1f5f9;
+                    font-size: 0.875rem;
+                    color: #334155;
+                    font-weight: 500;
+                    vertical-align: middle;
+                }
+
+                table.dataTable tbody tr:hover {
+                    background-color: #f8fafc;
+                }
+
+                .dataTables_wrapper .dataTables_info {
+                    padding-top: 0 !important;
+                    font-size: 0.875rem;
+                    color: #475569 !important;
+                    font-weight: 400;
+                }
+
+                .dataTables_wrapper .dataTables_paginate {
+                    display: inline-flex;
+                    border-radius: 0.5rem;
+                    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+                    padding-top: 0 !important;
+                    margin: 0 !important;
+                }
+
+                .dataTables_wrapper .dataTables_paginate .paginate_button {
+                    padding: 0.5rem 0.875rem !important;
+                    margin: 0 !important;
+                    margin-left: -1px !important;
+                    border: 1px solid #e2e8f0 !important;
+                    background: white !important;
+                    color: #475569 !important;
+                    font-size: 0.875rem;
+                    font-weight: 500;
+                    border-radius: 0 !important;
+                    transition: all 0.2s;
+                }
+
+                .dataTables_wrapper .dataTables_paginate .paginate_button.previous {
+                    border-top-left-radius: 0.5rem !important;
+                    border-bottom-left-radius: 0.5rem !important;
+                    padding-left: 1rem !important;
+                    padding-right: 1rem !important;
+                }
+
+                .dataTables_wrapper .dataTables_paginate .paginate_button.next {
+                    border-top-right-radius: 0.5rem !important;
+                    border-bottom-right-radius: 0.5rem !important;
+                    padding-left: 1rem !important;
+                    padding-right: 1rem !important;
+                }
+
+                .dataTables_wrapper .dataTables_paginate .paginate_button:not(.current):not(.disabled):hover {
+                    background: #f8fafc !important;
+                    color: #059669 !important;
+                    border-color: #e2e8f0 !important;
+                }
+
+                .dataTables_wrapper .dataTables_paginate .paginate_button.current,
+                .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+                    background: #ecfdf5 !important;
+                    color: #059669 !important;
+                    font-weight: 700;
+                    border-color: #e2e8f0 !important;
+                    z-index: 10;
+                }
+
+                .dataTables_wrapper .dataTables_paginate .paginate_button.disabled,
+                .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover,
+                .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:active {
+                    opacity: 0.5;
+                    cursor:
+                        not-allowed !important;
+                    background: white !important;
+                    color: #475569 !important;
+                    box-shadow: none;
+                    border-color: #e2e8f0 !important;
+                }
+
+                #table_shimmer {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 4rem 0;
+                    gap: 1rem;
+                    font-weight: 600;
+                    color: #64748b;
+                }
+
+                .spinner {
+                    width: 40px;
+                    height: 40px;
+                    border: 4px solid #f3f3f3;
+                    border-top: 4px solid #059669;
+                    border-radius: 50%;
+                    animation: spin 1s linear infinite;
+                }
+
+                @keyframes spin {
+                    0% {
+                        transform: rotate(0deg);
+                    }
+
+                    100% {
+                        transform: rotate(360deg);
+                    }
+                }
+
+                @media screen and (max-width: 768px) {
+                    .dataTables_wrapper .dataTables_info {
+                        text-align: center;
+                        font-size: 0.75rem;
+                        margin-bottom: 0.75rem;
+                        padding-top: 0 !important;
+                    }
+
+                    .dataTables_wrapper .dataTables_paginate {
+                        display: flex;
+                        justify-content: center;
+                        flex-wrap: wrap;
+                        gap: 0.25rem;
+                    }
+
+                    table.dataTable,
+                    table.dataTable tbody,
+                    table.dataTable tr,
+                    table.dataTable td,
+                    table.dataTable th {
+                        display: block !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                    }
+
+                    table.dataTable thead {
+                        display: none !important;
+                    }
+
+                    table.dataTable tbody tr {
+                        margin-bottom: 1.25rem !important;
+                        border: 1px solid #e2e8f0 !important;
+                        border-radius: 0.75rem !important;
+                        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
+                        padding: 1rem !important;
+                        background: white !important;
+                    }
+
+                    table.dataTable tbody td {
+                        padding: 0.4rem 0 !important;
+                        border-bottom: none !important;
+                        text-align: left !important;
+                        display: flex !important;
+                        flex-direction: column !important;
+                    }
+
+                    table.dataTable tbody td[data-label="No."] {
+                        display: inline-block !important;
+                        width: auto !important;
+                        background: #f8fafc !important;
+                        padding: 0.2rem 0.6rem !important;
+                        border-radius: 0.4rem !important;
+                        font-size: 0.7rem !important;
+                        margin-bottom: 0.5rem !important;
+                        color: #64748b !important;
+                        font-weight: bold !important;
+                    }
+
+                    table.dataTable tbody td[data-label="No."]:before {
+                        content: "No. ";
+                        display: inline !important;
+                        color: #94a3b8 !important;
+                        font-weight: 800;
+                        font-size: 0.65rem;
+                    }
+
+                    table.dataTable tbody td:not([data-label="No."]):before {
+                        content: attr(data-label);
+                        display: block !important;
+                        font-size: 0.65rem !important;
+                        font-weight: 800 !important;
+                        color: #94a3b8 !important;
+                        text-transform: uppercase !important;
+                        margin-bottom: 0.15rem !important;
+                    }
+
+                    table.dataTable tbody td[data-label="Notification / Request"]:before,
+                    table.dataTable tbody td[data-label="Status"]:before,
+                    table.dataTable tbody td[data-label="Action"]:before {
+                        display: none !important;
+                    }
+
+                    table.dataTable tbody td[data-label="Notification / Request"] {
+                        border-bottom: 1px solid #f1f5f9 !important;
+                        padding-bottom: 0.75rem !important;
+                        margin-bottom: 0.5rem !important;
+                    }
+
+                    table.dataTable tbody td[data-label="Action"] {
+                        border-top: 1px dashed #e2e8f0 !important;
+                        margin-top: 0.5rem !important;
+                        padding-top: 0.75rem !important;
+                        display: block !important;
+                        width: 100% !important;
+                    }
+                }
+            </style>
+        </head>
+
+        <body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+            <% IF gv_message IS NOT INITIAL. %>
+                <script>
+                    sessionStorage.setItem('flash_msg', '<%= gv_message %>');
+                    window.location.replace('test_admin_req_list.htm');
+                </script>
+                <% ENDIF. %>
+
+                    <script>
+                        document.addEventListener("DOMContentLoaded", function () {
+                            var msg = sessionStorage.getItem('flash_msg');
+                            if (msg) {
+                                sessionStorage.removeItem('flash_msg');
+                                var isError = msg.includes("FAILED");
+                                Swal.fire({
+                                    icon: isError ? 'error' : 'success', title: isError ? 'Oops..' : 'Success!', text: msg,
+                                    confirmButtonColor: '#3b82f6', customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                                });
+                            }
+                        });
+                    </script>
+
+                    <form id="adminReqActionForm" method="post" action="test_admin_req_list.htm" style="display:none;">
+                        <input type="hidden" name="notif" id="form_notif" value="">
+                        <input type="hidden" name="OnInputProcessing" id="form_action" value="">
+                    </form>
+
+                    <%@include file="sidebar.htm" %>
+
+                        <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+                            <%@include file="header.htm" %>
+
+                                <div class="p-4 md:p-10 pb-24">
+
+                                    <%
+                                        DATA: lv_start_val TYPE string,
+                                              lv_end_val   TYPE string.
+                                        lv_start_val = request->get_form_field( 'filter_start' ).
+                                        lv_end_val   = request->get_form_field( 'filter_end' ).
+                                    %>
+
+                                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 mb-6">
+                                            <div class="flex flex-col gap-5 border-slate-100">
+
+                                                <form method="POST" action="test_admin_req_list.htm"
+                                                    class="flex flex-col sm:flex-row items-start sm:items-end gap-3 m-0">
+                                                    <div class="flex flex-col gap-1.5 w-full sm:w-auto">
+                                                        <label
+                                                            class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Report
+                                                            Period</label>
+                                                        <div
+                                                            class="flex items-center bg-slate-50 border border-slate-300 rounded-lg overflow-hidden focus-within:ring-2 ring-brand-500 px-3 w-full sm:w-auto h-[42px]">
+                                                            <span class="text-slate-400 mr-2"><i
+                                                                    class="far fa-calendar-alt"></i></span>
+                                                            <input type="date" id="filter_start" name="filter_start"
+                                                                value="<%= lv_start_val %>"
+                                                                class="text-xs sm:text-sm font-semibold text-slate-700 outline-none bg-transparent w-full sm:w-32 text-center"
+                                                                required>
+                                                            <span class="text-slate-400 mx-2">-</span>
+                                                            <input type="date" id="filter_end" name="filter_end"
+                                                                value="<%= lv_end_val %>"
+                                                                class="text-xs sm:text-sm font-semibold text-slate-700 outline-none bg-transparent w-full sm:w-32 text-center"
+                                                                required>
+                                                        </div>
+                                                    </div>
+                                                    <div class="flex items-center gap-2 w-full sm:w-auto mt-2 sm:mt-0">
+                                                        <button type="submit"
+                                                            class="h-[42px] bg-brand-600 hover:bg-brand-700 text-white font-bold px-5 rounded-lg text-sm transition-colors shadow-sm flex-1 sm:flex-none flex justify-center items-center">
+                                                            <i class="fas fa-filter mr-1.5"></i> Filter
+                                                        </button>
+                                                        <% IF lv_start_val IS NOT INITIAL. %>
+                                                            <a href="test_admin_req_list.htm" class="h-[42px] bg-white hover:bg-slate-100 text-slate-600 font-bold px-4 rounded-lg border border-slate-300 text-sm transition-colors shadow-sm flex-1 sm:flex-none flex justify-center
+items-center">Reset</a>
+                                                            <% ENDIF. %>
+                                                    </div>
+                                                </form>
+
+                                                <div
+                                                    class="flex flex-col sm:flex-row flex-wrap items-start sm:items-end gap-3">
+                                                    <div
+                                                        class="flex flex-col gap-1.5 flex-1 sm:flex-none w-full sm:w-auto">
+                                                        <label
+                                                            class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Search</label>
+                                                        <div class="relative m-0">
+                                                            <i
+                                                                class="fas fa-search absolute left-3.5 top-3 text-slate-400 text-sm"></i>
+                                                            <input type="text" id="customSearchBox"
+                                                                onkeydown="if(event.keyCode==13){event.preventDefault();}"
+                                                                placeholder="Search Notif No., Machine / Area..."
+                                                                class="w-full sm:w-56 h-[42px] pl-9 pr-4 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all shadow-sm">
+                                                        </div>
+                                                    </div>
+                                                    <div
+                                                        class="flex flex-col gap-1.5 flex-1 sm:flex-none w-full sm:w-auto">
+                                                        <label
+                                                            class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Filter
+                                                            Kategori</label>
+                                                        <select id="kategoriFilter" class="w-full sm:w-44 h-[42px] px-3 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-sm text-slate-600 font-medium cursor-pointer">
+                                                            <option value="ALL">Semua Kategori</option>
+                                                            <option value="MESIN">🏭 Mesin</option>
+                                                            <option value="GEDUNG">🏢 Gedung</option>
+                                                        </select>
+                                                    </div>
+                                                    <div
+                                                        class="flex flex-col gap-1.5 flex-1 sm:flex-none w-full sm:w-auto">
+                                                        <label
+                                                            class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Status
+                                                            Filter</label>
+                                                        <select id="statusFilter" class="w-full sm:w-56 h-[42px] px-3 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-sm text-slate-600 font-medium cursor-pointer">
+                                                            <option value="ALL">⚪ All Statuses</option>
+                                                            <option value="OPEN" selected>🔴 Unprocessed (Open)</option>
+                                                            <option value="PROCESSED_OUTSTANDING">🟢 WO Created
+                                                                (Outstanding)</option>
+                                                            <option value="TECO">🟣 Completed (WO TECO)</option>
+                                                        </select>
+                                                    </div>
+                                                    <div
+                                                        class="flex flex-col gap-1.5 flex-1 sm:flex-none w-full sm:w-auto">
+                                                        <label
+                                                            class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Priority
+                                                            Filter</label>
+                                                        <select id="prioFilter" class="w-full sm:w-36 h-[42px] px-3 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-sm text-slate-600
+font-medium cursor-pointer">
+                                                            <option value="">All Priorities</option>
+                                                            <option value="High">High</option>
+                                                            <option value="Medium">Medium</option>
+                                                            <option value="Low">Low</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="flex flex-col gap-1.5 flex-none w-full sm:w-24">
+                                                        <label
+                                                            class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Show</label>
+                                                        <select id="customPageLength" class="w-full h-[42px] px-3 rounded-lg border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-sm text-slate-600 font-medium
+cursor-pointer">
+                                                            <option value="10">10</option>
+                                                            <option value="25">25</option>
+                                                            <option value="50">50</option>
+                                                            <option value="-1">All</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                            </div>
+                                        </div>
+
+                                        <div
+                                            class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                                            <div id="table_shimmer">
+                                                <div class="spinner"></div>
+                                                <div>Memuat database Maintenance SAP...</div>
+                                            </div>
+
+                                            <div id="table_container" class="p-4 md:p-5 w-full overflow-x-auto"
+                                                style="display: none;">
+                                                <table id="reqTable"
+                                                    class="display w-full whitespace-nowrap md:whitespace-normal"
+                                                    style="width:100%">
+                                                    <thead>
+                                                        <tr>
+                                                            <th style="width: 40px;" class="text-center">No.</th>
+                                                            <th>Notification / Request</th>
+                                                            <th>Report Date</th>
+                                                            <th>Location / Machine</th>
+                                                            <th>Priority</th>
+                                                            <th>Status</th>
+                                                            <th class="text-center">Action</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                </div>
+                        </main>
+
+                        <script>
+                            var globalUserRole = '<%= lv_user_role %>';
+
+                            $(document).ready(function () {
+                                var startVal = $('#filter_start').val() || '';
+                                var endVal = $('#filter_end').val() || '';
+                                var dataUrl = 'test_admin_req_list.htm?action=get_data&filter_start=' + startVal + '&filter_end=' + endVal;
+
+                                fetch(dataUrl)
+                                    .then(response => response.json())
+                                    .then(jsonData => {
+                                        $('#table_shimmer').hide();
+                                        $('#table_container').show();
+
+                                        // FIX TOTAL BERBASIS BACKTICK TEMPLATE LITERAL (ANTI ESCAPE ERROR)
+                                        var table = $('#reqTable').DataTable({
+                                            "data": jsonData,
+                                            "dom": 'rt<"pt-4 border-t border-slate-200 bg-white flex flex-col sm:flex-row items-center justify-between gap-4"ip>',
+                                            "pageLength": 10,
+                                            "ordering": true,
+                                            "order": [],
+                                            "info": true,
+                                            "lengthChange": false,
+                                            "responsive": false,
+                                            "language": {
+                                                "emptyTable": "Awesome! No pending requests for this filter/date. 🎉",
+                                                "zeroRecords": "No notifications match your search.",
+                                                "info": "Showing <span class='font-bold text-slate-800'>_START_</span> - <span class='font-bold text-slate-800'>_END_</span> of <span class='font-bold text-slate-800'>_TOTAL_</span> entries",
+                                                "infoEmpty": "Showing 0 entries",
+                                                "paginate": { "first": "First", "last": "Last", "next": "Next <i class='fas fa-chevron-right ml-1'></i>", "previous": "<i class='fas fa-chevron-left mr-1'></i> Prev" }
+                                            },
+                                            "createdRow": function (row, data, dataIndex) {
+                                                $(row).attr('data-wo-substate', data.wo_state_ui);
+                                                $(row).attr('data-kategori', data.kategori);
+                                            },
+                                            "columns": [
+                                                {
+                                                    "data": null,
+                                                    "className": "text-center font-extrabold text-slate-500",
+                                                    "orderable": false,
+                                                    "render": function (data, type, row, meta) { return ""; }
+                                                },
+                                                {
+                                                    "data": "qmtxt",
+                                                    "render": function (data, type, row) {
+                                                        var katBadge = '';
+                                                        if (row.kategori === 'GEDUNG') {
+                                                            katBadge = `<span class="bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded text-[11px] font-bold inline-flex items-center gap-1"><i class="fas fa-building text-[10px]"></i> Gedung</span>`;
+                                                        } else {
+                                                            katBadge = `<span class="bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded text-[11px] font-bold inline-flex items-center gap-1"><i class="fas fa-industry text-[10px]"></i> Mesin</span>`;
+                                                        }
+                                                        return `<a href="test_admin_req_detail.htm?notif=${row.qmnum}" class="text-blue-600 hover:text-blue-800 hover:underline font-extrabold text-[15px] block mb-1.5 transition-colors leading-tight">${data}</a>
+                                           <div class="flex items-center gap-1.5 flex-wrap">
+                                               <span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded text-xs font-bold border border-slate-200 cursor-default inline-block">#${row.qmnum_disp}</span>
+                                               ${katBadge}
+                                           </div>`;
+                                                    }
+                                                },
+                                                {
+                                                    "data": "qmdat_disp",
+                                                    "className": "text-slate-600 font-medium",
+                                                    "render": function (data, type, row) {
+                                                        return `<div class="flex items-center"><i class="far fa-calendar-alt text-slate-400 mr-1.5"></i>${data}
+                                           <span class="text-slate-300 mx-2 font-bold">•</span><i class="far fa-clock text-slate-400 mr-1.5"></i>${row.mzeit_disp}</div>`;
+                                                    }
+                                                },
+                                                {
+                                                    "data": "invnr",
+                                                    "render": function (data, type, row) {
+                                                        if (data) {
+                                                            return `<span class="font-bold text-slate-800 text-[13px] block leading-tight mb-0.5">${row.eqktx}</span>
+                                               <div class="flex items-center gap-1.5 text-slate-500"><i class="fas fa-barcode text-[10px]"></i><span class="font-bold uppercase text-[11px] tracking-wider">${data}</span></div>`;
+                                                        } else if (row.equnr_disp) {
+                                                            return `<span class="font-bold text-slate-800 text-[13px] block leading-tight mb-0.5">${row.eqktx}</span>
+                                               <div class="flex items-center gap-1.5 text-slate-500"><i class="fas fa-cog text-[10px]"></i><span class="font-bold uppercase text-[11px] tracking-wider">${row.equnr_disp}</span></div>`;
+                                                        } else if (row.tplnr) {
+                                                            return `<span class="font-bold text-slate-800 text-[13px] block leading-tight mb-0.5">${row.tplnr}</span>
+                                                <div class="flex items-center gap-1.5 text-amber-600"><i class="fas fa-building text-[10px]"></i><span class="font-bold uppercase text-[11px] tracking-wider">Fasilitas Gedung</span></div>`;
+                                                        } else {
+                                                            return `<span class="text-slate-400 text-xs italic">-</span>`;
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "data": "priok",
+                                                    "render": function (data, type, row) {
+                                                        if (data === '1') {
+                                                            return `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+High</span>`;
+                                                        } else if (data === '2') {
+                                                            return `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-600 border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+Medium</span>`;
+                                                        } else {
+                                                            return `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full
+bg-emerald-500"></span> Low</span>`;
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "data": "state_ui",
+                                                    "className": "no-label",
+                                                    "createdCell": function (td, cellData, rowData, row, col) {
+                                                        $(td).attr('data-state', cellData);
+                                                    },
+                                                    "render": function (data, type, row) {
+                                                        if (data === 'OPEN') {
+                                                            return `<span class="bg-rose-50 text-rose-600 border border-rose-200 px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5"><i class="fas fa-clock"></i> Open</span>`;
+                                                        } else if (row.aufnr_raw) {
+                                                            return `<a href="admin_wo_list.htm?search=${row.aufnr_disp}&autoFilter=ALL" class="bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-800 border border-indigo-200 px-2.5 py-1.5 rounded-lg text-xs
+font-bold transition-colors inline-flex items-center gap-1.5 shadow-sm"><i class="fas fa-external-link-alt"></i> ${row.aufnr_disp}</a>`;
+                                                        } else {
+                                                            return `<span class="text-slate-400 text-xs italic">-</span>`;
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "data": "state_ui",
+                                                    "className": "text-center",
+                                                    "render": function (data, type, row) {
+                                                        if (data === 'OPEN') {
+                                                            if (globalUserRole === 'VIEWER' || globalUserRole === 'Viewer') {
+                                                                return `<span class="text-slate-400 text-xs font-bold italic flex md:justify-center items-center"><i class="fas fa-eye mr-1"></i> View Mode</span>`;
+                                                            } else {
+                                                                return `<div class="flex gap-2 justify-start md:justify-center items-center">
+                                                   <a href="test_admin_wo_create.htm?notif=${row.qmnum}" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex justify-center items-center
+gap-1.5 shadow-sm"><i class="fas fa-magic"></i> Process WO</a>
+                                                   <button type="button" onclick="submitReqAction('${row.qmnum}', 'delete_req', 'Cancel Request?', 'Notification will be set to Completed (NOCO) in SAP')" class="bg-rose-50 hover:bg-rose-100 text-rose-600
+border border-rose-200 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex justify-center items-center gap-1.5 shadow-sm"><i class="fas fa-trash-alt"></i> Cancel</button>
+                                                   </div>`;
+                                                            }
+                                                        } else if (data === 'TECO') {
+                                                            return `<span class="text-slate-400 text-xs font-bold flex md:justify-center items-center"><i class="fas fa-archive mr-1"></i> Archived / Completed</span>`;
+                                                        } else {
+                                                            return `<span class="text-slate-400 text-xs font-bold flex md:justify-center items-center"><i class="fas fa-check-double mr-1"></i> In Progress</span>`;
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        });
+
+                                        table.on('draw.dt', function () {
+                                            var info = table.page.info();
+                                            table.column(0, { search: 'applied', order: 'applied', page: 'current' }).nodes().each(function (cell, i) {
+                                                cell.innerHTML = i + 1 + info.start;
+                                            });
+                                        });
+
+                                        var urlParams = new URLSearchParams(window.location.search);
+                                        var searchKeyword = urlParams.get('search');
+                                        if (searchKeyword) {
+                                            $('#customSearchBox').val(searchKeyword);
+                                            table.search(searchKeyword).draw();
+                                        }
+
+                                        $('#customSearchBox').on('keyup', function () { table.search(this.value).draw(); });
+                                        $('#customPageLength').on('change', function () { table.page.len(this.value).draw(); });
+
+                                        $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+                                            var statusFilter = $('#statusFilter').val();
+                                            var prioFilter = $('#prioFilter').val();
+                                            var katFilter = $('#kategoriFilter').val();
+                                            var prioColumn = data[4] || "";
+
+                                            var rowNode = $(table.row(dataIndex).node());
+                                            var statusData = rowNode.find('td[data-state]').attr('data-state');
+                                            var woSubstate = rowNode.attr('data-wo-substate') || "";
+                                            var rowKat = rowNode.attr('data-kategori') || "";
+
+                                            if (katFilter && katFilter !== 'ALL') {
+                                                if (rowKat !== katFilter) return false;
+                                            }
+
+                                            var matchStatus = true;
+                                            if (statusFilter === 'PROCESSED_OUTSTANDING') {
+                                                matchStatus = (statusData === 'PROCESSED' && woSubstate === 'OUTSTANDING');
+                                            } else if (statusFilter !== 'ALL') {
+                                                matchStatus = (statusData === statusFilter);
+                                            }
+
+                                            if (prioFilter && !prioColumn.includes(prioFilter)) return false;
+                                            return matchStatus;
+                                        });
+
+                                        $('#statusFilter, #prioFilter, #kategoriFilter').on('change', function () { table.draw(); });
+
+                                        var autoFilter = urlParams.get('autoFilter');
+                                        if (autoFilter) {
+                                            $('#statusFilter').val(autoFilter);
+                                            setTimeout(function () { table.draw(); }, 200);
+                                        } else {
+                                            table.draw();
+                                        }
+
+                                    })
+                                    .catch(error => {
+                                        console.error("Detail Error Fetch:", error);
+                                        document.getElementById('table_shimmer').innerHTML =
+                                            '<div class="text-rose-600 font-bold p-6 text-center">❌ Gagal memuat data dari SAP (JSON Parse / Server Error). Silakan cek ST22 atau Inspect Console Browser.</div>';
+                                    });
+                            });
+
+                            function submitReqAction(notifNumber, actionType, titleMsg, textMsg) {
+                                Swal.fire({
+                                    title: titleMsg, text: textMsg, icon: 'warning', showCancelButton: true,
+                                    confirmButtonColor: '#e11d48', cancelButtonColor: '#94a3b8',
+                                    confirmButtonText: 'Yes, Cancel!', cancelButtonText: 'Close',
+                                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold', cancelButton: 'rounded-lg font-bold' }
+                                }).then((result) => {
+                                    if (result.isConfirmed) {
+                                        document.getElementById('form_notif').value = notifNumber;
+                                        document.getElementById('form_action').value = actionType;
+                                        document.getElementById('adminReqActionForm').submit();
+                                    }
+                                });
+                            }
+                        </script>
+        </body>
+
+        </html>
+        <% ENDIF. %>

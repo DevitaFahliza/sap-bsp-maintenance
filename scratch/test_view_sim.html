@@ -1,0 +1,1684 @@
+<%@page language="abap" %>
+    <!DOCTYPE html>
+    <html lang="en">
+
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Tambah Aset & Registrasi Mesin - Maintenance</title>
+        <link rel="icon" type="image/png" href="logo_pm.png">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
+            rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+        <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+        <script src="https://cdn.tailwindcss.com"></script>
+
+        <!-- QR Code, JSZip, FileSaver, and SheetJS -->
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+        <script>
+            tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
+        </script>
+        <style>
+            ::-webkit-scrollbar {
+                width: 6px;
+                height: 6px;
+            }
+
+            ::-webkit-scrollbar-track {
+                background: transparent;
+            }
+
+            ::-webkit-scrollbar-thumb {
+                background: #cbd5e1;
+                border-radius: 10px;
+            }
+
+            .scrollbar-hide::-webkit-scrollbar {
+                display: none;
+            }
+
+            .scrollbar-hide {
+                -ms-overflow-style: none;
+                scrollbar-width: none;
+            }
+
+            /* Modal Safeguards: Jangan pernah menghalangi klik saat modal tertutup */
+            #cameraModal.hidden,
+            #directPrintModal.hidden,
+            .modal-closed {
+                display: none !important;
+                pointer-events: none !important;
+                visibility: hidden !important;
+                opacity: 0 !important;
+                z-index: -9999 !important;
+            }
+
+            /* SweetAlert Cleanup Guard: Cegah container backdrop nyangkut */
+            body:not(.swal2-shown) .swal2-container {
+                display: none !important;
+                pointer-events: none !important;
+            }
+
+            @media print {
+                body * {
+                    visibility: hidden !important;
+                }
+
+                #printSection,
+                #printSection * {
+                    visibility: visible !important;
+                }
+
+                #printSection {
+                    position: absolute;
+                    left: 0;
+                    top: 0;
+                    width: 100%;
+                    display: block !important;
+                    background: white;
+                    padding: 10px;
+                    margin: 0;
+                }
+
+                .avoid-break {
+                    page-break-inside: avoid;
+                    break-inside: avoid;
+                }
+            }
+        </style>
+    </head>
+
+    <body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+        <div id="sidebar" style="width:240px;height:100vh;flex-shrink:0;background:#eee;">Sidebar</div>
+
+            <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+                <div id="header" style="height:60px;background:#f5f5f5;">Header</div>
+
+                    <div class="p-4 md:p-8 pb-16 max-w-5xl mx-auto w-full space-y-6">
+
+                        <!-- BREADCRUMB & PLANT PILL -->
+                        <div class="flex items-center justify-between">
+                            <a href="test_admin_asset_list.htm"
+                                class="inline-flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-blue-600 transition-colors">
+                                <i class="fas fa-arrow-left"></i> Kembali ke Daftar Aset
+                            </a>
+                            <span
+                                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white text-slate-700 border border-slate-200 shadow-2xs">
+                                <i class="fas fa-industry text-[11px] text-blue-600"></i>
+                                KMI 2 - Sidoarjo
+                            </span>
+                        </div>
+
+                        <!-- PAGE TITLE -->
+                        <div class="text-left space-y-1">
+                            <h1 class="text-xl md:text-2xl font-black text-slate-900 tracking-tight">Pendaftaran &
+                                Upload Aset Baru</h1>
+                            <p class="text-xs text-slate-500 font-medium">Pilih metode pendaftaran di bawah ini untuk
+                                menambahkan aset ke sistem:</p>
+                        </div>
+
+                        <!-- 2 PROMINENT METHOD SELECTION CARDS (TABS) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+                            <!-- Tab 1: Upload Excel (Bulk) -->
+                            <button type="button" id="tabBtnBulk" onclick="switchMode('bulk')"
+                                class="p-5 rounded-2xl border-2 transition-all text-left flex items-start gap-4 bg-emerald-50/20 border-emerald-500 shadow-sm ring-2 ring-emerald-500/20">
+                                <div
+                                    class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shrink-0">
+                                    <i class="fas fa-file-excel"></i>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <h3 class="text-sm font-black text-slate-900">Upload File Excel (Massal)</h3>
+                                        <span
+                                            class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">Rekomendasi</span>
+                                    </div>
+                                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                                        Paling cepat dan praktis untuk mendaftarkan banyak aset sekaligus via
+                                        spreadsheet.
+                                    </p>
+                                </div>
+                            </button>
+
+                            <!-- Tab 2: Input Manual (Single) -->
+                            <button type="button" id="tabBtnSingle" onclick="switchMode('single')"
+                                class="p-5 rounded-2xl border-2 transition-all text-left flex items-start gap-4 bg-white border-slate-200 hover:border-slate-300">
+                                <div
+                                    class="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-xl shrink-0">
+                                    <i class="fas fa-pen-to-square"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-sm font-bold text-slate-900">Input Manual (1 Aset)</h3>
+                                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                                        Formulir sederhana untuk mendaftarkan satu unit mesin atau peralatan secara
+                                        satuan.
+                                    </p>
+                                </div>
+                            </button>
+
+                        </div>
+
+                        <!-- ================================================================= -->
+                        <!-- VIEW 1: UPLOAD MASSAL EXCEL (DEFAULT - STEP BY STEP 1-2-3)        -->
+                        <!-- ================================================================= -->
+                        <div id="viewBulkExcel" class="space-y-5">
+
+                            <!-- Step 1 & 2 Card -->
+                            <div class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-xs space-y-6">
+
+                                <!-- Langkah 1: Unduh Format Template -->
+                                <div
+                                    class="p-4 bg-emerald-50/80 border border-emerald-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <div class="flex items-center gap-3">
+                                        <div
+                                            class="w-10 h-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-base shrink-0 shadow-xs">
+                                            <i class="fas fa-download"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="text-xs font-black text-emerald-950 uppercase tracking-wider">
+                                                Langkah 1: Unduh Format Template Excel</h4>
+                                            <p class="text-xs text-emerald-800 mt-0.5">Template resmi 11 kolom yang
+                                                sudah disesuaikan dengan sistem SAP.</p>
+                                        </div>
+                                    </div>
+                                    <button type="button" onclick="downloadExcelTemplate()"
+                                        class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs transition-all shrink-0 active:scale-95">
+                                        <i class="fas fa-file-excel"></i> Unduh Template (.xlsx)
+                                    </button>
+                                </div>
+
+                                <!-- Langkah 2: Upload File -->
+                                <div>
+                                    <div class="flex items-center justify-between mb-2">
+                                        <h4
+                                            class="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                                            <i class="fas fa-cloud-arrow-up text-blue-600"></i> Langkah 2: Upload File
+                                            Excel yang Telah Diisi
+                                        </h4>
+                                    </div>
+                                    <div id="dropZone"
+                                        class="border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50/50 hover:bg-blue-50/30 rounded-2xl p-8 text-center cursor-pointer transition-all">
+                                        <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" class="hidden"
+                                            onchange="handleExcelFileSelect(this)">
+                                        <div
+                                            class="w-14 h-14 mx-auto rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl mb-3 shadow-2xs">
+                                            <i class="fas fa-file-import"></i>
+                                        </div>
+                                        <h4 class="text-sm font-black text-slate-800 mb-1">
+                                            Klik untuk Memilih File Excel, atau Tarik File ke Sini
+                                        </h4>
+                                        <p class="text-xs text-slate-400">
+                                            Format file: .xlsx atau .xls (Bisa langsung memproses banyak aset sekaligus)
+                                        </p>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <!-- Langkah 3: Excel Preview Section (Muncul saat file dipilih) -->
+                            <div id="excelPreviewSection" class="hidden space-y-4">
+
+                                <!-- Ringkasan Baris -->
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div
+                                        class="bg-white p-4 rounded-xl border border-slate-200 flex items-center gap-3 shadow-xs">
+                                        <div
+                                            class="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-lg font-bold">
+                                            <i class="fas fa-list-check"></i>
+                                        </div>
+                                        <div>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                                Total Baris</p>
+                                            <h4 class="text-base font-black text-slate-800" id="excelTotalRows">0 Aset
+                                            </h4>
+                                        </div>
+                                    </div>
+
+                                    <div
+                                        class="bg-white p-4 rounded-xl border border-slate-200 flex items-center gap-3 shadow-xs">
+                                        <div
+                                            class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg font-bold">
+                                            <i class="fas fa-circle-check"></i>
+                                        </div>
+                                        <div>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                                Siap Disimpan</p>
+                                            <h4 class="text-base font-black text-emerald-600" id="excelValidRows">0
+                                                Baris</h4>
+                                        </div>
+                                    </div>
+
+                                    <div
+                                        class="bg-white p-4 rounded-xl border border-slate-200 flex items-center gap-3 shadow-xs">
+                                        <div
+                                            class="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg font-bold">
+                                            <i class="fas fa-qrcode"></i>
+                                        </div>
+                                        <div>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                                Barcode SAP Otomatis</p>
+                                            <h4 class="text-base font-black text-indigo-600" id="excelAutoBarcodeRows">0
+                                                Baris</h4>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Progress Bar Saat Proses Simpan -->
+                                <div id="bulkUploadProgressContainer"
+                                    class="hidden bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-2.5">
+                                    <div class="flex items-center justify-between text-xs font-bold">
+                                        <span class="text-slate-700 flex items-center gap-2">
+                                            <i class="fas fa-spinner fa-spin text-blue-600"></i> <span
+                                                id="bulkProgressLabel">Sedang menyimpan data ke SAP...</span>
+                                        </span>
+                                        <span class="text-blue-600 font-black" id="bulkProgressPercent">0%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-200 rounded-full h-3 overflow-hidden">
+                                        <div id="bulkProgressBar"
+                                            class="bg-blue-600 h-3 rounded-full transition-all duration-300"
+                                            style="width: 0%"></div>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400 text-center font-medium"
+                                        id="bulkProgressDetail">Memproses baris 0 dari 0...</p>
+                                </div>
+
+                                <!-- Tabel Pratinjau Data -->
+                                <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+                                    <div
+                                        class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                                        <span class="text-xs font-bold text-slate-700 flex items-center gap-2">
+                                            <i class="fas fa-table text-slate-400"></i> Pratinjau Isi File (Maksimal 10
+                                            baris pertama)
+                                        </span>
+                                        <span class="text-[11px] text-slate-500 font-mono font-bold"
+                                            id="excelFileNameBadge">file.xlsx</span>
+                                    </div>
+                                    <div class="overflow-x-auto max-h-72">
+                                        <table class="w-full text-left text-xs">
+                                            <thead
+                                                class="bg-slate-100/70 text-slate-600 font-bold border-b border-slate-200 text-[11px] uppercase whitespace-nowrap">
+                                                <tr>
+                                                    <th class="p-2.5 text-center">No</th>
+                                                    <th class="p-2.5">Nama Mesin / Peralatan</th>
+                                                    <th class="p-2.5 text-center">Kategori</th>
+                                                    <th class="p-2.5">Plant</th>
+                                                    <th class="p-2.5">Lokasi (FLoc)</th>
+                                                    <th class="p-2.5">Work Center</th>
+                                                    <th class="p-2.5">Cost Center</th>
+                                                    <th class="p-2.5">Merk</th>
+                                                    <th class="p-2.5">Model</th>
+                                                    <th class="p-2.5">Serial No</th>
+                                                    <th class="p-2.5">Tahun</th>
+                                                    <th class="p-2.5">Barcode Fisik</th>
+                                                    <th class="p-2.5 text-center">Status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="excelPreviewTbody"
+                                                class="divide-y divide-slate-100 font-medium text-slate-700 whitespace-nowrap">
+                                                <!-- Populated dynamically -->
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <!-- Tombol Aksi Simpan -->
+                                <div class="flex items-center justify-end gap-3 pt-1">
+                                    <button type="button" onclick="resetBulkExcelForm()"
+                                        class="px-4 py-2.5 text-slate-500 hover:text-slate-800 font-bold text-xs">
+                                        Ganti File Lain
+                                    </button>
+                                    <button type="button" id="btnExecuteBulkUpload" onclick="executeBulkUpload()"
+                                        class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-sm transition-all hover:shadow-md active:scale-95 flex items-center gap-2">
+                                        <i class="fas fa-cloud-arrow-up"></i> Simpan Seluruh Aset ke SAP
+                                    </button>
+                                </div>
+
+                            </div>
+
+                            <!-- Langkah 4: Hasil Selesai & Cetak Stiker Massal -->
+                            <div id="bulkResultSection"
+                                class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-6 space-y-4">
+                                <div class="flex items-center gap-3">
+                                    <div
+                                        class="w-12 h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xl shrink-0 shadow-xs">
+                                        <i class="fas fa-circle-check"></i>
+                                    </div>
+                                    <div>
+                                        <h4 class="text-sm font-black text-emerald-950">Upload Aset Berhasil Selesai!
+                                        </h4>
+                                        <p class="text-xs text-emerald-800" id="bulkResultSummary">Seluruh aset telah
+                                            berhasil didaftarkan ke sistem SAP.</p>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-emerald-200">
+                                    <button type="button" onclick="printBulkImportResults()"
+                                        class="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs transition-all">
+                                        <i class="fas fa-print"></i> Cetak Lembaran Stiker
+                                    </button>
+                                    <button type="button" onclick="exportZipBulkImportResults()"
+                                        class="py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs transition-all">
+                                        <i class="fas fa-file-zipper"></i> Unduh File ZIP QR
+                                    </button>
+                                    <button type="button" onclick="downloadResultExcel()"
+                                        class="py-3 px-4 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs transition-all">
+                                        <i class="fas fa-file-excel text-emerald-600"></i> Download Excel Hasil (+No
+                                        SAP)
+                                    </button>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- ================================================================= -->
+                        <!-- VIEW 2: FORMULIR INPUT MANUAL SATUAN (CLEAN SINGLE CARD)          -->
+                        <!-- ================================================================= -->
+                        <div id="viewSingleAsset" class="hidden">
+                            <div class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-xs space-y-6">
+
+                                <!-- Header Formulir & Tombol AI Scanner -->
+                                <div
+                                    class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                                    <div>
+                                        <h3 class="text-base font-black text-slate-900">Formulir Pendaftaran 1 Aset Baru
+                                        </h3>
+                                        <p class="text-xs text-slate-500 mt-0.5">Lengkapi data berikut. Tanda bintang
+                                            (<span class="text-rose-500 font-bold">*</span>) wajib diisi.</p>
+                                    </div>
+                                    <button type="button" id="btnOpenAiScanner" onclick="openCamera()"
+                                        class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all hover:shadow-md flex items-center gap-2 self-start sm:self-center active:scale-95">
+                                        <i class="fas fa-camera"></i> Gunakan AI Scanner
+                                    </button>
+                                </div>
+
+                                <!-- 1. DATA POKOK MESIN -->
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">
+                                            Nama Mesin / Peralatan <span class="text-rose-500">*</span>
+                                        </label>
+                                        <input type="text" id="saName" maxlength="40" oninput="updateSaStickerPreview()"
+                                            placeholder="Contoh: CNC ROUTER HEIAN NC-431..."
+                                            class="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-700 mb-1">
+                                                Kategori Mesin / Aset <span class="text-rose-500">*</span>
+                                            </label>
+                                            <select id="saCat"
+                                                class="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500">
+                                                <option value="">-- Pilih Kategori --</option><option value="M">M - Machines</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-700 mb-1">
+                                                Plant Pabrik <span class="text-rose-500">*</span>
+                                            </label>
+                                            <select id="saPlant"
+                                                class="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500">
+                                                <option value="1000" <% IF gv_active_plant='1000' . %>selected<% ENDIF.
+                                                        %>>1000 - KMI 1 Sidoarjo</option>
+                                                <option value="2000" <% IF gv_active_plant='2000' . %>selected<% ENDIF.
+                                                        %>>2000 - KMI 2 Sidoarjo</option>
+                                                <option value="3000" <% IF gv_active_plant='3000' . %>selected<% ENDIF.
+                                                        %>>3000 - KMI 3 Semarang</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 2. PENEMPATAN & LOKASI -->
+                                <div class="pt-2 border-t border-slate-100 space-y-4">
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-700 mb-1">
+                                                Work Center PM (Opsional)
+                                            </label>
+                                            <select id="saWc"
+                                                class="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500">
+                                                <option value="">-- Pilih Work Center --</option><option value="PMKM002">PMKM002</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-700 mb-1">
+                                                Lokasi Fungsional (FLoc)
+                                            </label>
+                                            <select id="saFloc"
+                                                class="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500">
+                                                <option value="">-- Pilih Lokasi --</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 3. SPESIFIKASI TAMBAHAN (OPSIONAL) -->
+                                <div class="pt-2 border-t border-slate-100 space-y-4">
+                                    <div class="flex items-center justify-between">
+                                        <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                                            Spesifikasi Pabrikan & Biaya (Opsional)</h4>
+                                        <span class="text-[11px] text-blue-600 font-medium">Bisa diisi otomatis via AI
+                                            Scanner</span>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                                        <div>
+                                            <label class="block text-xs font-medium text-slate-600 mb-1">Merk /
+                                                Pabrikan</label>
+                                            <input type="text" id="saManufacture" maxlength="30"
+                                                placeholder="Contoh: HEIAN / TOYOTA"
+                                                class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-medium text-slate-600 mb-1">Model /
+                                                Tipe</label>
+                                            <input type="text" id="saModel" maxlength="20" placeholder="Contoh: NC-431P"
+                                                class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-medium text-slate-600 mb-1">Nomor Seri
+                                                (S/N)</label>
+                                            <input type="text" id="saSerial" maxlength="30"
+                                                placeholder="Contoh: SN-9812489"
+                                                class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-medium text-slate-600 mb-1">Tahun
+                                                Pembuatan</label>
+                                            <input type="text" id="saYear" maxlength="4" placeholder="Contoh: 2023"
+                                                class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500">
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-medium text-slate-600 mb-1">Cost Center
+                                                (Opsional)</label>
+                                            <input type="text" id="saCostCenter" maxlength="10"
+                                                placeholder="Contoh: 210100"
+                                                class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-medium text-slate-600 mb-1">Barcode Kustom
+                                                (Opsional)</label>
+                                            <input type="text" id="saBarcode" maxlength="25"
+                                                oninput="updateSaStickerPreview()"
+                                                placeholder="Kosongkan jika ingin nomor SAP otomatis"
+                                                class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 4. LIVE PREVIEW & TOMBOL SIMPAN -->
+                                <div
+                                    class="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+
+                                    <!-- Mini Sticker Preview -->
+                                    <div
+                                        class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                                        <div id="saPreviewQr"
+                                            class="p-1 bg-white border border-slate-200 rounded-lg shrink-0"></div>
+                                        <div class="text-left">
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                                Pratinjau Stiker Barcode:</p>
+                                            <p id="saPreviewName"
+                                                class="text-xs font-black text-slate-800 line-clamp-1 max-w-[220px]">
+                                                NAMA ASET</p>
+                                            <p id="saPreviewCode" class="text-xs font-mono font-bold text-blue-600">
+                                                [NOMOR SAP OTOMATIS]</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Buttons -->
+                                    <div class="flex items-center gap-3 self-end sm:self-center">
+                                        <button type="button" onclick="resetSingleAssetForm()"
+                                            class="px-4 py-2.5 text-slate-500 hover:text-slate-800 font-bold text-xs">
+                                            Bersihkan Form
+                                        </button>
+                                        <button type="button" id="btnSubmitSingleAsset" onclick="submitSingleAsset()"
+                                            class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-sm transition-all hover:shadow-md active:scale-95 flex items-center gap-2">
+                                            <i class="fas fa-check"></i> Simpan Aset ke SAP
+                                        </button>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+
+                    </div>
+            </main>
+
+            <!-- ================================================================= -->
+            <!-- MODAL: AI CAMERA SCANNER (PERSIS MEKANIK_WO_PROCESS.HTM)          -->
+            <!-- ================================================================= -->
+            <div id="cameraModal"
+                class="hidden modal-closed fixed inset-0 z-[-9999] bg-slate-900/80 backdrop-blur-sm items-center justify-center p-4 pointer-events-none"
+                style="display: none !important; pointer-events: none !important; visibility: hidden !important; opacity: 0 !important; z-index: -9999 !important;">
+                <div
+                    class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md text-center relative border border-slate-200 animate-fade-in pointer-events-auto">
+                    <button type="button"
+                        class="absolute top-4 right-4 text-slate-400 hover:text-rose-500 text-xl transition-colors"
+                        onclick="closeCamera()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                    <div id="camTitle"
+                        class="text-blue-600 font-bold text-xl mb-1 flex items-center justify-center gap-2">
+                        <i class="fas fa-robot text-2xl"></i> AI Nameplate Scanner
+                    </div>
+                    <p id="camSubtitle" class="text-slate-500 text-xs mb-4 font-medium">Arahkan kamera ke pelat
+                        spesifikasi / nameplate mesin</p>
+
+                    <div class="bg-slate-100 rounded-xl p-2 border-2 border-dashed border-blue-300 mb-4">
+                        <video id="videoElement" class="w-full h-56 rounded-lg bg-black object-cover" autoplay
+                            playsinline></video>
+                        <canvas id="canvasElement" class="hidden"></canvas>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <label
+                            class="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors border border-slate-200">
+                            <i class="fas fa-image text-blue-600"></i> Pilih File Foto
+                            <input type="file" id="aiFileInput" accept="image/*" class="hidden"
+                                onchange="handleAiFileUpload(this)">
+                        </label>
+                        <button type="button" id="btnCaptureAction"
+                            class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 active:scale-95"
+                            onclick="capturePhotoAct()">
+                            <i class="fas fa-camera"></i> Scan Nameplate
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================================================================= -->
+            <!-- MODAL: SINGLE DIRECT PRINT STICKER                                -->
+            <!-- ================================================================= -->
+            <div id="directPrintModal"
+                class="hidden modal-closed fixed inset-0 z-[-9999] bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4 pointer-events-none"
+                style="display: none !important; pointer-events: none !important; visibility: hidden !important; opacity: 0 !important; z-index: -9999 !important;">
+                <div
+                    class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 text-center space-y-4 border border-slate-200 pointer-events-auto">
+                    <h4 class="text-sm font-black text-slate-900">Stiker Aset Siap Dicetak</h4>
+                    <div id="directPrintQrContainer"
+                        class="p-3 bg-slate-50 rounded-xl border border-slate-200 inline-block"></div>
+                    <div>
+                        <p id="directPrintName" class="text-xs font-black text-slate-800"></p>
+                        <p id="directPrintCode" class="text-xs font-mono font-bold text-blue-600"></p>
+                    </div>
+                    <div class="flex items-center gap-2 pt-2">
+                        <button type="button" onclick="closeDirectPrintModal()"
+                            class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs">
+                            Tutup
+                        </button>
+                        <button type="button" onclick="executeDirectPrint()"
+                            class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs">
+                            <i class="fas fa-print"></i> Cetak Sekarang
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================================================================= -->
+            <!-- PRINT SECTION FOR SHEET STICKERS (HIDDEN ON SCREEN, SHOWN ON PRINT) -->
+            <!-- ================================================================= -->
+            <div id="printSection" style="display: none;">
+                <div id="printContainer"
+                    style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%;">
+                    <!-- Stiker items injected dynamically -->
+                </div>
+            </div>
+
+            <!-- Hidden Offscreen Container for QR ZIP Rendering -->
+            <div id="zipRenderContainer"
+                style="position: absolute; left: -9999px; top: -9999px; width: 300px; height: 350px;"></div>
+
+            <script>
+                // =================================================================
+                // MODE SWITCHER (SINGLE VS BULK)
+                // =================================================================
+                function switchMode(mode) {
+                    if (mode === 'bulk') {
+                        $('#viewBulkExcel').removeClass('hidden');
+                        $('#viewSingleAsset').addClass('hidden');
+                        $('#tabBtnBulk').removeClass('border-slate-200 hover:border-slate-300 bg-white shadow-none')
+                            .addClass('border-emerald-500 shadow-sm ring-2 ring-emerald-500/20 bg-emerald-50/20');
+                        $('#tabBtnSingle').removeClass('border-blue-500 shadow-sm ring-2 ring-blue-500/20 bg-blue-50/20')
+                            .addClass('border-slate-200 hover:border-slate-300 bg-white shadow-none');
+                    } else {
+                        $('#viewSingleAsset').removeClass('hidden');
+                        $('#viewBulkExcel').addClass('hidden');
+                        $('#tabBtnSingle').removeClass('border-slate-200 hover:border-slate-300 bg-white shadow-none')
+                            .addClass('border-blue-500 shadow-sm ring-2 ring-blue-500/20 bg-blue-50/20');
+                        $('#tabBtnBulk').removeClass('border-emerald-500 shadow-sm ring-2 ring-emerald-500/20 bg-emerald-50/20')
+                            .addClass('border-slate-200 hover:border-slate-300 bg-white shadow-none');
+                        updateSaStickerPreview();
+                    }
+                }
+
+                // =================================================================
+                // SINGLE ASSET REGISTRATION & LIVE QR STICKER
+                // =================================================================
+                function resetSingleAssetForm() {
+                    $('#saName').val('');
+                    $('#saCat').val('');
+                    $('#saWc').val('');
+                    $('#saFloc').val('');
+                    $('#saCostCenter').val('');
+                    $('#saManufacture').val('');
+                    $('#saModel').val('');
+                    $('#saSerial').val('');
+                    $('#saYear').val('');
+                    $('#saBarcode').val('');
+                    updateSaStickerPreview();
+                }
+
+                function updateSaStickerPreview() {
+                    var name = $('#saName').val().trim() || 'NAMA ASET';
+                    var barcode = $('#saBarcode').val().trim();
+                    var dispCode = barcode ? barcode : '[NOMOR SAP OTOMATIS]';
+
+                    $('#saPreviewName').text(name);
+                    $('#saPreviewCode').text(dispCode);
+
+                    var container = document.getElementById('saPreviewQr');
+                    if (container) {
+                        container.innerHTML = '';
+                        new QRCode(container, {
+                            text: barcode ? barcode : 'SAMPLE-SAP-EQUNR',
+                            width: 70,
+                            height: 70,
+                            colorDark: '#000000',
+                            colorLight: '#ffffff',
+                            correctLevel: QRCode.CorrectLevel.M
+                        });
+                    }
+                }
+
+                function submitSingleAsset() {
+                    var name = $('#saName').val().trim();
+                    if (!name) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Nama Mesin Wajib Diisi!',
+                            text: 'Silakan isi nama atau deskripsi peralatan terlebih dahulu.',
+                            confirmButtonColor: '#2563eb'
+                        });
+                        return;
+                    }
+
+                    var cat = $('#saCat').val();
+                    if (!cat) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Kategori Mesin Wajib Dipilih!',
+                            text: 'Silakan pilih Kategori Mesin / Aset terlebih dahulu, atau gunakan AI Scanner.',
+                            confirmButtonColor: '#2563eb'
+                        });
+                        return;
+                    }
+
+                    var btn = $('#btnSubmitSingleAsset');
+                    btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Menyimpan ke SAP...');
+
+                    var payload = {
+                        name: name,
+                        plant: $('#saPlant').val(),
+                        cat: $('#saCat').val(),
+                        floc: $('#saFloc').val(),
+                        work_center: $('#saWc').val(),
+                        costcenter: $('#saCostCenter').val().trim(),
+                        manufacturer: $('#saManufacture').val().trim(),
+                        model: $('#saModel').val().trim(),
+                        serno: $('#saSerial').val().trim(),
+                        year: $('#saYear').val().trim(),
+                        barcode: $('#saBarcode').val().trim()
+                    };
+
+                    var formData = new FormData();
+                    for (var key in payload) {
+                        formData.append(key, payload[key]);
+                    }
+
+                    fetch('test_admin_asset_create.htm?ajax=create_asset', {
+                        method: 'POST',
+                        body: formData
+                    })
+                        .then(res => res.json())
+                        .then(data => {
+                            btn.prop('disabled', false).html('<i class="fas fa-check"></i> Simpan Aset ke SAP');
+                            if (data.success) {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Aset Berhasil Disimpan ke SAP!',
+                                    html: `
+                            <div class="space-y-3 text-left p-3.5 bg-slate-50 rounded-xl border border-slate-200 mt-2 text-xs">
+                                <div><span class="text-slate-400 font-bold uppercase text-[10px]">Nama Peralatan:</span><br><b class="text-slate-900">${data.name}</b></div>
+                                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200">
+                                    <div><span class="text-slate-400 font-bold uppercase text-[10px]">Nomor Resmi SAP (EQUNR):</span><br><b class="font-mono text-emerald-600 text-sm">${data.clean_equnr}</b></div>
+                                    <div><span class="text-slate-400 font-bold uppercase text-[10px]">Kode Barcode:</span><br><b class="font-mono text-blue-600 text-sm">${data.disp_code}</b></div>
+                                </div>
+                            </div>
+                        `,
+                                    showCancelButton: true,
+                                    confirmButtonText: '<i class="fas fa-print"></i> Cetak Stiker QR',
+                                    cancelButtonText: '<i class="fas fa-list"></i> Lihat Daftar Aset',
+                                    confirmButtonColor: '#059669',
+                                    cancelButtonColor: '#2563eb'
+                                }).then((result) => {
+                                    if (result.isConfirmed) {
+                                        openDirectPrintSticker(data.name, data.disp_code);
+                                    } else {
+                                        window.location.href = 'test_admin_asset_list.htm';
+                                    }
+                                });
+                            } else {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Gagal Menyimpan ke SAP',
+                                    text: data.message || 'Terjadi kesalahan sistem SAP.'
+                                });
+                            }
+                        })
+                        .catch(err => {
+                            btn.prop('disabled', false).html('<i class="fas fa-check"></i> Simpan Aset ke SAP');
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Kesalahan Jaringan',
+                                text: err.toString()
+                            });
+                        });
+                }
+
+                function openDirectPrintSticker(name, code) {
+                    $('#directPrintName').text(name);
+                    $('#directPrintCode').text(code);
+
+                    var container = document.getElementById('directPrintQrContainer');
+                    if (container) {
+                        container.innerHTML = '';
+                        new QRCode(container, {
+                            text: code,
+                            width: 140,
+                            height: 140,
+                            colorDark: '#000000',
+                            colorLight: '#ffffff',
+                            correctLevel: QRCode.CorrectLevel.M
+                        });
+                    }
+
+                    var modal = document.getElementById('directPrintModal');
+                    if (modal) {
+                        modal.classList.remove('hidden', 'pointer-events-none', 'modal-closed');
+                        modal.classList.add('flex', 'pointer-events-auto');
+                        modal.style.setProperty('display', 'flex', 'important');
+                        modal.style.setProperty('pointer-events', 'auto', 'important');
+                        modal.style.setProperty('visibility', 'visible', 'important');
+                        modal.style.setProperty('opacity', '1', 'important');
+                        modal.style.setProperty('z-index', '9999', 'important');
+                    }
+                }
+
+                function closeDirectPrintModal() {
+                    var modal = document.getElementById('directPrintModal');
+                    if (modal) {
+                        modal.classList.add('hidden', 'pointer-events-none', 'modal-closed');
+                        modal.classList.remove('flex', 'pointer-events-auto');
+                        modal.style.setProperty('display', 'none', 'important');
+                        modal.style.setProperty('pointer-events', 'none', 'important');
+                        modal.style.setProperty('visibility', 'hidden', 'important');
+                        modal.style.setProperty('opacity', '0', 'important');
+                        modal.style.setProperty('z-index', '-9999', 'important');
+                    }
+                    window.location.href = 'test_admin_asset_list.htm';
+                }
+
+                function executeDirectPrint() {
+                    var name = $('#directPrintName').text();
+                    var code = $('#directPrintCode').text();
+                    bulkPrintStickers([{ name: name, code: code }]);
+                }
+
+                // =================================================================
+                // AI CAMERA SCANNER (POWERED BY GEMINI AI - PERSIS MEKANIK_WO_PROCESS)
+                // =================================================================
+                var videoStream = null;
+
+                function openCamera() {
+                    var modal = document.getElementById('cameraModal');
+                    if (modal) {
+                        modal.classList.remove('hidden', 'pointer-events-none', 'modal-closed');
+                        modal.classList.add('flex', 'pointer-events-auto');
+                        modal.style.setProperty('display', 'flex', 'important');
+                        modal.style.setProperty('pointer-events', 'auto', 'important');
+                        modal.style.setProperty('visibility', 'visible', 'important');
+                        modal.style.setProperty('opacity', '1', 'important');
+                        modal.style.setProperty('z-index', '10005', 'important');
+                    }
+
+                    var video = document.getElementById('videoElement');
+                    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                        navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+                            .then(function (stream) {
+                                videoStream = stream;
+                                if (video) video.srcObject = stream;
+                            })
+                            .catch(function (err) {
+                                console.warn('Akses kamera tidak dapat dibuka:', err);
+                            });
+                    }
+                }
+
+                function closeCamera() {
+                    var modal = document.getElementById('cameraModal');
+                    if (modal) {
+                        modal.classList.add('hidden', 'pointer-events-none', 'modal-closed');
+                        modal.classList.remove('flex', 'pointer-events-auto');
+                        modal.style.setProperty('display', 'none', 'important');
+                        modal.style.setProperty('pointer-events', 'none', 'important');
+                        modal.style.setProperty('visibility', 'hidden', 'important');
+                        modal.style.setProperty('opacity', '0', 'important');
+                        modal.style.setProperty('z-index', '-9999', 'important');
+                    }
+                    if (videoStream) {
+                        videoStream.getTracks().forEach(track => track.stop());
+                        videoStream = null;
+                    }
+                }
+
+                async function capturePhotoAct() {
+                    var video = document.getElementById('videoElement');
+                    var canvas = document.getElementById('canvasElement');
+                    var context = canvas.getContext('2d');
+
+                    var MAX_WIDTH = 800;
+                    var scale = 1;
+                    if (video.videoWidth > MAX_WIDTH) {
+                        scale = MAX_WIDTH / video.videoWidth;
+                    }
+
+                    canvas.width = (video.videoWidth || 640) * scale;
+                    canvas.height = (video.videoHeight || 480) * scale;
+                    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+                    var imageDataUrl = canvas.toDataURL('image/jpeg', 0.6);
+                    var base64Image = imageDataUrl.split(',')[1];
+
+                    closeCamera();
+                    processAiNameplate(base64Image);
+                }
+
+                function handleAiFileUpload(input) {
+                    if (input.files && input.files[0]) {
+                        var file = input.files[0];
+                        var reader = new FileReader();
+                        reader.onload = function (e) {
+                            var img = new Image();
+                            img.onload = function () {
+                                var canvas = document.getElementById('canvasElement');
+                                var context = canvas.getContext('2d');
+                                var MAX_WIDTH = 800;
+                                var scale = 1;
+                                if (img.width > MAX_WIDTH) {
+                                    scale = MAX_WIDTH / img.width;
+                                }
+                                canvas.width = img.width * scale;
+                                canvas.height = img.height * scale;
+                                context.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                var imageDataUrl = canvas.toDataURL('image/jpeg', 0.6);
+                                var base64Image = imageDataUrl.split(',')[1];
+                                closeCamera();
+                                processAiNameplate(base64Image);
+                            };
+                            img.src = e.target.result;
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                }
+
+                async function processAiNameplate(base64Image) {
+                    Swal.fire({
+                        title: 'AI Scanner Sedang Menganalisis...',
+                        html: `
+                    <p class="text-xs text-slate-500 mb-4">Membaca pelat spesifikasi mesin dengan Gemini AI</p>
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-3xl shadow-inner mb-3 animate-pulse">
+                        <i class="fas fa-robot"></i>
+                    </div>
+                    <p class="text-[11px] text-slate-400">Mengekstrak Merk, Model, Serial Number, dan Tahun...</p>
+                `,
+                        showConfirmButton: false,
+                        allowOutsideClick: false,
+                        customClass: { popup: 'rounded-2xl' }
+                    });
+
+                    var aiPrompt = "Anda adalah asisten engineering ahli industri untuk membaca pelat nama / nameplate mesin produksi, utility, dan peralatan pabrik.\n" +
+                        "Tugas Anda: Ekstrak data dari foto pelat nama ini menjadi objek JSON.\n\n" +
+                        "ATURAN EKSTRAKSI DATA:\n" +
+                        "1. 'name': Nama/Deskripsi Mesin yang jelas dan deskriptif (gabungan jenis peralatan + merk + model, contoh: 'AC PANASONIC 2PK', 'CNC ROUTER HEIAN NC-431', 'FORKLIFT TOYOTA 3T FD30', 'POMPA AIR GRUNDFOS CR-5'). Maksimal 40 karakter standar SAP.\n" +
+                        "2. 'category': Kode 1 huruf Kategori Aset Standar SAP (PILIH SALAH SATU YANG PALING SESUAI):\n" +
+                        "   - 'C' : General Service Equipment / Utility / Fasilitas (AC/Pendingin udara, Chiller, Kipas angin/Exhaust, Kompresor, Genset/Generator, Lampu, Pompa Air, Komputer, Furniture kantor, Trafo listrik)\n" +
+                        "   - 'M' : Machines Production (Mesin Produksi kayu/logam: CNC, Router, Saw/Gergaji, Mesin Potong, Bubut, Planer, Moulder, Sanding, Mesin Bor, Mesin Las pabrik)\n" +
+                        "   - 'B' : Construction machinery / Alat Angkut (Forklift, Hand Pallet, Crane, Wheel Loader, Truk, Conveyor angkut)\n" +
+                        "   - 'Q' : Test/measurement equipment (Alat Ukur, Kalibrasi, Sensor, Timbangan digital)\n" +
+                        "   - 'T' : Tool Equipment (Perkakas tangan mekanik, Tooling khusus, Jig)\n" +
+                        "   - 'P' : Production resources/tools\n" +
+                        "3. 'manufacturer': Merk/Pabrikan (contoh: 'Panasonic', 'Daikin', 'Heian', 'Toyota', 'Bosch', 'Grundfos', 'Siemens').\n" +
+                        "4. 'model': Tipe atau Model lengkap dari pelat (contoh: 'CS-YN18WKJ', 'NC-431P', 'FD30', 'GWS 060').\n" +
+                        "5. 'serno': Nomor Seri Pabrik (Serial Number / S/N / No. Seri).\n" +
+                        "6. 'year': Tahun Pembuatan mesin (4 digit angka tahun, contoh: '2023', jika tidak tertera di pelat kosongkan).\n\n" +
+                        "OUTPUT WAJIB HANYA FORMAT JSON MURNI TANPA MARKDOWN / PENJELASAN:\n" +
+                        "{\"name\":\"...\",\"category\":\"...\",\"manufacturer\":\"...\",\"model\":\"...\",\"serno\":\"...\",\"year\":\"...\"}";
+
+                    var payload = {
+                        "contents": [{
+                            "parts": [
+                                { "text": aiPrompt },
+                                { "inlineData": { "mimeType": "image/jpeg", "data": base64Image } }
+                            ]
+                        }]
+                    };
+
+                    let maxRetries = 3;
+                    let success = false;
+                    let data = null;
+
+                    while (maxRetries > 0 && !success) {
+                        try {
+                            const response = await fetch("/api/gemini/generate", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify(payload)
+                            });
+                            data = await response.json();
+
+                            if (!response.ok) {
+                                if (data.error && data.error.message && data.error.message.includes("high demand")) {
+                                    maxRetries--;
+                                    await new Promise(r => setTimeout(r, 2000));
+                                    continue;
+                                } else {
+                                    throw new Error(data.error ? data.error.message : "API Error");
+                                }
+                            }
+                            success = true;
+                        } catch (error) {
+                            if (maxRetries <= 1) {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Gagal Menghubungi AI Scanner',
+                                    text: 'Tidak dapat menghubungi layanan Gemini AI: ' + error.message,
+                                    confirmButtonColor: '#2563eb'
+                                });
+                                return;
+                            }
+                            maxRetries--;
+                            await new Promise(r => setTimeout(r, 2000));
+                        }
+                    }
+
+                    if (success && data && data.candidates && data.candidates.length > 0) {
+                        try {
+                            var rawText = data.candidates[0].content.parts[0].text;
+                            rawText = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+                            var jsonStart = rawText.indexOf('{');
+                            var jsonEnd = rawText.lastIndexOf('}');
+                            if (jsonStart !== -1 && jsonEnd !== -1) {
+                                rawText = rawText.substring(jsonStart, jsonEnd + 1);
+                            }
+                            var res = JSON.parse(rawText);
+
+                            // Populate form fields
+                            if (res.name) {
+                                $('#saName').val(res.name.substring(0, 40));
+                            }
+
+                            // Otomatis tentukan & pilih Kategori Mesin / Aset
+                            if (res.category) {
+                                var catCode = res.category.toUpperCase().trim();
+                                $('#saCat').val(catCode);
+                            }
+
+                            if (res.manufacturer) $('#saManufacture').val(res.manufacturer);
+                            if (res.model) $('#saModel').val(res.model);
+                            if (res.serno) $('#saSerial').val(res.serno);
+                            if (res.year) $('#saYear').val(res.year);
+
+                            updateSaStickerPreview();
+
+                            var catLabel = $('#saCat option:selected').text();
+                            if (!catLabel || catLabel.includes('-- Pilih')) {
+                                catLabel = res.category ? 'Kategori ' + res.category : '-';
+                            }
+
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'AI Berhasil Membaca Pelat Nama!',
+                                html: `
+                            <div class="text-left text-xs p-3.5 bg-slate-50 rounded-xl space-y-2 border border-slate-200 mt-2">
+                                <div><span class="text-slate-400 font-bold uppercase text-[10px]">Nama Mesin Terdeteksi:</span><br><b class="text-slate-900">${res.name || '-'}</b></div>
+                                <div class="p-2 bg-emerald-50 rounded-lg border border-emerald-200">
+                                    <span class="text-slate-400 font-bold uppercase text-[10px]">Kategori Aset (Ditentukan AI):</span><br>
+                                    <b class="text-emerald-700 font-bold">${catLabel}</b>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200">
+                                    <div><span class="text-slate-400 font-bold uppercase text-[10px]">Merk:</span><br><b class="text-blue-600">${res.manufacturer || '-'}</b></div>
+                                    <div><span class="text-slate-400 font-bold uppercase text-[10px]">Model:</span><br><b class="text-blue-600">${res.model || '-'}</b></div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200">
+                                    <div><span class="text-slate-400 font-bold uppercase text-[10px]">Serial Number:</span><br><b class="font-mono text-slate-800">${res.serno || '-'}</b></div>
+                                    <div><span class="text-slate-400 font-bold uppercase text-[10px]">Tahun:</span><br><b class="text-slate-800">${res.year || '-'}</b></div>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-3">Kolom formulir dan kategori telah otomatis diisi oleh AI. Silakan periksa kembali sebelum menyimpan.</p>
+                        `,
+                                confirmButtonColor: '#059669',
+                                confirmButtonText: 'Sip, Lanjutkan'
+                            }).then(() => {
+                                cleanupSweetAlert();
+                            });
+                        } catch (e) {
+                            Swal.fire({
+                                icon: 'info',
+                                title: 'Hasil AI Diterima',
+                                text: data.candidates[0].content.parts[0].text,
+                                confirmButtonColor: '#2563eb'
+                            }).then(() => { cleanupSweetAlert(); });
+                        }
+                    } else {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'AI Tidak Mendeteksi Teks',
+                            text: 'AI tidak dapat mendeteksi informasi pada pelat nama dengan jelas. Silakan ambil foto lebih dekat dan terang, atau ketik secara manual.',
+                            confirmButtonColor: '#2563eb'
+                        }).then(() => { cleanupSweetAlert(); });
+                    }
+                }
+
+                // =================================================================
+                // BULK EXCEL TEMPLATE DOWNLOAD (11 KOLOM STANDAR IE01)
+                // =================================================================
+                function downloadExcelTemplate() {
+                    const ws_data = [
+                        [
+                            "Description / Nama Peralatan *",
+                            "Equipment Category *",
+                            "Maintenance Plant *",
+                            "Functional Location",
+                            "Main Work Center",
+                            "Cost Center",
+                            "Manufacturer",
+                            "Model Number",
+                            "Manufacturer Serial No",
+                            "Tahun Pembuatan (BAUJJ)",
+                            "Inventory No / Barcode"
+                        ],
+                        ["Kereta Dorong Material A1", "C", "2000", "", "PMKM002", "210100", "Lokal", "KD-300", "", "2023", ""],
+                        ["Laptop MSI Modern 14 B11M", "C", "2000", "", "PMKM002", "210200", "MSI", "Modern 14", "MSI-SN992831", "2024", ""],
+                        ["Mesin Gerinda Tangan Bosch", "M", "2000", "", "PMKM002", "", "Bosch", "GWS 060", "BSH-8821", "2022", "GRD-001"],
+                        ["Forklift Toyota 3 Ton FD30", "B", "2000", "", "PMKM002", "", "Toyota", "FD30", "TY-991200", "2021", "FL-014"],
+                        ["Mesin Trafo Las Miller 400A", "M", "2000", "", "PMKM002", "", "Miller", "Syncrowave", "MLR-5541", "2020", "WLD-002"],
+                        ["Kereta Dorong Material A2", "C", "2000", "", "PMKM002", "210100", "Lokal", "KD-300", "", "2023", ""]
+                    ];
+                    const wb = XLSX.utils.book_new();
+                    const ws = XLSX.utils.aoa_to_sheet(ws_data);
+                    ws['!cols'] = [
+                        { wch: 32 }, { wch: 22 }, { wch: 18 }, { wch: 24 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 18 }, { wch: 24 }, { wch: 24 }, { wch: 25 }
+                    ];
+                    XLSX.utils.book_append_sheet(wb, ws, "Master_Aset_IE01");
+                    XLSX.writeFile(wb, "Template_Upload_Aset_SAP_IE01.xlsx");
+                }
+
+                // =================================================================
+                // BULK EXCEL PARSING & EXECUTION (500+ ASSETS)
+                // =================================================================
+                let bulkParsedRows = [];
+                let bulkCreatedResults = [];
+
+                const dropZone = document.getElementById('dropZone');
+                if (dropZone) {
+                    dropZone.addEventListener('click', () => document.getElementById('excelFileInput').click());
+                    dropZone.addEventListener('dragover', (e) => {
+                        e.preventDefault();
+                        dropZone.classList.add('border-blue-500', 'bg-blue-50/50');
+                    });
+                    dropZone.addEventListener('dragleave', () => {
+                        dropZone.classList.remove('border-blue-500', 'bg-blue-50/50');
+                    });
+                    dropZone.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        dropZone.classList.remove('border-blue-500', 'bg-blue-50/50');
+                        if (e.dataTransfer.files.length) {
+                            handleExcelFile(e.dataTransfer.files[0]);
+                        }
+                    });
+                }
+
+                function handleExcelFileSelect(input) {
+                    if (input.files && input.files[0]) {
+                        handleExcelFile(input.files[0]);
+                    }
+                }
+
+                function handleExcelFile(file) {
+                    $('#excelFileNameBadge').text(file.name);
+                    const reader = new FileReader();
+
+                    reader.onload = function (e) {
+                        try {
+                            const data = new Uint8Array(e.target.result);
+                            const workbook = XLSX.read(data, { type: 'array' });
+                            const firstSheetName = workbook.SheetNames[0];
+                            const worksheet = workbook.Sheets[firstSheetName];
+                            const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                            if (rows.length < 2) {
+                                Swal.fire({
+                                    icon: 'warning',
+                                    title: 'File Excel Kosong',
+                                    text: 'File tidak memuat baris data aset. Pastikan baris 1 adalah header kolom dan baris 2 dst adalah data.'
+                                });
+                                return;
+                            }
+
+                            parseAndPreviewExcelRows(rows);
+                        } catch (err) {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal Membaca File Excel',
+                                text: err.toString()
+                            });
+                        }
+                    };
+
+                    reader.readAsArrayBuffer(file);
+                }
+
+                function parseAndPreviewExcelRows(rows) {
+                    bulkParsedRows = [];
+                    const header = rows[0];
+                    let autoBarcodeCount = 0;
+                    let validCount = 0;
+
+                    const tbody = document.getElementById('excelPreviewTbody');
+                    tbody.innerHTML = '';
+
+                    for (let i = 1; i < rows.length; i++) {
+                        const r = rows[i];
+                        if (!r || r.length === 0 || !r[0]) continue; // Skip empty rows
+
+                        const name = (r[0] || '').toString().trim();
+                        const cat = (r[1] || 'M').toString().trim().toUpperCase();
+                        const plant = (r[2] || '2000').toString().trim();
+                        const floc = (r[3] || '').toString().trim();
+                        const work_center = (r[4] || 'PMKM002').toString().trim().toUpperCase();
+                        const costcenter = (r[5] || '').toString().trim();
+                        const manufacturer = (r[6] || '').toString().trim();
+                        const model = (r[7] || '').toString().trim();
+                        const serno = (r[8] || '').toString().trim();
+                        const year = (r[9] || '').toString().trim();
+                        const barcode = (r[10] || '').toString().trim();
+
+                        if (!name) continue;
+
+                        validCount++;
+                        if (!barcode) autoBarcodeCount++;
+
+                        const rowObj = {
+                            rowNum: validCount,
+                            name: name,
+                            cat: cat,
+                            plant: plant,
+                            floc: floc,
+                            work_center: work_center,
+                            costcenter: costcenter,
+                            manufacturer: manufacturer,
+                            model: model,
+                            serno: serno,
+                            year: year,
+                            barcode: barcode
+                        };
+                        bulkParsedRows.push(rowObj);
+
+                        // Render first 10 rows in preview table
+                        if (validCount <= 10) {
+                            const tr = document.createElement('tr');
+                            tr.className = 'hover:bg-slate-50 transition-colors';
+                            tr.innerHTML = `
+                        <td class="p-2.5 text-center font-bold text-slate-400">${validCount}</td>
+                        <td class="p-2.5 font-bold text-slate-900">${name}</td>
+                        <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">${cat}</span></td>
+                        <td class="p-2.5 font-mono">${plant}</td>
+                        <td class="p-2.5 text-slate-500">${floc || '<span class="text-slate-300">-</span>'}</td>
+                        <td class="p-2.5 font-mono font-bold text-blue-600">${work_center}</td>
+                        <td class="p-2.5 font-mono">${costcenter || '<span class="text-slate-300">-</span>'}</td>
+                        <td class="p-2.5">${manufacturer || '<span class="text-slate-300">-</span>'}</td>
+                        <td class="p-2.5">${model || '<span class="text-slate-300">-</span>'}</td>
+                        <td class="p-2.5 font-mono text-[11px]">${serno || '<span class="text-slate-300">-</span>'}</td>
+                        <td class="p-2.5">${year || '<span class="text-slate-300">-</span>'}</td>
+                        <td class="p-2.5 font-mono text-[11px]">${barcode ? `<span class="text-blue-600 font-bold">${barcode}</span>` : '<span class="text-indigo-600 font-bold text-[10px] bg-indigo-50 px-2 py-0.5 rounded-full">Auto-SAP</span>'}</td>
+                        <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100"><i class="fas fa-check"></i> Siap</span></td>
+                    `;
+                            tbody.appendChild(tr);
+                        }
+                    }
+
+                    if (validCount === 0) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Tidak Ada Data Valid',
+                            text: 'Tidak ada baris data dengan "Description / Nama Peralatan" yang terisi.'
+                        });
+                        return;
+                    }
+
+                    $('#excelTotalRows').text(validCount + ' Aset');
+                    $('#excelValidRows').text(validCount + ' Baris');
+                    $('#excelAutoBarcodeRows').text(autoBarcodeCount + ' Baris');
+                    $('#excelPreviewSection').removeClass('hidden');
+                    $('#bulkResultSection').addClass('hidden');
+
+                    // Scroll to preview smoothly
+                    $('html, body').animate({
+                        scrollTop: $("#excelPreviewSection").offset().top - 80
+                    }, 400);
+                }
+
+                function resetBulkExcelForm() {
+                    $('#excelFileInput').val('');
+                    $('#excelPreviewSection').addClass('hidden');
+                    $('#bulkUploadProgressContainer').addClass('hidden');
+                    $('#bulkResultSection').addClass('hidden');
+                    bulkParsedRows = [];
+                    bulkCreatedResults = [];
+                }
+
+                // =================================================================
+                // EXECUTE BATCH BULK UPLOAD TO SAP
+                // =================================================================
+                async function executeBulkUpload() {
+                    if (!bulkParsedRows || bulkParsedRows.length === 0) return;
+
+                    const total = bulkParsedRows.length;
+                    const chunkSize = 20; // 20 items per HTTP chunk for optimal SAP timeout safety
+                    const chunks = [];
+                    for (let i = 0; i < total; i += chunkSize) {
+                        chunks.push(bulkParsedRows.slice(i, i + chunkSize));
+                    }
+
+                    const btn = $('#btnExecuteBulkUpload');
+                    btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Memproses...');
+                    $('#bulkUploadProgressContainer').removeClass('hidden');
+
+                    bulkCreatedResults = [];
+                    let processedCount = 0;
+                    let successTotal = 0;
+                    let failedTotal = 0;
+
+                    for (let c = 0; c < chunks.length; c++) {
+                        const chunk = chunks[c];
+                        const pct = Math.round((processedCount / total) * 100);
+
+                        $('#bulkProgressPercent').text(pct + '%');
+                        $('#bulkProgressBar').css('width', pct + '%');
+                        $('#bulkProgressDetail').text(`Memproses baris ${processedCount + 1} - ${Math.min(processedCount + chunk.length, total)} dari ${total}...`);
+
+                        try {
+                            const formData = new FormData();
+                            formData.append('items_json', JSON.stringify(chunk));
+
+                            const res = await fetch('test_admin_asset_create.htm?ajax=bulk_create_assets', {
+                                method: 'POST',
+                                body: formData
+                            });
+                            const resData = await res.json();
+
+                            if (resData.success) {
+                                successTotal += (resData.created_count || 0);
+                                failedTotal += (resData.failed_count || 0);
+                                if (resData.results && resData.results.length) {
+                                    bulkCreatedResults = bulkCreatedResults.concat(resData.results);
+                                }
+                            } else {
+                                failedTotal += chunk.length;
+                            }
+                        } catch (err) {
+                            failedTotal += chunk.length;
+                        }
+
+                        processedCount += chunk.length;
+                    }
+
+                    // Finish
+                    $('#bulkProgressPercent').text('100%');
+                    $('#bulkProgressBar').css('width', '100%');
+                    $('#bulkProgressDetail').text(`Selesai! Berhasil: ${successTotal}, Gagal: ${failedTotal}`);
+                    btn.prop('disabled', false).html('<i class="fas fa-cloud-arrow-up"></i> Simpan Seluruh Aset ke SAP');
+
+                    $('#bulkResultSummary').text(`Berhasil mendaftarkan ${successTotal} dari ${total} aset ke sistem SAP.`);
+                    $('#bulkResultSection').removeClass('hidden');
+
+                    Swal.fire({
+                        icon: successTotal > 0 ? 'success' : 'error',
+                        title: 'Upload Massal Selesai!',
+                        html: `
+                    <p class="text-xs text-slate-600 mb-2">Proses integrasi BAPI SAP telah selesai.</p>
+                    <div class="grid grid-cols-2 gap-2 text-center text-xs p-3 bg-slate-50 rounded-xl border border-slate-200">
+                        <div class="p-2 bg-emerald-50 rounded-lg border border-emerald-200">
+                            <span class="text-[10px] uppercase font-bold text-emerald-600">Berhasil Disimpan</span>
+                            <h4 class="text-lg font-black text-emerald-700">${successTotal}</h4>
+                        </div>
+                        <div class="p-2 bg-rose-50 rounded-lg border border-rose-200">
+                            <span class="text-[10px] uppercase font-bold text-rose-600">Gagal / Error</span>
+                            <h4 class="text-lg font-black text-rose-700">${failedTotal}</h4>
+                        </div>
+                    </div>
+                `,
+                        confirmButtonColor: '#059669',
+                        confirmButtonText: 'OK, Lihat Opsi Cetak Stiker'
+                    });
+
+                    // Scroll to results
+                    $('html, body').animate({
+                        scrollTop: $("#bulkResultSection").offset().top - 80
+                    }, 400);
+                }
+
+                // =================================================================
+                // PRINT & ZIP GENERATION FOR BULK IMPORT RESULTS
+                // =================================================================
+                function printBulkImportResults() {
+                    if (!bulkCreatedResults || bulkCreatedResults.length === 0) {
+                        Swal.fire({ icon: 'info', title: 'Belum Ada Hasil', text: 'Silakan jalankan proses upload terlebih dahulu.' });
+                        return;
+                    }
+                    const printList = bulkCreatedResults.filter(r => r.success).map(r => ({
+                        name: r.name,
+                        code: r.disp_code || r.clean_equnr
+                    }));
+                    bulkPrintStickers(printList);
+                }
+
+                function exportZipBulkImportResults() {
+                    if (!bulkCreatedResults || bulkCreatedResults.length === 0) {
+                        Swal.fire({ icon: 'info', title: 'Belum Ada Hasil', text: 'Silakan jalankan proses upload terlebih dahulu.' });
+                        return;
+                    }
+                    const zipList = bulkCreatedResults.filter(r => r.success).map(r => ({
+                        name: r.name,
+                        code: r.disp_code || r.clean_equnr
+                    }));
+                    bulkExportZip(zipList);
+                }
+
+                function downloadResultExcel() {
+                    if (!bulkCreatedResults || bulkCreatedResults.length === 0) return;
+
+                    const ws_data = [
+                        ["Status", "Nomor SAP (EQUNR)", "Kode Barcode", "Nama Peralatan", "Plant", "Work Center", "Pesan Sistem"]
+                    ];
+                    bulkCreatedResults.forEach(r => {
+                        ws_data.push([
+                            r.success ? "BERHASIL" : "GAGAL",
+                            r.clean_equnr || "",
+                            r.disp_code || "",
+                            r.name || "",
+                            r.plant || "",
+                            r.work_center || "",
+                            r.message || ""
+                        ]);
+                    });
+
+                    const wb = XLSX.utils.book_new();
+                    const ws = XLSX.utils.aoa_to_sheet(ws_data);
+                    XLSX.utils.book_append_sheet(wb, ws, "Hasil_Upload_SAP");
+                    XLSX.writeFile(wb, "Hasil_Upload_Aset_SAP_" + new Date().toISOString().slice(0, 10) + ".xlsx");
+                }
+
+                function bulkPrintStickers(items) {
+                    if (!items || items.length === 0) return;
+
+                    const printContainer = document.getElementById('printContainer');
+                    printContainer.innerHTML = '';
+
+                    items.forEach((item, idx) => {
+                        const qrId = 'printQr_' + idx;
+                        const card = document.createElement('div');
+                        card.className = 'avoid-break';
+                        card.style.cssText = 'border: 2px solid #000; border-radius: 8px; padding: 10px; text-align: center; background: white; margin-bottom: 10px;';
+                        card.innerHTML = `
+                    <div style="font-size: 8px; font-weight: 800; color: #555; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-bottom: 4px; display: flex; justify-content: space-between;">
+                        <span>ASSET MANAGEMENT</span>
+                        <span>KMI 2 - Sidoarjo</span>
+                    </div>
+                    <div style="font-size: 11px; font-weight: 800; color: #000; margin-bottom: 4px; line-height: 1.2; height: 26px; overflow: hidden;">
+                        ${item.name}
+                    </div>
+                    <div id="${qrId}" style="display: inline-block; padding: 2px;"></div>
+                    <div style="font-size: 12px; font-family: monospace; font-weight: 900; color: #000; margin-top: 4px; letter-spacing: 0.05em;">
+                        ${item.code}
+                    </div>
+                    <div style="font-size: 7px; color: #666; margin-top: 2px;">Scan via Mobile Maintenance</div>
+                `;
+                        printContainer.appendChild(card);
+
+                        new QRCode(document.getElementById(qrId), {
+                            text: item.code,
+                            width: 100,
+                            height: 100,
+                            colorDark: '#000000',
+                            colorLight: '#ffffff',
+                            correctLevel: QRCode.CorrectLevel.M
+                        });
+                    });
+
+                    $('#printSection').show();
+                    setTimeout(function () {
+                        window.print();
+                        $('#printSection').hide();
+                    }, 600);
+                }
+
+                function bulkExportZip(items) {
+                    if (!items || items.length === 0) return;
+
+                    var zip = new JSZip();
+                    var total = items.length;
+                    var processed = 0;
+                    var tempDiv = document.getElementById('zipRenderContainer');
+
+                    Swal.fire({
+                        title: 'Menyiapkan File ZIP...',
+                        html: '<b id="zipProgressText">Memproses 0 dari ' + total + ' gambar QR</b>',
+                        allowOutsideClick: false,
+                        didOpen: () => { Swal.showLoading(); }
+                    });
+
+                    function processItem(idx) {
+                        if (idx >= total) {
+                            Swal.update({ title: 'Mengompresi ke ZIP...', html: 'Hampir selesai...' });
+                            zip.generateAsync({ type: "blob" }).then(function (content) {
+                                saveAs(content, "QR_Codes_Aset_SAP_" + new Date().toISOString().slice(0, 10) + ".zip");
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Ekspor ZIP Berhasil!',
+                                    text: total + ' file gambar QR Code berhasil diunduh.',
+                                    confirmButtonColor: '#2563eb'
+                                });
+                            });
+                            return;
+                        }
+
+                        var item = items[idx];
+                        $('#zipProgressText').text('Memproses ' + (idx + 1) + ' dari ' + total + ' (' + item.name + ')');
+
+                        setTimeout(function () {
+                            renderStickerToCanvas(item.name, item.code, tempDiv, function (canvas) {
+                                var dataUrl = canvas.toDataURL('image/png');
+                                var base64Data = dataUrl.replace(/^data:image\/png;base64,/, '');
+                                var fileName = 'QR_' + item.code.replace(/[^a-zA-Z0-9_\-]/g, '_') + '.png';
+                                zip.file(fileName, base64Data, { base64: true });
+
+                                processItem(idx + 1);
+                            });
+                        }, 60);
+                    }
+
+                    processItem(0);
+                }
+
+                function renderStickerToCanvas(name, code, container, callback) {
+                    container.innerHTML = `
+                <div id="renderCard" style="width: 260px; background: white; padding: 14px; border: 3px solid #0f172a; border-radius: 12px; text-align: center; font-family: 'Plus Jakarta Sans', sans-serif;">
+                    <div style="display: flex; justify-content: space-between; font-size: 8px; font-weight: 800; color: #475569; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin-bottom: 6px;">
+                        <span>ASSET MANAGEMENT</span>
+                        <span>KMI 2 - Sidoarjo</span>
+                    </div>
+                    <div style="font-size: 11px; font-weight: 800; color: #0f172a; margin-bottom: 6px; line-height: 1.2; height: 26px; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                        ${name}
+                    </div>
+                    <div id="canvasQrHolder" style="display: inline-block; padding: 4px; background: white; border: 1px solid #e2e8f0; border-radius: 8px;"></div>
+                    <div style="font-size: 12px; font-family: monospace; font-weight: 900; color: #0f172a; margin-top: 6px; letter-spacing: 0.05em;">
+                        ${code}
+                    </div>
+                    <div style="font-size: 8px; color: #94a3b8; font-weight: 600; margin-top: 2px;">Scan via Mobile Maintenance</div>
+                </div>
+            `;
+
+                    new QRCode(document.getElementById('canvasQrHolder'), {
+                        text: code,
+                        width: 140,
+                        height: 140,
+                        colorDark: '#000000',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+
+                    setTimeout(function () {
+                        var qrImg = container.querySelector('#canvasQrHolder img');
+                        var qrCanvasElem = container.querySelector('#canvasQrHolder canvas');
+
+                        var canvas = document.createElement('canvas');
+                        canvas.width = 280;
+                        canvas.height = 310;
+                        var ctx = canvas.getContext('2d');
+
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                        ctx.strokeStyle = '#0f172a';
+                        ctx.lineWidth = 4;
+                        ctx.strokeRect(10, 10, 260, 290);
+
+                        ctx.fillStyle = '#64748b';
+                        ctx.font = 'bold 9px sans-serif';
+                        ctx.textAlign = 'left';
+                        ctx.fillText('ASSET MANAGEMENT', 22, 30);
+                        ctx.textAlign = 'right';
+                        ctx.fillText('KMI 2 - Sidoarjo', 258, 30);
+
+                        ctx.strokeStyle = '#cbd5e1';
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(22, 36);
+                        ctx.lineTo(258, 36);
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#0f172a';
+                        ctx.font = 'bold 12px sans-serif';
+                        ctx.textAlign = 'center';
+                        var cleanName = name.length > 32 ? name.substring(0, 30) + '...' : name;
+                        ctx.fillText(cleanName, 140, 56);
+
+                        if (qrImg && qrImg.complete && qrImg.naturalWidth > 0) {
+                            ctx.drawImage(qrImg, 70, 72, 140, 140);
+                        } else if (qrCanvasElem) {
+                            ctx.drawImage(qrCanvasElem, 70, 72, 140, 140);
+                        }
+
+                        ctx.font = '900 14px monospace';
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fillText(code, 140, 240);
+
+                        ctx.font = '600 9px sans-serif';
+                        ctx.fillStyle = '#94a3b8';
+                        ctx.fillText('Scan via Mobile Maintenance', 140, 260);
+
+                        callback(canvas);
+                    }, 60);
+                }
+
+                function cleanupSweetAlert() {
+                    $('.swal2-container').remove();
+                    $('body').removeClass('swal2-shown swal2-height-auto');
+                    document.body.style.overflow = '';
+                }
+
+                // Initialize on load
+                $(document).ready(function () {
+                    // Pastikan semua modal tertutup rapat & tidak pernah menghalangi klik halaman
+                    closeCamera();
+                    var prnModal = document.getElementById('directPrintModal');
+                    if (prnModal) {
+                        prnModal.classList.add('hidden', 'pointer-events-none', 'modal-closed');
+                        prnModal.classList.remove('flex', 'pointer-events-auto');
+                        prnModal.style.setProperty('display', 'none', 'important');
+                        prnModal.style.setProperty('pointer-events', 'none', 'important');
+                        prnModal.style.setProperty('visibility', 'hidden', 'important');
+                        prnModal.style.setProperty('opacity', '0', 'important');
+                        prnModal.style.setProperty('z-index', '-9999', 'important');
+                    }
+                    cleanupSweetAlert();
+
+                    var urlParams = new URLSearchParams(window.location.search);
+                    var modeParam = urlParams.get('mode');
+                    if (modeParam === 'bulk') {
+                        switchMode('bulk');
+                    } else {
+                        switchMode('single');
+                    }
+                });
+            </script>
+    <script>
+window.addEventListener('load', function() {
+    setTimeout(function() {
+        var logs = [];
+
+        // Test 1: Click tab bulk
+        var tabBulk = document.getElementById('tabBtnBulk');
+        tabBulk.click();
+        var bulkVis = !document.getElementById('viewBulkExcel').classList.contains('hidden');
+        logs.push('BulkClick:' + bulkVis);
+
+        // Test 2: Click tab single
+        var tabSingle = document.getElementById('tabBtnSingle');
+        tabSingle.click();
+        var singleVis = !document.getElementById('viewSingleAsset').classList.contains('hidden');
+        logs.push('SingleClick:' + singleVis);
+
+        // Test 3: Focus input saName
+        var saName = document.getElementById('saName');
+        saName.focus();
+        logs.push('InputFocus:' + (document.activeElement === saName));
+
+        // Test 4: Open camera
+        var aiBtn = document.getElementById('btnOpenAiScanner');
+        aiBtn.click();
+        var camModal = document.getElementById('cameraModal');
+        var camOpen = camModal && !camModal.classList.contains('hidden') && window.getComputedStyle(camModal).display !== 'none';
+        logs.push('CamOpen:' + camOpen);
+
+        document.title = logs.join(" | ");
+    }, 1500);
+});
+</script></body>
+
+    </html>

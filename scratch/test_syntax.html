@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        window.errors = [];
+        window.onerror = function(msg, url, line, col, error) {
+            window.errors.push({msg: msg, line: line, col: col});
+            document.title = "ERR: " + msg + " at " + line;
+        };
+    </script>
+    <script src="extracted_script_9.js"></script>
+    <script>
+        window.addEventListener('DOMContentLoaded', function() {
+            if (window.errors.length === 0) {
+                document.title = "NO_JS_ERRORS_SUCCESS";
+            }
+        });
+    </script>
+</head>
+<body>
+    <div id="saPreviewQr"></div>
+    <div id="saName"></div>
+    <div id="saBarcode"></div>
+    <div id="dropZone"></div>
+    <div id="excelFileInput"></div>
+</body>
+</html>

@@ -240,13 +240,6 @@
               innam = 'Sensor Breakdown' ) TO lt_pln_opts.
           ENDIF.
 
-          IF gv_ingpr IS INITIAL.
-            IF gv_werks = '3000'. gv_ingpr = '30'.
-            ELSEIF gv_werks = '2000'. gv_ingpr = '20'.
-            ELSE. gv_ingpr = '10'.
-            ENDIF.
-          ENDIF.
-
           READ TABLE lt_pln_opts INTO ls_pln_opt
             WITH KEY ingrp = gv_ingpr.
           IF sy-subrc = 0 AND ls_pln_opt-innam IS NOT INITIAL.
@@ -357,7 +350,8 @@
                                     <div>
                                         <label class="block text-xs font-bold text-slate-700 mb-1.5">Breakdown / Job Title <span class="text-red-500">*</span></label>
                                         <input type="text" name="ktext" value="<%= gv_ktext %>"
-                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium focus:outline-none focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold shadow-sm"
+                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium focus:outline-none focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-900
+disabled:font-extrabold shadow-sm"
                                             <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %> required>
                                     </div>
 
@@ -433,14 +427,16 @@
 
                                         <div>
                                             <label class="block text-xs font-bold text-slate-700 mb-1.5">Location</label>
-                                            <input type="text" name="tplnr" value="<%= gv_tplnr %>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium focus:outline-none focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
+                                            <input type="text" name="tplnr" value="<%= gv_tplnr %>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium focus:outline-none focus:border-brand-500
+disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
                                         </div>
                                     </div>
 
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                         <div>
                                             <label class="block text-xs font-bold text-slate-700 mb-1.5">Start Date</label>
-                                            <input type="date" name="gstrs" value="<%= gv_gstrs_html %>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium focus:outline-none focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
+                                            <input type="date" name="gstrs" value="<%= gv_gstrs_html %>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium focus:outline-none focus:border-brand-500
+disabled:bg-slate-100 disabled:text-slate-900 disabled:font-extrabold shadow-sm" <%= COND string( WHEN gv_mode = 'view' THEN 'disabled' ELSE '' ) %>>
                                         </div>
 
                                         <div>
@@ -458,7 +454,8 @@
                                                     <% ENDIF. %>
                                                 </div>
                                             <% ELSE. %>
-                                                <input type="text" name="pernr" value="<%= gv_pernr %>" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium focus:outline-none focus:border-brand-500 shadow-sm">
+                                                <input type="text" name="pernr" value="<%= gv_pernr %>" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium focus:outline-none focus:border-brand-500
+shadow-sm">
                                                 <% IF lv_mekanik_name IS NOT INITIAL. %>
                                                     <p class="text-[11px] text-slate-500 font-semibold mt-1"><i class="fas fa-info-circle text-blue-500"></i> Actual: <%= lv_mekanik_name %></p>
                                                 <% ENDIF. %>
@@ -1337,4 +1334,4 @@ shrink-0 shadow-sm">
         };
     </script>
 </body>
-</html>
+</html>

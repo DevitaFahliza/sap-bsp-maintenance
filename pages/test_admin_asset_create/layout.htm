@@ -5,7 +5,7 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Tambah Aset & Registrasi Mesin - Maintenance</title>
+        <title>Pendaftaran Aset Baru - Maintenance</title>
         <link rel="icon" type="image/png" href="logo_pm.png">
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,11 +22,101 @@
         <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+        <!-- Tom Select: dropdown yang bisa diketik / dicari -->
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.default.min.css">
+        <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 
+        <script>
+            // Tampilkan error JavaScript di layar (memudahkan cek masalah di HP tanpa console)
+            window.addEventListener('error', function (ev) {
+                var msg = (ev && ev.message) ? ev.message : 'Error tidak diketahui';
+                if (/Script error|ResizeObserver/i.test(msg)) return;
+                if (window.Swal) {
+                    Swal.fire({ icon: 'error', title: 'Terjadi error di halaman', text: msg, confirmButtonColor: '#2563eb' });
+                } else {
+                    alert('Terjadi error di halaman: ' + msg);
+                }
+            });
+        </script>
         <script>
             tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } } } }
         </script>
         <style>
+            /* TOM SELECT: samakan tampilan dengan input form lain */
+            /* Wrapper ikut mewarisi class Tailwind dari <select> asli -> buang border/padding-nya
+               supaya tidak muncul kotak di dalam kotak */
+            .ts-wrapper,
+            .ts-wrapper.single,
+            .ts-wrapper.focus {
+                padding: 0 !important;
+                border: 0 !important;
+                box-shadow: none !important;
+                background: transparent !important;
+                position: relative;
+            }
+            .ts-wrapper.single .ts-control,
+            .ts-wrapper .ts-control {
+                padding: 0.625rem 2.25rem 0.625rem 0.875rem;
+                font-size: 0.75rem;
+                font-weight: 600;
+                border: 1px solid #cbd5e1;
+                border-radius: 0.75rem;
+                box-shadow: none;
+                min-height: 0;
+                background-color: #fff;
+            }
+            .ts-wrapper.focus .ts-control {
+                border-color: #3b82f6;
+                box-shadow: 0 0 0 1px #3b82f6;
+            }
+            .ts-control input {
+                font-size: 0.75rem;
+                font-weight: 600;
+            }
+            .ts-dropdown {
+                font-size: 0.75rem;
+                border-radius: 0.75rem;
+                border: 1px solid #cbd5e1;
+                box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15);
+                margin-top: 4px;
+                overflow: hidden;
+                z-index: 60;
+            }
+            /* Kotak pencarian di dalam dropdown */
+            .ts-dropdown .dropdown-input-wrap {
+                padding: 0.5rem;
+                border-bottom: 1px solid #e2e8f0;
+                background: #f8fafc;
+            }
+            .ts-dropdown .dropdown-input {
+                width: 100%;
+                padding: 0.5rem 0.75rem 0.5rem 2rem;
+                font-size: 0.75rem;
+                font-weight: 500;
+                border: 1px solid #cbd5e1;
+                border-radius: 0.5rem;
+                background-color: #fff;
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E");
+                background-repeat: no-repeat;
+                background-position: 0.65rem center;
+                background-size: 14px;
+                outline: none;
+            }
+            .ts-dropdown .dropdown-input:focus {
+                border-color: #3b82f6;
+                box-shadow: 0 0 0 1px #3b82f6;
+            }
+            .ts-dropdown .ts-dropdown-content {
+                max-height: 260px;
+            }
+            .ts-dropdown .option {
+                padding: 0.5rem 0.875rem;
+            }
+            .ts-dropdown .active {
+                background-color: #eff6ff;
+                color: #1d4ed8;
+            }
+
             ::-webkit-scrollbar {
                 width: 6px;
                 height: 6px;
@@ -157,7 +247,7 @@
             <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
                 <%@include file="header.htm" %>
 
-                    <div class="p-4 md:p-8 pb-16 max-w-5xl mx-auto w-full space-y-6">
+                    <div class="p-4 md:p-10 pb-16 w-full space-y-6">
 
                         <!-- BREADCRUMB & PLANT PILL -->
                         <div class="flex items-center justify-between">
@@ -174,47 +264,67 @@
 
                         <!-- PAGE TITLE -->
                         <div class="text-left space-y-1">
-                            <h1 class="text-xl md:text-2xl font-black text-slate-900 tracking-tight">Pendaftaran &
-                                Upload Aset Baru</h1>
-                            <p class="text-xs text-slate-500 font-medium">Pilih metode pendaftaran di bawah ini untuk
-                                menambahkan aset ke sistem:</p>
+                            <h1 class="text-xl md:text-2xl font-black text-slate-900 tracking-tight">Pendaftaran
+                                Aset Baru</h1>
+                            <p class="text-xs text-slate-500 font-medium">Silakan pilih cara pendaftaran aset:</p>
                         </div>
 
-                        <!-- 2 PROMINENT METHOD SELECTION CARDS (TABS) -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- 3 PILIHAN CARA PENDAFTARAN (URUTAN: MANUAL, FOTO BANYAK ASET, EXCEL) -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 
-                            <!-- Tab 1: Upload Excel (Bulk) -->
+                            <!-- Tab 1: Input Manual (1 aset) -->
+                            <button type="button" id="tabBtnSingle" onclick="switchMode('single')"
+                                class="p-5 rounded-2xl border-2 transition-all text-left flex items-start gap-4 bg-white border-slate-200 hover:border-slate-300">
+                                <div
+                                    class="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-xl shrink-0">
+                                    <i class="fas fa-pen-to-square"></i>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <h3 class="text-sm font-black text-slate-900">Input Manual</h3>
+                                        <span
+                                            class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-800">1 Aset</span>
+                                    </div>
+                                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                                        Isi formulir untuk mendaftarkan satu aset.
+                                    </p>
+                                </div>
+                            </button>
+
+                            <!-- Tab 2: Foto Banyak Aset (per ruangan) -->
+                            <button type="button" id="tabBtnMulti" onclick="switchMode('multi')"
+                                class="p-5 rounded-2xl border-2 transition-all text-left flex items-start gap-4 bg-white border-slate-200 hover:border-slate-300">
+                                <div
+                                    class="w-12 h-12 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center text-xl shrink-0">
+                                    <i class="fas fa-camera-retro"></i>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <h3 class="text-sm font-black text-slate-900">Foto Banyak Aset</h3>
+                                        <span
+                                            class="px-2 py-0.5 rounded-full text-[10px] font-black bg-violet-100 text-violet-800">Per Ruangan</span>
+                                    </div>
+                                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                                        Foto pelat nama beberapa aset, periksa datanya, lalu simpan sekaligus.
+                                    </p>
+                                </div>
+                            </button>
+
+                            <!-- Tab 3: Upload File Excel -->
                             <button type="button" id="tabBtnBulk" onclick="switchMode('bulk')"
-                                class="p-5 rounded-2xl border-2 transition-all text-left flex items-start gap-4 bg-emerald-50/20 border-emerald-500 shadow-sm ring-2 ring-emerald-500/20">
+                                class="p-5 rounded-2xl border-2 transition-all text-left flex items-start gap-4 bg-white border-slate-200 hover:border-slate-300">
                                 <div
                                     class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shrink-0">
                                     <i class="fas fa-file-excel"></i>
                                 </div>
                                 <div>
-                                    <div class="flex items-center gap-2">
-                                        <h3 class="text-sm font-black text-slate-900">Upload File Excel (Massal)</h3>
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <h3 class="text-sm font-black text-slate-900">Upload File Excel</h3>
                                         <span
-                                            class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">Rekomendasi</span>
+                                            class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">Massal</span>
                                     </div>
                                     <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-                                        Paling cepat dan praktis untuk mendaftarkan banyak aset sekaligus via
-                                        spreadsheet.
-                                    </p>
-                                </div>
-                            </button>
-
-                            <!-- Tab 2: Input Manual (Single) -->
-                            <button type="button" id="tabBtnSingle" onclick="switchMode('single')"
-                                class="p-5 rounded-2xl border-2 transition-all text-left flex items-start gap-4 bg-white border-slate-200 hover:border-slate-300">
-                                <div
-                                    class="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-xl shrink-0">
-                                    <i class="fas fa-pen-to-square"></i>
-                                </div>
-                                <div>
-                                    <h3 class="text-sm font-bold text-slate-900">Input Manual (1 Aset)</h3>
-                                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-                                        Formulir sederhana untuk mendaftarkan satu unit mesin atau peralatan secara
-                                        satuan.
+                                        Unggah file Excel untuk mendaftarkan banyak aset sekaligus.
                                     </p>
                                 </div>
                             </button>
@@ -365,14 +475,14 @@
                                                     <th class="p-2.5">Nama Mesin / Peralatan</th>
                                                     <th class="p-2.5 text-center">Kategori</th>
                                                     <th class="p-2.5">Plant</th>
-                                                    <th class="p-2.5">Lokasi (FLoc)</th>
-                                                    <th class="p-2.5">Work Center</th>
+                                                    <th class="p-2.5">Lokasi Fungsional</th>
+                                                    <th class="p-2.5">Work Center Produksi</th>
                                                     <th class="p-2.5">Cost Center</th>
                                                     <th class="p-2.5">Merk</th>
                                                     <th class="p-2.5">Model</th>
                                                     <th class="p-2.5">Serial No</th>
                                                     <th class="p-2.5">Tahun</th>
-                                                    <th class="p-2.5">Barcode Fisik</th>
+                                                    <th class="p-2.5">No. Inventaris</th>
                                                     <th class="p-2.5 text-center">Status</th>
                                                 </tr>
                                             </thead>
@@ -481,12 +591,9 @@
                                             </label>
                                             <select id="saPlant"
                                                 class="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500">
-                                                <option value="1000" <% IF gv_active_plant='1000' . %>selected<% ENDIF.
-                                                        %>>1000 - KMI 1 Sidoarjo</option>
-                                                <option value="2000" <% IF gv_active_plant='2000' . %>selected<% ENDIF.
-                                                        %>>2000 - KMI 2 Sidoarjo</option>
-                                                <option value="3000" <% IF gv_active_plant='3000' . %>selected<% ENDIF.
-                                                        %>>3000 - KMI 3 Semarang</option>
+                                                <option value="1000" <% IF gv_active_plant = '1000'. %>selected<% ENDIF. %>>1000 - KMI 1 Sidoarjo</option>
+                                                <option value="2000" <% IF gv_active_plant = '2000'. %>selected<% ENDIF. %>>2000 - KMI 2 Sidoarjo</option>
+                                                <option value="3000" <% IF gv_active_plant = '3000'. %>selected<% ENDIF. %>>3000 - KMI 3 Semarang</option>
                                             </select>
                                         </div>
                                     </div>
@@ -497,7 +604,7 @@
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div>
                                             <label class="block text-xs font-bold text-slate-700 mb-1">
-                                                Work Center PM (Opsional)
+                                                Work Center Produksi
                                             </label>
                                             <select id="saWc"
                                                 class="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500">
@@ -506,7 +613,7 @@
                                         </div>
                                         <div>
                                             <label class="block text-xs font-bold text-slate-700 mb-1">
-                                                Lokasi Fungsional (FLoc)
+                                                Lokasi Fungsional
                                             </label>
                                             <select id="saFloc"
                                                 class="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500">
@@ -520,7 +627,7 @@
                                 <div class="pt-2 border-t border-slate-100 space-y-4">
                                     <div class="flex items-center justify-between">
                                         <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                                            Spesifikasi Pabrikan & Biaya (Opsional)</h4>
+                                            Spesifikasi Pabrikan & Biaya</h4>
                                         <span class="text-[11px] text-blue-600 font-medium">Bisa diisi otomatis via AI
                                             Scanner</span>
                                     </div>
@@ -540,8 +647,7 @@
                                                 class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500">
                                         </div>
                                         <div>
-                                            <label class="block text-xs font-medium text-slate-600 mb-1">Nomor Seri
-                                                (S/N)</label>
+                                            <label class="block text-xs font-medium text-slate-600 mb-1">Nomor Seri</label>
                                             <input type="text" id="saSerial" maxlength="30"
                                                 placeholder="Contoh: SN-9812489"
                                                 class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500">
@@ -556,18 +662,16 @@
 
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div>
-                                            <label class="block text-xs font-medium text-slate-600 mb-1">Cost Center
-                                                (Opsional)</label>
+                                            <label class="block text-xs font-medium text-slate-600 mb-1">Cost Center</label>
                                             <input type="text" id="saCostCenter" maxlength="10"
                                                 placeholder="Contoh: 210100"
                                                 class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500">
                                         </div>
                                         <div>
-                                            <label class="block text-xs font-medium text-slate-600 mb-1">Barcode Kustom
-                                                (Opsional)</label>
+                                            <label class="block text-xs font-medium text-slate-600 mb-1">Nomor Inventaris</label>
                                             <input type="text" id="saBarcode" maxlength="25"
                                                 oninput="updateSaStickerPreview()"
-                                                placeholder="Kosongkan jika ingin nomor SAP otomatis"
+                                                placeholder="Contoh: MP.0605"
                                                 class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500">
                                         </div>
                                     </div>
@@ -609,8 +713,227 @@
                             </div>
                         </div>
 
+                        <!-- ================================================================= -->
+                        <!-- VIEW 3: FOTO BANYAK ASET PER RUANGAN (MOBILE FIRST)               -->
+                        <!-- ================================================================= -->
+                        <div id="viewMultiPhoto" class="hidden space-y-4">
+
+                            <!-- Langkah 1: Data Ruangan (berlaku untuk semua aset) -->
+                            <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                                <div class="flex items-start gap-3">
+                                    <div
+                                        class="w-9 h-9 rounded-lg bg-violet-600 text-white flex items-center justify-center text-sm font-black shrink-0">
+                                        1</div>
+                                    <div>
+                                        <h3 class="text-sm font-black text-slate-900">Data Ruangan</h3>
+                                        <p class="text-xs text-slate-500 mt-0.5">Cukup diisi satu kali. Data ini berlaku untuk
+                                            semua aset yang didaftarkan.</p>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Plant Pabrik</label>
+                                        <div
+                                            class="w-full px-3.5 py-2.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-slate-600">
+                                            <%= gv_active_plant %> - <%= gv_plant_desc %>
+                                        </div>
+                                        <p class="text-[10px] text-slate-400 mt-1">Untuk mengganti plant, gunakan menu di sebelah kiri.</p>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Lokasi Fungsional</label>
+                                        <select id="mpFloc" onchange="mpUpdateSummary()"
+                                            class="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500">
+                                            <%= gv_floc_options %>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Work Center Produksi</label>
+                                        <select id="mpWc"
+                                            class="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500">
+                                            <%= gv_wc_options %>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Cost Center</label>
+                                        <input type="text" id="mpCostCenter" maxlength="10" placeholder="Contoh: 210100"
+                                            class="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Langkah 2: Foto Pelat Nama -->
+                            <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                                <div class="flex items-start gap-3">
+                                    <div
+                                        class="w-9 h-9 rounded-lg bg-violet-600 text-white flex items-center justify-center text-sm font-black shrink-0">
+                                        2</div>
+                                    <div>
+                                        <h3 class="text-sm font-black text-slate-900">Foto Pelat Nama Aset</h3>
+                                        <p class="text-xs text-slate-500 mt-0.5">Foto pelat nama setiap aset secara berurutan. Sistem
+                                            akan membaca merk, model, nomor seri, dan tahun secara otomatis.</p>
+                                    </div>
+                                </div>
+
+                                <button type="button" id="btnMpStartCamera" onclick="mpOpenBurstCamera()"
+                                    class="w-full py-4 bg-violet-600 hover:bg-violet-700 text-white font-black rounded-2xl text-sm flex items-center justify-center gap-3 shadow-md transition-all active:scale-[0.98]">
+                                    <i class="fas fa-camera text-lg"></i> Mulai Foto Aset
+                                </button>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <label
+                                        class="py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer border border-slate-200 transition-colors">
+                                        <i class="fas fa-images text-violet-600"></i> Pilih dari Galeri
+                                        <input type="file" id="mpGalleryInput" accept="image/*" multiple class="hidden"
+                                            onchange="mpHandleFiles(this.files); this.value='';">
+                                    </label>
+                                    <button type="button" onclick="mpAddManualItem()"
+                                        class="py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs flex items-center justify-center gap-2 border border-slate-200 transition-colors">
+                                        <i class="fas fa-plus text-violet-600"></i> Tambah Tanpa Foto
+                                    </button>
+                                </div>
+                                <p class="text-[11px] text-slate-400 text-center">Untuk aset yang tidak memiliki pelat nama (meja, kursi,
+                                    lemari), gunakan tombol "Tambah Tanpa Foto".</p>
+                            </div>
+
+                            <!-- Langkah 3: Cek Kelengkapan Data -->
+                            <div id="mpListSection" class="hidden space-y-3">
+                                <div class="flex items-center justify-between gap-3 px-1">
+                                    <div class="flex items-center gap-3">
+                                        <div
+                                            class="w-9 h-9 rounded-lg bg-violet-600 text-white flex items-center justify-center text-sm font-black shrink-0">
+                                            3</div>
+                                        <div>
+                                            <h3 class="text-sm font-black text-slate-900">Periksa &amp; Lengkapi Data</h3>
+                                            <p class="text-xs text-slate-500 mt-0.5">Kolom bertanda <span
+                                                    class="text-rose-500 font-bold">*</span> wajib diisi.</p>
+                                        </div>
+                                    </div>
+                                    <button type="button" onclick="mpResetRoom()"
+                                        class="text-[11px] font-bold text-slate-500 hover:text-rose-600 flex items-center gap-1.5 shrink-0">
+                                        <i class="fas fa-rotate-left"></i> Ruangan Baru
+                                    </button>
+                                </div>
+
+                                <div id="mpList" class="space-y-3"></div>
+
+                                <!-- Hasil simpan & cetak stiker -->
+                                <div id="mpResultSection"
+                                    class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-3">
+                                    <div class="flex items-center gap-3">
+                                        <div
+                                            class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shrink-0">
+                                            <i class="fas fa-circle-check"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="text-sm font-black text-emerald-950">Aset Tersimpan di SAP</h4>
+                                            <p class="text-xs text-emerald-800" id="mpResultSummary"></p>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-3 border-t border-emerald-200">
+                                        <button type="button" onclick="mpUseResults(); printBulkImportResults();"
+                                            class="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2">
+                                            <i class="fas fa-print"></i> Cetak Stiker
+                                        </button>
+                                        <button type="button" onclick="mpUseResults(); exportZipBulkImportResults();"
+                                            class="py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2">
+                                            <i class="fas fa-file-zipper"></i> Unduh ZIP QR
+                                        </button>
+                                        <button type="button" onclick="mpUseResults(); downloadResultExcel();"
+                                            class="py-3 px-4 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold rounded-xl text-xs flex items-center justify-center gap-2">
+                                            <i class="fas fa-file-excel text-emerald-600"></i> Excel Hasil
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Bar simpan menempel di bawah layar -->
+                                <div class="sticky bottom-0 z-30 -mx-4 md:mx-0 px-4 md:px-0 pt-2 pb-3 bg-gradient-to-t from-slate-50 via-slate-50 to-transparent">
+                                    <div
+                                        class="bg-white border border-slate-200 rounded-2xl shadow-lg p-3 flex items-center justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-black text-slate-900" id="mpSummaryMain">0 aset</p>
+                                            <p class="text-[11px] text-slate-500 truncate" id="mpSummarySub">-</p>
+                                        </div>
+                                        <button type="button" id="btnMpSave" onclick="mpSaveAll()" disabled
+                                            class="px-4 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed
+                                            text-white font-black rounded-xl text-xs flex items-center gap-2 shrink-0 transition-all active:scale-95">
+                                            <i class="fas fa-cloud-arrow-up"></i> <span id="btnMpSaveLabel">Simpan Semua</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Input tersembunyi untuk foto ulang 1 aset -->
+                            <input type="file" id="mpRetakeInput" accept="image/*" capture="environment" class="hidden"
+                                onchange="mpHandleRetake(this.files); this.value='';">
+                        </div>
+
                     </div>
             </main>
+
+            <!-- ================================================================= -->
+            <!-- MODAL: KAMERA FOTO BERUNTUN (FOTO BANYAK ASET)                    -->
+            <!-- ================================================================= -->
+            <div id="burstCamModal" class="fixed inset-0 bg-black flex-col"
+                style="display: none; z-index: 10010;">
+                <!-- Bar atas -->
+                <div class="flex items-center justify-between px-4 py-3 text-white shrink-0">
+                    <button type="button" onclick="mpCloseBurstCamera()"
+                        class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-lg">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+                    <div class="text-center">
+                        <p class="text-sm font-black">Foto Pelat Nama</p>
+                        <p class="text-[11px] text-white/60">Data dibaca otomatis oleh sistem</p>
+                    </div>
+                    <span id="burstCounter"
+                        class="min-w-[40px] h-10 px-3 rounded-full bg-violet-600 flex items-center justify-center text-sm font-black">0</span>
+                </div>
+
+                <!-- Area kamera -->
+                <div class="relative flex-1 overflow-hidden">
+                    <video id="burstVideo" class="absolute inset-0 w-full h-full object-cover" autoplay playsinline
+                        muted></video>
+                    <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <div class="w-[82%] max-w-md aspect-[4/3] border-2 border-white/80 rounded-2xl"
+                            style="box-shadow: 0 0 0 9999px rgba(0,0,0,0.35);"></div>
+                    </div>
+                    <p class="absolute top-3 left-0 right-0 text-center text-[11px] font-bold text-white drop-shadow px-6">
+                        Posisikan pelat nama di dalam kotak dan pastikan tulisannya terbaca jelas</p>
+                    <div id="burstCamError"
+                        class="hidden absolute inset-0 flex flex-col items-center justify-center text-center text-white px-8 gap-3">
+                        <i class="fas fa-video-slash text-3xl text-white/60"></i>
+                        <p class="text-sm font-bold">Kamera tidak bisa dibuka</p>
+                        <p class="text-xs text-white/60">Izinkan akses kamera di browser, atau gunakan tombol Galeri di
+                            bawah.</p>
+                    </div>
+                    <div id="burstFlash" class="absolute inset-0 bg-white pointer-events-none"
+                        style="opacity: 0; transition: opacity 0.15s;"></div>
+                </div>
+
+                <!-- Foto terakhir -->
+                <div id="burstThumbs" class="flex gap-2 overflow-x-auto px-4 py-2 shrink-0 scrollbar-hide"
+                    style="min-height: 64px;"></div>
+
+                <!-- Kontrol bawah -->
+                <div class="flex items-center justify-between px-6 pt-2 pb-6 shrink-0">
+                    <label
+                        class="w-14 h-14 rounded-full bg-white/10 hover:bg-white/20 text-white flex flex-col items-center justify-center cursor-pointer">
+                        <i class="fas fa-images text-lg"></i>
+                        <span class="text-[9px] font-bold mt-0.5">Galeri</span>
+                        <input type="file" accept="image/*" multiple class="hidden"
+                            onchange="mpHandleFiles(this.files); this.value='';">
+                    </label>
+                    <button type="button" id="burstShutter" onclick="mpBurstCapture()"
+                        class="w-20 h-20 rounded-full bg-white border-[6px] border-white/40 active:scale-90 transition-transform"
+                        style="background-clip: padding-box;" aria-label="Ambil foto"></button>
+                    <button type="button" onclick="mpCloseBurstCamera()"
+                        class="w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex flex-col items-center justify-center">
+                        <i class="fas fa-check text-lg"></i>
+                        <span class="text-[9px] font-bold mt-0.5">Selesai</span>
+                    </button>
+                </div>
+            </div>
 
             <!-- ================================================================= -->
             <!-- MODAL: AI CAMERA SCANNER (PERSIS MEKANIK_WO_PROCESS.HTM)          -->
@@ -701,23 +1024,65 @@
                 // MODE SWITCHER (SINGLE VS BULK)
                 // =================================================================
                 function switchMode(mode) {
-                    if (mode === 'bulk') {
-                        $('#viewBulkExcel').removeClass('hidden');
-                        $('#viewSingleAsset').addClass('hidden');
-                        $('#tabBtnBulk').removeClass('border-slate-200 hover:border-slate-300 bg-white shadow-none')
-                            .addClass('border-emerald-500 shadow-sm ring-2 ring-emerald-500/20 bg-emerald-50/20');
-                        $('#tabBtnSingle').removeClass('border-blue-500 shadow-sm ring-2 ring-blue-500/20 bg-blue-50/20')
-                            .addClass('border-slate-200 hover:border-slate-300 bg-white shadow-none');
-                    } else {
-                        $('#viewSingleAsset').removeClass('hidden');
-                        $('#viewBulkExcel').addClass('hidden');
-                        $('#tabBtnSingle').removeClass('border-slate-200 hover:border-slate-300 bg-white shadow-none')
-                            .addClass('border-blue-500 shadow-sm ring-2 ring-blue-500/20 bg-blue-50/20');
-                        $('#tabBtnBulk').removeClass('border-emerald-500 shadow-sm ring-2 ring-emerald-500/20 bg-emerald-50/20')
-                            .addClass('border-slate-200 hover:border-slate-300 bg-white shadow-none');
-                        updateSaStickerPreview();
-                    }
+                    var views = { bulk: '#viewBulkExcel', single: '#viewSingleAsset', multi: '#viewMultiPhoto' };
+                    var tabs = { bulk: '#tabBtnBulk', single: '#tabBtnSingle', multi: '#tabBtnMulti' };
+                    var activeCls = {
+                        bulk: 'border-emerald-500 shadow-sm ring-2 ring-emerald-500/20 bg-emerald-50/20',
+                        single: 'border-blue-500 shadow-sm ring-2 ring-blue-500/20 bg-blue-50/20',
+                        multi: 'border-violet-500 shadow-sm ring-2 ring-violet-500/20 bg-violet-50/20'
+                    };
+                    var idleCls = 'border-slate-200 hover:border-slate-300 bg-white shadow-none';
+                    if (!views[mode]) mode = 'single';
+                    Object.keys(views).forEach(function (m) {
+                        $(views[m]).toggleClass('hidden', m !== mode);
+                        $(tabs[m]).removeClass(activeCls[m] + ' ' + idleCls).addClass(m === mode ? activeCls[m] : idleCls);
+                    });
+                    if (mode === 'single') updateSaStickerPreview();
                 }
+
+                // =================================================================
+                // DROPDOWN YANG BISA DIKETIK (TOM SELECT)
+                // =================================================================
+                var SEARCH_SELECT_IDS = ['saCat', 'saPlant', 'saWc', 'saFloc'];
+
+                function createSearchSelect(el) {
+                    if (typeof TomSelect === 'undefined' || !el || el.tomselect) return null;
+                    var placeholderOpt = el.querySelector('option[value=""]');
+                    return new TomSelect(el, {
+                            create: false,
+                            allowEmptyOption: true,
+                            maxOptions: null,
+                            searchField: ['text'],
+                            placeholder: placeholderOpt ? placeholderOpt.textContent.trim() : '-- Pilih --',
+                            plugins: ['dropdown_input'], // kotak pencarian tampil jelas di atas daftar pilihan
+                            onDropdownOpen: function (dropdown) {
+                                var inp = dropdown.querySelector('.dropdown-input');
+                                if (inp) inp.setAttribute('placeholder', 'Ketik untuk mencari...');
+                            },
+                            render: {
+                                no_results: function () {
+                                    return '<div class="no-results" style="padding:0.5rem 0.875rem;color:#94a3b8;">Data tidak ditemukan</div>';
+                                }
+                            }
+                    });
+                }
+
+                function initSearchSelects() {
+                    if (typeof TomSelect === 'undefined') return; // CDN gagal dimuat -> tetap pakai dropdown biasa
+                    SEARCH_SELECT_IDS.forEach(function (id) {
+                        createSearchSelect(document.getElementById(id));
+                    });
+                }
+
+                // Panggil setelah nilai dropdown diubah lewat kode ($('#id').val(...))
+                function syncSearchSelects() {
+                    SEARCH_SELECT_IDS.forEach(function (id) {
+                        var el = document.getElementById(id);
+                        if (el && el.tomselect) el.tomselect.sync();
+                    });
+                }
+
+                $(function () { initSearchSelects(); });
 
                 // =================================================================
                 // SINGLE ASSET REGISTRATION & LIVE QR STICKER
@@ -733,6 +1098,7 @@
                     $('#saSerial').val('');
                     $('#saYear').val('');
                     $('#saBarcode').val('');
+                    syncSearchSelects();
                     updateSaStickerPreview();
                 }
 
@@ -1000,22 +1366,8 @@
                     }
                 }
 
-                async function processAiNameplate(base64Image) {
-                    Swal.fire({
-                        title: 'AI Scanner Sedang Menganalisis...',
-                        html: `
-                    <p class="text-xs text-slate-500 mb-4">Membaca pelat spesifikasi mesin dengan Gemini AI</p>
-                    <div class="w-16 h-16 mx-auto rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-3xl shadow-inner mb-3 animate-pulse">
-                        <i class="fas fa-robot"></i>
-                    </div>
-                    <p class="text-[11px] text-slate-400">Mengekstrak Merk, Model, Serial Number, dan Tahun...</p>
-                `,
-                        showConfirmButton: false,
-                        allowOutsideClick: false,
-                        customClass: { popup: 'rounded-2xl' }
-                    });
-
-                    var aiPrompt = "Anda adalah asisten engineering ahli industri untuk membaca pelat nama / nameplate mesin produksi, utility, dan peralatan pabrik.\n" +
+                // Instruksi AI pembaca pelat nama (dipakai AI Scanner 1 aset & Foto Banyak Aset)
+                var AI_NAMEPLATE_PROMPT = "Anda adalah asisten engineering ahli industri untuk membaca pelat nama / nameplate mesin produksi, utility, dan peralatan pabrik.\n" +
                         "Tugas Anda: Ekstrak data dari foto pelat nama ini menjadi objek JSON.\n\n" +
                         "ATURAN EKSTRAKSI DATA:\n" +
                         "1. 'name': Nama/Deskripsi Mesin yang jelas dan deskriptif " +
@@ -1035,6 +1387,23 @@
                         "6. 'year': Tahun Pembuatan mesin (4 digit angka tahun, contoh: '2023', jika tidak tertera di pelat kosongkan).\n\n" +
                         "OUTPUT WAJIB HANYA FORMAT JSON MURNI TANPA MARKDOWN / PENJELASAN:\n" +
                         "{\"name\":\"...\",\"category\":\"...\",\"manufacturer\":\"...\",\"model\":\"...\",\"serno\":\"...\",\"year\":\"...\"}";
+
+                async function processAiNameplate(base64Image) {
+                    Swal.fire({
+                        title: 'AI Scanner Sedang Menganalisis...',
+                        html: `
+                    <p class="text-xs text-slate-500 mb-4">Membaca pelat spesifikasi mesin dengan Gemini AI</p>
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-3xl shadow-inner mb-3 animate-pulse">
+                        <i class="fas fa-robot"></i>
+                    </div>
+                    <p class="text-[11px] text-slate-400">Mengekstrak Merk, Model, Serial Number, dan Tahun...</p>
+                `,
+                        showConfirmButton: false,
+                        allowOutsideClick: false,
+                        customClass: { popup: 'rounded-2xl' }
+                    });
+
+                    var aiPrompt = AI_NAMEPLATE_PROMPT;
 
                     var payload = {
                         "contents": [{
@@ -1103,6 +1472,7 @@
                             if (res.category) {
                                 var catCode = res.category.toUpperCase().trim();
                                 $('#saCat').val(catCode);
+                                syncSearchSelects();
                             }
 
                             if (res.manufacturer) $('#saManufacture').val(res.manufacturer);
@@ -1171,20 +1541,20 @@
                             "Equipment Category *",
                             "Maintenance Plant *",
                             "Functional Location",
-                            "Main Work Center",
+                            "Work Center Produksi",
                             "Cost Center",
                             "Manufacturer",
                             "Model Number",
                             "Manufacturer Serial No",
-                            "Tahun Pembuatan (BAUJJ)",
-                            "Inventory No / Barcode"
+                            "Tahun Pembuatan",
+                            "Nomor Inventaris"
                         ],
-                        ["Kereta Dorong Material A1", "C", "<%= gv_active_plant %>", "", "PMKM002", "210100", "Lokal", "KD-300", "", "2023", ""],
-                        ["Laptop MSI Modern 14 B11M", "C", "<%= gv_active_plant %>", "", "PMKM002", "210200", "MSI", "Modern 14", "MSI-SN992831", "2024", ""],
-                        ["Mesin Gerinda Tangan Bosch", "M", "<%= gv_active_plant %>", "", "PMKM002", "", "Bosch", "GWS 060", "BSH-8821", "2022", "GRD-001"],
-                        ["Forklift Toyota 3 Ton FD30", "B", "<%= gv_active_plant %>", "", "PMKM002", "", "Toyota", "FD30", "TY-991200", "2021", "FL-014"],
-                        ["Mesin Trafo Las Miller 400A", "M", "<%= gv_active_plant %>", "", "PMKM002", "", "Miller", "Syncrowave", "MLR-5541", "2020", "WLD-002"],
-                        ["Kereta Dorong Material A2", "C", "<%= gv_active_plant %>", "", "PMKM002", "210100", "Lokal", "KD-300", "", "2023", ""]
+                        ["Kereta Dorong Material A1", "C", "<%= gv_active_plant %>", "", "", "210100", "Lokal", "KD-300", "", "2023", ""],
+                        ["Laptop MSI Modern 14 B11M", "C", "<%= gv_active_plant %>", "", "", "210200", "MSI", "Modern 14", "MSI-SN992831", "2024", ""],
+                        ["Mesin Gerinda Tangan Bosch", "M", "<%= gv_active_plant %>", "", "", "", "Bosch", "GWS 060", "BSH-8821", "2022", "GRD-001"],
+                        ["Forklift Toyota 3 Ton FD30", "B", "<%= gv_active_plant %>", "", "", "", "Toyota", "FD30", "TY-991200", "2021", "FL-014"],
+                        ["Mesin Trafo Las Miller 400A", "M", "<%= gv_active_plant %>", "", "", "", "Miller", "Syncrowave", "MLR-5541", "2020", "WLD-002"],
+                        ["Kereta Dorong Material A2", "C", "<%= gv_active_plant %>", "", "", "210100", "Lokal", "KD-300", "", "2023", ""]
                     ];
                     const wb = XLSX.utils.book_new();
                     const ws = XLSX.utils.aoa_to_sheet(ws_data);
@@ -1323,7 +1693,7 @@
                         <td class="p-2.5">${model || '<span class="text-slate-300">-</span>'}</td>
                         <td class="p-2.5 font-mono text-[11px]">${serno || '<span class="text-slate-300">-</span>'}</td>
                         <td class="p-2.5">${year || '<span class="text-slate-300">-</span>'}</td>
-                        <td class="p-2.5 font-mono text-[11px]">${barcode ? `<span class="text-blue-600 font-bold">${barcode}</span>` : '<span class="text-indigo-600 font-bold text-[10px] bg-indigo-50 px-2 py-0.5 rounded-full">Auto-SAP</span>'}</td>
+                        <td class="p-2.5 font-mono text-[11px]">${barcode ? `<span class="text-blue-600 font-bold">${barcode}</span>` : '<span class="text-slate-300">-</span>'}</td>
                         <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100"><i class="fas fa-check"></i> Siap</span></td>
                     `;
                             tbody.appendChild(tr);
@@ -1715,10 +2085,683 @@
 
                     var urlParams = new URLSearchParams(window.location.search);
                     var modeParam = urlParams.get('mode');
-                    if (modeParam === 'bulk') {
-                        switchMode('bulk');
+                    if (modeParam === 'bulk' || modeParam === 'single' || modeParam === 'multi') {
+                        switchMode(modeParam);
                     } else {
-                        switchMode('single');
+                        switchMode('single'); // halaman utama: Input Manual
+                    }
+                });
+            </script>
+            <script>
+                // =================================================================
+                // FOTO BANYAK ASET PER RUANGAN
+                // Alur: Data ruangan -> foto beruntun (AI baca di latar belakang)
+                //       -> cek & lengkapi data -> simpan semua sekaligus ke SAP.
+                // Foto hanya disimpan sementara di memori browser (tidak dikirim ke SAP).
+                // =================================================================
+                SEARCH_SELECT_IDS.push('mpFloc', 'mpWc');
+
+                // Daftar kategori diambil dari dropdown Kategori di form manual (sumber: T370U)
+                var MP_EQTYP_LIST = Array.prototype.slice.call(document.querySelectorAll('#saCat option'))
+                    .filter(function (o) { return o.value; })
+                    .map(function (o) { return { code: o.value, text: o.textContent.trim() }; });
+
+                var mpItems = [];
+                var mpSeq = 0;
+                var mpSaving = false;
+                var mpAiRunning = 0;
+                var MP_AI_MAX = 2;          // maksimal 2 foto dibaca AI bersamaan
+                var mpBurstStream = null;
+                var mpRetakeTargetId = null;
+
+                function mpEsc(v) {
+                    return String(v == null ? '' : v)
+                        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                }
+
+                function mpFind(id) {
+                    for (var i = 0; i < mpItems.length; i++) if (mpItems[i].id === id) return mpItems[i];
+                    return null;
+                }
+
+                function mpNewItem(thumb, b64) {
+                    mpSeq++;
+                    return {
+                        id: mpSeq, thumb: thumb || '', b64: b64 || '',
+                        status: b64 ? 'queued' : 'manual',   // queued | reading | done | error | manual
+                        aiError: '',
+                        name: '', cat: '', manufacturer: '', model: '', serno: '', year: '', barcode: '',
+                        result: null
+                    };
+                }
+
+                // ---------- Gambar: perkecil sebelum dikirim ke AI ----------
+                function mpDrawToJpeg(source, srcW, srcH, maxW, quality) {
+                    var scale = srcW > maxW ? maxW / srcW : 1;
+                    var c = document.createElement('canvas');
+                    c.width = Math.round(srcW * scale);
+                    c.height = Math.round(srcH * scale);
+                    c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
+                    return c.toDataURL('image/jpeg', quality);
+                }
+
+                function mpFileToImages(file) {
+                    function fromSource(src, w, h) {
+                        return {
+                            full: mpDrawToJpeg(src, w, h, 1024, 0.7),
+                            thumb: mpDrawToJpeg(src, w, h, 160, 0.6)
+                        };
+                    }
+                    return new Promise(function (resolve, reject) {
+                        var url = URL.createObjectURL(file);
+                        var img = new Image();
+                        img.onload = function () {
+                            try {
+                                resolve(fromSource(img, img.naturalWidth, img.naturalHeight));
+                            } catch (e) { reject(e); }
+                            URL.revokeObjectURL(url);
+                        };
+                        img.onerror = function () {
+                            URL.revokeObjectURL(url);
+                            // Cara kedua untuk browser yang gagal membuka lewat <img>
+                            if (window.createImageBitmap) {
+                                createImageBitmap(file).then(function (bmp) {
+                                    resolve(fromSource(bmp, bmp.width, bmp.height));
+                                }).catch(function () {
+                                    reject(new Error('Format foto tidak didukung browser'));
+                                });
+                            } else {
+                                reject(new Error('Format foto tidak didukung browser'));
+                            }
+                        };
+                        img.src = url;
+                    });
+                }
+
+                // ---------- Kamera beruntun ----------
+                function mpOpenBurstCamera() {
+                    var modal = document.getElementById('burstCamModal');
+                    modal.style.display = 'flex';
+                    document.getElementById('burstCamError').classList.add('hidden');
+                    mpRenderBurstThumbs();
+                    var video = document.getElementById('burstVideo');
+                    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                        navigator.mediaDevices.getUserMedia({
+                            video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+                        }).then(function (stream) {
+                            mpBurstStream = stream;
+                            video.srcObject = stream;
+                        }).catch(function (err) {
+                            console.warn('Kamera tidak bisa dibuka:', err);
+                            document.getElementById('burstCamError').classList.remove('hidden');
+                        });
+                    } else {
+                        document.getElementById('burstCamError').classList.remove('hidden');
+                    }
+                }
+
+                function mpCloseBurstCamera() {
+                    document.getElementById('burstCamModal').style.display = 'none';
+                    if (mpBurstStream) {
+                        mpBurstStream.getTracks().forEach(function (t) { t.stop(); });
+                        mpBurstStream = null;
+                    }
+                    var video = document.getElementById('burstVideo');
+                    if (video) video.srcObject = null;
+                    if (mpItems.length) {
+                        var sec = document.getElementById('mpListSection');
+                        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                }
+
+                function mpBurstCapture() {
+                    var video = document.getElementById('burstVideo');
+                    if (!mpBurstStream || !video.videoWidth) return;
+                    var full = mpDrawToJpeg(video, video.videoWidth, video.videoHeight, 1024, 0.7);
+                    var thumb = mpDrawToJpeg(video, video.videoWidth, video.videoHeight, 160, 0.6);
+
+                    // Efek kilat + getar sebagai tanda foto sudah diambil
+                    var flash = document.getElementById('burstFlash');
+                    flash.style.opacity = '0.8';
+                    setTimeout(function () { flash.style.opacity = '0'; }, 120);
+                    if (navigator.vibrate) navigator.vibrate(40);
+
+                    mpAddPhoto(thumb, full);
+                }
+
+                function mpRenderBurstThumbs() {
+                    var box = document.getElementById('burstThumbs');
+                    var withPhoto = mpItems.filter(function (it) { return it.thumb; });
+                    document.getElementById('burstCounter').textContent = withPhoto.length;
+                    box.innerHTML = withPhoto.slice(-10).reverse().map(function (it) {
+                        var dot = it.status === 'done' ? 'bg-emerald-500' : (it.status === 'error' ? 'bg-rose-500' : 'bg-amber-400 animate-pulse');
+                        return '<div class="relative shrink-0"><img src="' + it.thumb + '" class="w-12 h-12 rounded-lg object-cover border-2 border-white/70">' +
+                            '<span class="absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-black ' + dot + '"></span></div>';
+                    }).join('');
+                }
+
+                function mpAddPhoto(thumb, full) {
+                    var it = mpNewItem(thumb, full.split(',')[1]);
+                    mpItems.push(it);
+                    mpRenderList();
+                    mpRenderBurstThumbs();
+                    mpPumpAi();
+                }
+
+                function mpBurstOpen() {
+                    var m = document.getElementById('burstCamModal');
+                    return m && m.style.display !== 'none';
+                }
+
+                async function mpHandleFiles(fileList) {
+                    var files = Array.prototype.slice.call(fileList || []);
+                    if (!files.length) return;
+                    var inBurst = mpBurstOpen();
+                    if (!inBurst) {
+                        Swal.fire({
+                            toast: true, position: 'top', showConfirmButton: false,
+                            icon: 'info', title: 'Memproses ' + files.length + ' foto...',
+                            didOpen: function () { Swal.showLoading(); }
+                        });
+                    }
+                    var added = 0, failed = [];
+                    for (var i = 0; i < files.length; i++) {
+                        try {
+                            var imgs = await mpFileToImages(files[i]);
+                            mpAddPhoto(imgs.thumb, imgs.full);
+                            added++;
+                        } catch (e) {
+                            failed.push((files[i].name || 'foto ' + (i + 1)) + ' (' + (files[i].type || 'tipe tidak dikenal') + ')');
+                        }
+                    }
+                    if (inBurst) return; // di layar kamera, progres terlihat dari foto kecil di bawah
+
+                    if (failed.length) {
+                        Swal.fire({
+                            icon: added ? 'warning' : 'error',
+                            title: added ? 'Sebagian foto gagal dibuka' : 'Foto gagal dibuka',
+                            html: '<p class="text-xs text-slate-600 mb-2">' + added + ' foto ditambahkan, ' + failed.length + ' gagal:</p>' +
+                                '<p class="text-[11px] text-rose-600 font-mono break-all">' + failed.map(mpEsc).join('<br>') + '</p>' +
+                                '<p class="text-[11px] text-slate-500 mt-3">Coba pakai tombol "Mulai Foto Aset" untuk memotret langsung dari kamera.</p>',
+                            confirmButtonColor: '#7c3aed'
+                        });
+                    } else {
+                        Swal.fire({
+                            toast: true, position: 'top', showConfirmButton: false, timer: 2500,
+                            icon: 'success', title: added + ' foto ditambahkan, data sedang dibaca'
+                        });
+                    }
+                    if (added) {
+                        var sec = document.getElementById('mpListSection');
+                        if (sec) setTimeout(function () { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 200);
+                    }
+                }
+
+                function mpAddManualItem() {
+                    var it = mpNewItem('', '');
+                    mpItems.push(it);
+                    mpRenderList();
+                    var card = document.getElementById('mpCard_' + it.id);
+                    if (card) {
+                        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        var inp = card.querySelector('[data-f="name"]');
+                        if (inp) setTimeout(function () { inp.focus(); }, 300);
+                    }
+                }
+
+                // ---------- Foto ulang 1 aset ----------
+                function mpRetake(id) {
+                    mpRetakeTargetId = id;
+                    document.getElementById('mpRetakeInput').click();
+                }
+
+                async function mpHandleRetake(fileList) {
+                    var it = mpFind(mpRetakeTargetId);
+                    if (!it || !fileList || !fileList[0]) return;
+                    try {
+                        var imgs = await mpFileToImages(fileList[0]);
+                        it.thumb = imgs.thumb;
+                        it.b64 = imgs.full.split(',')[1];
+                        it.status = 'queued';
+                        it.aiError = '';
+                        mpRenderCard(it);
+                        mpUpdateSummary();
+                        mpPumpAi();
+                    } catch (e) {
+                        console.warn('Gagal membaca foto ulang', e);
+                    }
+                }
+
+                function mpReread(id) {
+                    var it = mpFind(id);
+                    if (!it || !it.b64) return;
+                    it.status = 'queued';
+                    it.aiError = '';
+                    mpRenderCard(it);
+                    mpUpdateSummary();
+                    mpPumpAi();
+                }
+
+                // ---------- Antrean pembacaan AI ----------
+                function mpPumpAi() {
+                    while (mpAiRunning < MP_AI_MAX) {
+                        var next = null;
+                        for (var i = 0; i < mpItems.length; i++) {
+                            if (mpItems[i].status === 'queued') { next = mpItems[i]; break; }
+                        }
+                        if (!next) break;
+                        mpAiRunning++;
+                        next.status = 'reading';
+                        mpRenderCard(next);
+                        mpUpdateSummary();
+                        (function (it) {
+                            mpReadItem(it).then(function () {
+                                mpAiRunning--;
+                                mpPumpAi();
+                            });
+                        })(next);
+                    }
+                }
+
+                async function mpReadItem(it) {
+                    try {
+                        var res = await aiExtractNameplate(it.b64);
+                        if (!mpFind(it.id)) return; // sudah dihapus user
+                        if (res.name) it.name = String(res.name).substring(0, 40);
+                        if (res.category) {
+                            var cat = String(res.category).toUpperCase().trim();
+                            if (MP_EQTYP_LIST.some(function (c) { return c.code === cat; })) it.cat = cat;
+                        }
+                        if (res.manufacturer) it.manufacturer = String(res.manufacturer).substring(0, 30);
+                        if (res.model) it.model = String(res.model).substring(0, 20);
+                        if (res.serno) it.serno = String(res.serno).substring(0, 30);
+                        if (res.year && /^\d{4}$/.test(String(res.year).trim())) it.year = String(res.year).trim();
+                        it.status = 'done';
+                        it.b64 = ''; // foto ukuran penuh tidak diperlukan lagi -> hemat memori HP
+                    } catch (err) {
+                        if (!mpFind(it.id)) return;
+                        it.status = 'error';
+                        it.aiError = err && err.message ? err.message : 'AI gagal membaca foto';
+                    }
+                    mpRenderCard(it);
+                    mpRenderBurstThumbs();
+                    mpUpdateSummary();
+                }
+
+                // Panggilan AI tanpa popup (dipakai antrean foto banyak aset)
+                async function aiExtractNameplate(base64Image) {
+                    var payload = {
+                        contents: [{
+                            parts: [
+                                { text: AI_NAMEPLATE_PROMPT },
+                                { inlineData: { mimeType: 'image/jpeg', data: base64Image } }
+                            ]
+                        }]
+                    };
+                    var lastErr = null;
+                    for (var attempt = 0; attempt < 3; attempt++) {
+                        try {
+                            var response = await fetch('/api/gemini/generate', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(payload)
+                            });
+                            var data = await response.json();
+                            if (!response.ok) {
+                                throw new Error(data && data.error && data.error.message ? data.error.message : 'Layanan AI error');
+                            }
+                            var raw = data.candidates[0].content.parts[0].text;
+                            raw = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
+                            var s = raw.indexOf('{'), e = raw.lastIndexOf('}');
+                            if (s !== -1 && e !== -1) raw = raw.substring(s, e + 1);
+                            return JSON.parse(raw);
+                        } catch (err) {
+                            lastErr = err;
+                            await new Promise(function (r) { setTimeout(r, 2000); });
+                        }
+                    }
+                    throw new Error('AI gagal membaca foto' + (lastErr && lastErr.message ? ': ' + lastErr.message : ''));
+                }
+
+                // ---------- Validasi ----------
+                function mpIssues(it) {
+                    var errors = [], warnings = [];
+                    if (!it.name.trim()) errors.push('Nama wajib diisi');
+                    else if (it.name.length > 40) errors.push('Nama maksimal 40 karakter');
+                    if (!it.cat) errors.push('Kategori wajib dipilih');
+                    if (it.year && !/^\d{4}$/.test(it.year.trim())) errors.push('Tahun harus 4 angka');
+
+                    var sn = it.serno.trim().toUpperCase();
+                    var inv = it.barcode.trim().toUpperCase();
+                    mpItems.forEach(function (o) {
+                        if (o.id === it.id) return;
+                        if (sn && o.serno.trim().toUpperCase() === sn && warnings.indexOf('Nomor seri sama dengan aset lain') === -1)
+                            warnings.push('Nomor seri sama dengan aset lain');
+                        if (inv && o.barcode.trim().toUpperCase() === inv && errors.indexOf('Nomor inventaris dobel') === -1)
+                            errors.push('Nomor inventaris dobel');
+                    });
+                    if (it.status === 'error') warnings.push('Data tidak terbaca, silakan isi manual atau tekan Baca Ulang');
+                    return { errors: errors, warnings: warnings };
+                }
+
+                function mpIsLocked(it) { return !!(it.result && it.result.success); }
+
+                // ---------- Tampilan kartu ----------
+                function mpStatusBadge(it, iss) {
+                    if (it.result && it.result.success)
+                        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700"><i class="fas fa-check"></i> Tersimpan</span>';
+                    if (it.result && !it.result.success)
+                        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-700"><i class="fas fa-xmark"></i> Gagal Simpan</span>';
+                    if (it.status === 'queued')
+                        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500"><i class="fas fa-clock"></i> Antre</span>';
+                    if (it.status === 'reading')
+                        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-700"><i class="fas fa-spinner fa-spin"></i> Sedang dibaca...</span>';
+                    if (iss.errors.length)
+                        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-700"><i class="fas fa-circle-exclamation"></i> Belum Lengkap</span>';
+                    if (iss.warnings.length)
+                        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-700"><i class="fas fa-triangle-exclamation"></i> Periksa</span>';
+                    return '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700"><i class="fas fa-circle-check"></i> Siap</span>';
+                }
+
+                function mpCatOptions(selected) {
+                    var html = '<option value="">-- Pilih Kategori --</option>';
+                    MP_EQTYP_LIST.forEach(function (c) {
+                        html += '<option value="' + mpEsc(c.code) + '"' + (c.code === selected ? ' selected' : '') + '>' + mpEsc(c.text) + '</option>';
+                    });
+                    return html;
+                }
+
+                function mpField(it, f, label, maxlen, placeholder, required, extraCls) {
+                    var locked = mpIsLocked(it) || it.status === 'reading' || it.status === 'queued';
+                    return '<div class="' + (extraCls || '') + '"><label class="block text-[10px] font-bold text-slate-500 mb-0.5">' + label +
+                        (required ? ' <span class="text-rose-500">*</span>' : '') + '</label>' +
+                        '<input type="text" data-f="' + f + '" maxlength="' + maxlen + '" value="' + mpEsc(it[f]) + '" placeholder="' + mpEsc(placeholder) + '"' +
+                        (locked ? ' disabled' : '') + (f === 'year' ? ' inputmode="numeric"' : '') +
+                        ' oninput="mpOnInput(' + it.id + ', \'' + f + '\', this.value)"' +
+                        ' class="w-full px-2.5 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 disabled:bg-slate-50 disabled:text-slate-500"></div>';
+                }
+
+                function mpCardHtml(it, idx) {
+                    var iss = mpIssues(it);
+                    var locked = mpIsLocked(it);
+                    var busy = it.status === 'reading' || it.status === 'queued';
+                    var border = locked ? 'border-emerald-300' : (it.result ? 'border-rose-300' : (iss.errors.length && !busy ? 'border-rose-200' : 'border-slate-200'));
+
+                    var thumb = it.thumb
+                        ? '<img src="' + it.thumb + '" class="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0 border border-slate-200">'
+                        : '<div class="w-16 h-16 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center text-xl shrink-0 border border-slate-200"><i class="fas fa-box"></i></div>';
+
+                    var msgs = '';
+                    if (it.result && it.result.success) {
+                        msgs = '<p class="text-[11px] font-bold text-emerald-700 mt-1">No. SAP: <span class="font-mono">' + mpEsc(it.result.clean_equnr) + '</span>' +
+                            (it.result.disp_code && it.result.disp_code !== it.result.clean_equnr ? ' &middot; Stiker: <span class="font-mono">' + mpEsc(it.result.disp_code) + '</span>' : '') + '</p>';
+                    } else {
+                        if (it.result && !it.result.success) msgs += '<p class="text-[11px] font-bold text-rose-600 mt-1"><i class="fas fa-xmark"></i> ' + mpEsc(it.result.message || 'Gagal disimpan') + '</p>';
+                        if (!busy) {
+                            iss.errors.forEach(function (m) { msgs += '<p class="text-[11px] text-rose-600 mt-0.5"><i class="fas fa-circle-exclamation"></i> ' + mpEsc(m) + '</p>'; });
+                            iss.warnings.forEach(function (m) { msgs += '<p class="text-[11px] text-amber-600 mt-0.5"><i class="fas fa-triangle-exclamation"></i> ' + mpEsc(m) + '</p>'; });
+                        }
+                    }
+
+                    var actions = '';
+                    if (!locked) {
+                        if (it.status === 'error' && it.b64)
+                            actions += '<button type="button" onclick="mpReread(' + it.id + ')" class="px-2.5 py-1.5 rounded-lg text-blue-600 hover:bg-blue-50 font-bold"><i class="fas fa-rotate"></i> Baca Ulang</button>';
+                        actions += '<button type="button" onclick="mpRetake(' + it.id + ')"' +
+                            ' class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 font-bold">' +
+                            '<i class="fas fa-camera"></i> ' + (it.thumb ? 'Foto Ulang' : 'Foto') + '</button>';
+                        actions += '<button type="button" onclick="mpDuplicate(' + it.id + ')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 font-bold"><i class="fas fa-clone"></i> Duplikat</button>';
+                        actions += '<button type="button" onclick="mpRemove(' + it.id + ')" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-bold"><i class="fas fa-trash"></i> Hapus</button>';
+                    }
+
+                    var catDisabled = locked || busy;
+                    return '<div id="mpCard_' + it.id + '" class="bg-white rounded-2xl border-2 ' + border + ' p-3 sm:p-4 shadow-xs">' +
+                        '<div class="flex gap-3">' + thumb +
+                        '<div class="flex-1 min-w-0">' +
+                        '<div class="flex items-center justify-between gap-2 mb-1"><span class="text-[11px] font-black text-slate-400">Aset #' + (idx + 1) + '</span><span data-badge>' + mpStatusBadge(it, iss) + '</span></div>' +
+                        mpField(it, 'name', 'Nama Mesin / Peralatan', 40, busy ? 'Menunggu hasil pembacaan...' : 'Contoh: AC PANASONIC 2PK', true) +
+                        '</div></div>' +
+                        '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-3">' +
+                        '<div class="col-span-2 sm:col-span-1"><label class="block text-[10px] font-bold text-slate-500 mb-0.5">Kategori <span class="text-rose-500">*</span></label>' +
+                        '<select data-f="cat" data-cat-select="1"' + (catDisabled ? ' disabled' : '') +
+                        ' onchange="mpOnInput(' + it.id + ', \'cat\', this.value)"' +
+                        ' class="w-full px-2.5 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-lg">' +
+                        mpCatOptions(it.cat) + '</select></div>' +
+                        mpField(it, 'manufacturer', 'Merk / Pabrikan', 30, 'Contoh: DAIKIN', false) +
+                        mpField(it, 'model', 'Model / Tipe', 20, 'Contoh: FTKC25', false) +
+                        mpField(it, 'serno', 'Nomor Seri', 30, 'Contoh: SN-12345', false) +
+                        mpField(it, 'year', 'Tahun Pembuatan', 4, 'Contoh: 2023', false) +
+                        mpField(it, 'barcode', 'Nomor Inventaris', 25, 'Contoh: MP.0605', false) +
+                        '</div>' +
+                        '<div data-msgs>' + msgs + '</div>' +
+                        (actions ? '<div class="flex flex-wrap justify-end gap-1 mt-2 pt-2 border-t border-slate-100 text-[11px]">' + actions + '</div>' : '') +
+                        '</div>';
+                }
+
+                function mpInitCardSelect(card) {
+                    if (typeof TomSelect === 'undefined' || typeof createSearchSelect !== 'function') return;
+                    var sel = card.querySelector('[data-cat-select]');
+                    if (sel && !sel.disabled && !sel.tomselect) createSearchSelect(sel);
+                }
+
+                function mpRenderList() {
+                    var list = document.getElementById('mpList');
+                    list.innerHTML = mpItems.map(function (it, i) { return mpCardHtml(it, i); }).join('');
+                    Array.prototype.forEach.call(list.children, mpInitCardSelect);
+                    document.getElementById('mpListSection').classList.toggle('hidden', mpItems.length === 0);
+                    mpUpdateSummary();
+                }
+
+                function mpRenderCard(it) {
+                    var old = document.getElementById('mpCard_' + it.id);
+                    if (!old) { mpRenderList(); return; }
+                    var idx = mpItems.indexOf(it);
+                    var wrap = document.createElement('div');
+                    wrap.innerHTML = mpCardHtml(it, idx);
+                    var fresh = wrap.firstChild;
+                    old.parentNode.replaceChild(fresh, old);
+                    mpInitCardSelect(fresh);
+                }
+
+                // Perbarui badge & pesan semua kartu tanpa menggambar ulang input (supaya ketikan tidak hilang)
+                function mpRefreshStates() {
+                    mpItems.forEach(function (it) {
+                        var card = document.getElementById('mpCard_' + it.id);
+                        if (!card || it.status === 'reading' || it.status === 'queued') return;
+                        var iss = mpIssues(it);
+                        card.querySelector('[data-badge]').innerHTML = mpStatusBadge(it, iss);
+                        if (!it.result) {
+                            var msgs = '';
+                            iss.errors.forEach(function (m) { msgs += '<p class="text-[11px] text-rose-600 mt-0.5"><i class="fas fa-circle-exclamation"></i> ' + mpEsc(m) + '</p>'; });
+                            iss.warnings.forEach(function (m) { msgs += '<p class="text-[11px] text-amber-600 mt-0.5"><i class="fas fa-triangle-exclamation"></i> ' + mpEsc(m) + '</p>'; });
+                            card.querySelector('[data-msgs]').innerHTML = msgs;
+                            card.classList.remove('border-rose-200', 'border-slate-200');
+                            card.classList.add(iss.errors.length ? 'border-rose-200' : 'border-slate-200');
+                        }
+                    });
+                    mpUpdateSummary();
+                }
+
+                function mpOnInput(id, field, value) {
+                    var it = mpFind(id);
+                    if (!it || mpIsLocked(it)) return;
+                    it[field] = value;
+                    if (it.result && !it.result.success) it.result = null; // data diperbaiki -> siap dicoba simpan lagi
+                    mpRefreshStates();
+                }
+
+                function mpDuplicate(id) {
+                    var src = mpFind(id);
+                    if (!src) return;
+                    var it = mpNewItem(src.thumb, '');
+                    it.status = 'manual';
+                    it.name = src.name; it.cat = src.cat; it.manufacturer = src.manufacturer;
+                    it.model = src.model; it.year = src.year;
+                    // Nomor seri & nomor inventaris sengaja dikosongkan karena harus unik per aset
+                    mpItems.splice(mpItems.indexOf(src) + 1, 0, it);
+                    mpRenderList();
+                    var card = document.getElementById('mpCard_' + it.id);
+                    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+
+                function mpRemove(id) {
+                    var it = mpFind(id);
+                    if (!it) return;
+                    mpItems.splice(mpItems.indexOf(it), 1);
+                    mpRenderList();
+                    mpRenderBurstThumbs();
+                }
+
+                // ---------- Ringkasan & tombol simpan ----------
+                function mpUpdateSummary() {
+                    var total = mpItems.length;
+                    var saved = 0, reading = 0, invalid = 0, pending = 0;
+                    mpItems.forEach(function (it) {
+                        if (mpIsLocked(it)) { saved++; return; }
+                        pending++;
+                        if (it.status === 'reading' || it.status === 'queued') { reading++; return; }
+                        if (mpIssues(it).errors.length) invalid++;
+                    });
+                    var main = document.getElementById('mpSummaryMain');
+                    var sub = document.getElementById('mpSummarySub');
+                    if (!main) return;
+                    main.textContent = total + ' aset' + (saved ? ' (' + saved + ' tersimpan)' : '');
+                    var parts = [];
+                    if (reading) parts.push(reading + ' sedang dibaca');
+                    if (invalid) parts.push(invalid + ' belum lengkap');
+                    if (!reading && !invalid && pending) parts.push(pending + ' siap disimpan');
+                    if (!pending && saved) parts.push('Semua aset sudah tersimpan');
+                    sub.textContent = parts.join(' · ') || '-';
+
+                    var btn = document.getElementById('btnMpSave');
+                    var anyFailed = mpItems.some(function (it) { return it.result && !it.result.success; });
+                    document.getElementById('btnMpSaveLabel').textContent = mpSaving ? 'Menyimpan...' :
+                        (anyFailed ? 'Simpan Ulang (' + pending + ')' : 'Simpan Semua (' + pending + ')');
+                    btn.disabled = mpSaving || pending === 0 || reading > 0 || invalid > 0;
+                }
+
+                // ---------- Simpan ke SAP ----------
+                async function mpSaveAll() {
+                    var toSave = mpItems.filter(function (it) { return !mpIsLocked(it); });
+                    if (!toSave.length || mpSaving) return;
+
+                    var flocEl = document.getElementById('mpFloc');
+                    var wcEl = document.getElementById('mpWc');
+                    var room = {
+                        plant: '<%= gv_active_plant %>',
+                        floc: flocEl ? flocEl.value : '',
+                        work_center: wcEl ? wcEl.value : '',
+                        costcenter: (document.getElementById('mpCostCenter').value || '').trim()
+                    };
+
+                    if (!room.floc) {
+                        var ask = await Swal.fire({
+                            icon: 'question',
+                            title: 'Lokasi Fungsional kosong',
+                            text: 'Aset akan disimpan tanpa Lokasi Fungsional. Lanjutkan?',
+                            showCancelButton: true,
+                            confirmButtonText: 'Ya, Simpan',
+                            cancelButtonText: 'Isi Dulu',
+                            confirmButtonColor: '#059669'
+                        });
+                        if (!ask.isConfirmed) return;
+                    }
+
+                    mpSaving = true;
+                    mpUpdateSummary();
+
+                    var chunkSize = 20;
+                    for (var c = 0; c < toSave.length; c += chunkSize) {
+                        var chunk = toSave.slice(c, c + chunkSize);
+                        var payload = chunk.map(function (it) {
+                            return {
+                                name: it.name.trim(), plant: room.plant, cat: it.cat, floc: room.floc,
+                                work_center: room.work_center, costcenter: room.costcenter,
+                                manufacturer: it.manufacturer.trim(), model: it.model.trim(),
+                                serno: it.serno.trim(), year: it.year.trim(), barcode: it.barcode.trim()
+                            };
+                        });
+                        try {
+                            var fd = new FormData();
+                            fd.append('ajax', 'bulk_create_assets');
+                            fd.append('items_json', JSON.stringify(payload));
+                            var res = await fetch('test_admin_asset_create.htm?ajax=bulk_create_assets', { method: 'POST', body: fd });
+                            var data = await res.json();
+                            // Hasil dikembalikan berurutan sesuai urutan data yang dikirim
+                            chunk.forEach(function (it, i) {
+                                var r = data && data.results ? data.results[i] : null;
+                                it.result = r ? r : { success: false, message: (data && data.message) || 'Tidak ada respons dari SAP' };
+                                if (it.result.success) {
+                                    it.result.plant = room.plant;
+                                    it.result.work_center = room.work_center;
+                                }
+                            });
+                        } catch (err) {
+                            chunk.forEach(function (it) { it.result = { success: false, message: 'Koneksi gagal: ' + err.message }; });
+                        }
+                    }
+
+                    mpSaving = false;
+                    mpRenderList();
+
+                    var ok = mpItems.filter(mpIsLocked).length;
+                    var fail = mpItems.filter(function (it) { return it.result && !it.result.success; }).length;
+                    if (ok) {
+                        document.getElementById('mpResultSummary').textContent = ok + ' aset berhasil didaftarkan ke SAP' + (fail ? ', ' + fail + ' gagal.' : '.');
+                        document.getElementById('mpResultSection').classList.remove('hidden');
+                    }
+
+                    Swal.fire({
+                        icon: fail ? (ok ? 'warning' : 'error') : 'success',
+                        title: fail ? 'Sebagian Gagal Disimpan' : 'Semua Aset Tersimpan!',
+                        html: '<div class="grid grid-cols-2 gap-2 text-center text-xs">' +
+                            '<div class="p-2 bg-emerald-50 rounded-lg border border-emerald-200">' +
+                            '<span class="text-[10px] uppercase font-bold text-emerald-600">Berhasil</span>' +
+                            '<h4 class="text-lg font-black text-emerald-700">' + ok + '</h4></div>' +
+                            '<div class="p-2 bg-rose-50 rounded-lg border border-rose-200">' +
+                            '<span class="text-[10px] uppercase font-bold text-rose-600">Gagal</span>' +
+                            '<h4 class="text-lg font-black text-rose-700">' + fail + '</h4></div></div>' +
+                            (fail ? '<p class="text-xs text-slate-500 mt-3">Perbaiki aset yang ditandai merah, lalu tekan "Simpan Ulang". Aset yang sudah berhasil tidak akan tersimpan dua kali.</p>' : ''),
+                        confirmButtonColor: '#059669'
+                    });
+                }
+
+                // Pakai hasil foto banyak aset untuk fungsi cetak / ZIP / Excel yang sudah ada
+                function mpUseResults() {
+                    bulkCreatedResults = mpItems.filter(function (it) { return it.result; }).map(function (it) { return it.result; });
+                }
+
+                function mpResetRoom() {
+                    var unsaved = mpItems.filter(function (it) { return !mpIsLocked(it); }).length;
+                    var doReset = function () {
+                        mpItems = [];
+                        mpRenderList();
+                        mpRenderBurstThumbs();
+                        document.getElementById('mpResultSection').classList.add('hidden');
+                        var flocEl = document.getElementById('mpFloc');
+                        if (flocEl) { flocEl.value = ''; if (flocEl.tomselect) flocEl.tomselect.sync(); }
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        var main = document.querySelector('main');
+                        if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
+                    };
+                    if (!unsaved) { doReset(); return; }
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Mulai ruangan baru?',
+                        text: unsaved + ' aset belum disimpan ke SAP dan akan dihapus dari daftar.',
+                        showCancelButton: true,
+                        confirmButtonText: 'Ya, Hapus & Mulai Baru',
+                        cancelButtonText: 'Batal',
+                        confirmButtonColor: '#e11d48'
+                    }).then(function (r) { if (r.isConfirmed) doReset(); });
+                }
+
+                // Peringatan kalau halaman ditutup / di-refresh padahal masih ada aset yang belum disimpan
+                window.addEventListener('beforeunload', function (e) {
+                    if (mpItems.some(function (it) { return !mpIsLocked(it); })) {
+                        e.preventDefault();
+                        e.returnValue = '';
                     }
                 });
             </script>

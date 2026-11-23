@@ -570,20 +570,19 @@ translate-y-24 opacity-0 pointer-events-none">
                     $(btn).removeClass('text-slate-500 hover:text-slate-700 hover:bg-slate-200/75 border-transparent')
                         .addClass('bg-white text-blue-600 shadow-xs border-slate-200');
 
-                    if (cat === 'ALL') {
-                        dataTable.column(4).search('').draw();
-                    } else {
-                        $.fn.dataTable.ext.search.push(
-                            function (settings, data, dataIndex) {
-                                if (cat === 'ALL') return true;
-                                var row = dataTable.row(dataIndex).node();
-                                return $(row).attr('data-cat') === cat;
-                            }
-                        );
-                        dataTable.draw();
-                        $.fn.dataTable.ext.search.pop();
-                    }
+                    // Simpan kategori aktif. Filter dipasang permanen (lihat di bawah),
+                    // jadi tetap berlaku saat urutan kolom (asc/desc), pencarian, atau halaman diganti.
+                    activeCategory = cat;
+                    dataTable.draw();
                 }
+
+                var activeCategory = 'ALL';
+                $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+                    if (settings.nTable.id !== 'assetTable') return true;
+                    if (activeCategory === 'ALL') return true;
+                    var row = settings.aoData[dataIndex] ? settings.aoData[dataIndex].nTr : null;
+                    return row ? row.getAttribute('data-cat') === activeCategory : true;
+                });
 
                 // =================================================================
                 // CHECKBOX & BULK SELECTION LOGIC

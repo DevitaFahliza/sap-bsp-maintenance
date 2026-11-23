@@ -552,6 +552,8 @@ IF lv_action = 'get_data'.
       lv_frontend_state = 'TECO'.
     ELSEIF ( lv_sys_status CS 'CNF' AND NOT lv_sys_status CS 'PCNF' ) OR lv_is_submitted = abap_true.
       lv_frontend_state = 'MENUNGGU_TECO'.
+    ELSEIF lv_afru_txt_u CS 'RESUMED' OR lv_afru_txt_u CS 'STARTED'.
+      lv_frontend_state = 'PROGRESS'.
     ELSEIF lv_user_status CS 'HOLD' OR lv_sys_status CS 'MSPT' OR lv_has_part_adm = 'X'.
       IF ls_afru_find-aufnr IS NOT INITIAL AND ( ls_afru_find-ltxa1 CS 'HOLD-RUN' OR ls_afru_find-ltxa1 CS 'MESIN JALAN' ).
         lv_frontend_state = 'HOLD_RUN'.
@@ -658,4 +660,4 @@ IF lv_action = 'get_data'.
   response->set_header_field( name = 'Content-Type' value = 'application/json' ).
   response->set_cdata( data = lv_json_output ).
   RETURN.
-ENDIF.
+ENDIF.

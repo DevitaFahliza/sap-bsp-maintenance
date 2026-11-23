@@ -127,14 +127,15 @@ IF lv_ajax = 'create_asset'.
   ls_data_specific-equicatgry  = lv_cat_in.
   ls_data_specificx-equicatgry = 'X'.
 
-  " 3. Work Center (Lookup OBJID from CRHD for WORK_CTR)
+  " 3. Work Center Produksi (CR05) -> Location data / PP Work Center (ILOA-PPSID)
+  "    Lookup OBJID dari CRHD, diisi ke PP_WKCTR (bukan WORK_CTR = Main WorkCtr PM)
   IF lv_wc_in IS NOT INITIAL.
     CLEAR lv_wc_objid.
     SELECT SINGLE objid FROM crhd INTO @lv_wc_objid
       WHERE arbpl = @lv_wc_in AND objty = 'A' AND werks = @lv_plant_in.
     IF sy-subrc = 0 AND lv_wc_objid IS NOT INITIAL.
-      ls_data_general-work_ctr  = lv_wc_objid.
-      ls_data_generalx-work_ctr = 'X'.
+      ls_data_general-pp_wkctr  = lv_wc_objid.
+      ls_data_generalx-pp_wkctr = 'X'.
     ENDIF.
   ENDIF.
 
@@ -172,7 +173,7 @@ IF lv_ajax = 'create_asset'.
     ls_data_generalx-constyear  = 'X'.
   ENDIF.
 
-  " 6. Barcode / Inventory
+  " 6. Nomor Inventaris (Inventory Number)
   IF lv_barcode_in IS NOT INITIAL.
     ls_data_general-inventory  = lv_barcode_in.
     ls_data_generalx-inventory = 'X'.
@@ -308,8 +309,9 @@ IF lv_ajax = 'bulk_create_assets'.
       SELECT SINGLE objid FROM crhd INTO @lv_wc_objid
         WHERE arbpl = @ls_bulk-work_center AND objty = 'A' AND werks = @ls_bulk-plant.
       IF sy-subrc = 0 AND lv_wc_objid IS NOT INITIAL.
-        ls_data_general-work_ctr  = lv_wc_objid.
-        ls_data_generalx-work_ctr = 'X'.
+        " Work Center Produksi -> PP_WKCTR (ILOA-PPSID)
+        ls_data_general-pp_wkctr  = lv_wc_objid.
+        ls_data_generalx-pp_wkctr = 'X'.
       ENDIF.
     ENDIF.
 
@@ -438,7 +440,7 @@ SELECT a~tplnr, b~pltxt
 SORT lt_iflot BY tplnr.
 
 CLEAR: gv_floc_options, gv_floc_json.
-gv_floc_options = '<option value="">-- Pilih Lokasi Fungsional (Opsional) --</option>'.
+gv_floc_options = '<option value="">-- Pilih Lokasi Fungsional --</option>'.
 gv_floc_json    = '['.
 
 DATA: lv_floc_cnt TYPE i VALUE 0.
@@ -448,8 +450,25 @@ LOOP AT lt_iflot INTO ls_iflot.
   lv_c_pltxt = ls_iflot-pltxt.
   REPLACE ALL OCCURRENCES OF '"' IN lv_c_pltxt WITH '\"'.
 
+  " Hindari tampil 2x: kalau deskripsi sama dengan kode (abaikan spasi,
+  " tanda hubung & huruf besar/kecil), tampilkan kodenya saja.
+  DATA: lv_n_code     TYPE string,
+        lv_n_desc     TYPE string,
+        lv_floc_label TYPE string.
+  lv_n_code = ls_iflot-tplnr.
+  lv_n_desc = ls_iflot-pltxt.
+  TRANSLATE lv_n_code TO UPPER CASE.
+  TRANSLATE lv_n_desc TO UPPER CASE.
+  REPLACE ALL OCCURRENCES OF REGEX '[^A-Z0-9]' IN lv_n_code WITH ''.
+  REPLACE ALL OCCURRENCES OF REGEX '[^A-Z0-9]' IN lv_n_desc WITH ''.
+  IF lv_n_desc IS INITIAL OR lv_n_desc = lv_n_code.
+    lv_floc_label = ls_iflot-tplnr.
+  ELSE.
+    lv_floc_label = |{ ls_iflot-tplnr } - { ls_iflot-pltxt }|.
+  ENDIF.
+
   gv_floc_options = gv_floc_options &&
-    |<option value="{ ls_iflot-tplnr }">{ ls_iflot-tplnr } - { ls_iflot-pltxt }</option>|.
+    |<option value="{ ls_iflot-tplnr }">{ lv_floc_label }</option>|.
 
   IF lv_floc_cnt = 1.
     gv_floc_json = gv_floc_json && |\{"tplnr":"{ ls_iflot-tplnr }","pltxt":"{ lv_c_pltxt }"\}|.
@@ -459,7 +478,9 @@ LOOP AT lt_iflot INTO ls_iflot.
 ENDLOOP.
 gv_floc_json = gv_floc_json && ']'.
 
-" 2. Work Center Query
+" 2. Work Center Produksi Query (sama dengan isi tcode CR05)
+"    Work center maintenance (PMKM*) dikecualikan, work center yang
+"    sudah ditandai hapus (LVORM) tidak ditampilkan.
 TYPES: BEGIN OF ty_wc_dd,
          arbpl TYPE crhd-arbpl,
          ktext TYPE crtx-ktext,
@@ -474,35 +495,23 @@ SELECT c~arbpl, t~ktext
                            AND t~spras = @sy-langu
   WHERE c~objty = 'A'
     AND c~werks = @lv_active_plant
-    AND c~arbpl LIKE 'PMKM%'
+    AND c~arbpl NOT LIKE 'PMKM%'
+    AND c~lvorm = @space
   INTO TABLE @lt_wc_dd.
 
 SORT lt_wc_dd BY arbpl.
 
 CLEAR: gv_wc_options, gv_wc_json.
-gv_wc_options = '<option value="">-- Pilih Work Center (Opsional) --</option>'.
+gv_wc_options = '<option value="">-- Pilih Work Center Produksi --</option>'.
 gv_wc_json    = '['.
 
-DATA: lv_wc_cnt      TYPE i VALUE 0,
-      lv_def_wc      TYPE string,
-      lv_sel_wc_flag TYPE string.
-
-IF lv_active_plant = '2000'.
-  lv_def_wc = 'PMKM004'.
-ELSEIF lv_active_plant = '3000'.
-  lv_def_wc = 'PMKM006'.
-ELSE.
-  lv_def_wc = 'PMKM002'.
-ENDIF.
+DATA: lv_wc_cnt TYPE i VALUE 0.
 
 LOOP AT lt_wc_dd INTO ls_wc_dd.
   lv_wc_cnt = lv_wc_cnt + 1.
   DATA: lv_c_ktext TYPE string.
   lv_c_ktext = ls_wc_dd-ktext.
   REPLACE ALL OCCURRENCES OF '"' IN lv_c_ktext WITH '\"'.
-
-  " Tidak auto-select work center, biarkan user memilih sendiri / opsional
-  lv_sel_wc_flag = ''.
 
   gv_wc_options = gv_wc_options &&
     |<option value="{ ls_wc_dd-arbpl }">{ ls_wc_dd-arbpl } - { ls_wc_dd-ktext }</option>|.
@@ -514,12 +523,7 @@ LOOP AT lt_wc_dd INTO ls_wc_dd.
   ENDIF.
 ENDLOOP.
 
-IF lt_wc_dd IS INITIAL.
-  gv_wc_options = gv_wc_options && |<option value="{ lv_def_wc }">{ lv_def_wc } - Maintenance { gv_plant_desc }</option>|.
-  gv_wc_json = |[\{ "arbpl": "{ lv_def_wc }", "ktext": "Maintenance { gv_plant_desc }" \}]|.
-ELSE.
-  gv_wc_json = gv_wc_json && ']'.
-ENDIF.
+gv_wc_json = gv_wc_json && ']'.
 
 " 3. Equipment Category Query from T370U (Standar IE01)
 TYPES: BEGIN OF ty_eqtyp_dd,

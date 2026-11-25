@@ -50,22 +50,38 @@ TYPES: BEGIN OF ty_equi_db,
          iwerk TYPE iwerk,
          tplnr TYPE iflot-tplnr,
          pltxt TYPE pltxt,
+         objnr TYPE j_objnr,
        END OF ty_equi_db.
 DATA: lt_equi_db TYPE TABLE OF ty_equi_db.
 
-SELECT a~equnr, b~eqktx, a~ppsid, c~invnr, a~iwerk, a~tplnr, d~pltxt
+SELECT a~equnr, b~eqktx, a~ppsid, c~invnr, a~iwerk, a~tplnr, d~pltxt, a~objnr
   FROM v_equi AS a
   LEFT OUTER JOIN eqkt AS b ON a~equnr = b~equnr AND b~spras = @sy-langu
   LEFT OUTER JOIN equi AS c ON a~equnr = c~equnr
   LEFT OUTER JOIN iflotx AS d ON a~tplnr = d~tplnr AND d~spras = @sy-langu
   WHERE a~datbi = '99991231'
     AND a~iwerk = @lv_active_plant
-    " Sembunyikan equipment yang sudah DLFL (I0076) atau INAC (I0320)
+    " Sembunyikan equipment yang sudah DLFL (I0076).
+    " Equipment INAC (I0320) tetap diambil -> ditampilkan di tab "Tidak Aktif"
     AND NOT EXISTS ( SELECT objnr FROM jest
                       WHERE objnr = a~objnr
-                        AND ( stat = 'I0076' OR stat = 'I0320' )
+                        AND stat = 'I0076'
                         AND inact = @space )
   INTO TABLE @lt_equi_db.
+
+" Daftar equipment berstatus INAC (Inactive)
+TYPES: BEGIN OF ty_inac_key,
+         objnr TYPE j_objnr,
+       END OF ty_inac_key.
+DATA: lt_inac_objnr TYPE SORTED TABLE OF ty_inac_key WITH UNIQUE KEY objnr.
+IF lt_equi_db IS NOT INITIAL.
+  SELECT DISTINCT objnr FROM jest
+    FOR ALL ENTRIES IN @lt_equi_db
+    WHERE objnr = @lt_equi_db-objnr
+      AND stat  = 'I0320'
+      AND inact = @space
+    INTO TABLE @lt_inac_objnr.
+ENDIF.
 
 " =================================================================
 " 2. TARIK WORK ORDER AKTIF UNTUK MENGETAHUI STATUS PERBAIKAN
@@ -221,6 +237,20 @@ LOOP AT lt_equi_db INTO DATA(ls_eq).
       'border border-slate-200 whitespace-nowrap"><i class="fas fa-cube mr-1"></i> Mesin Pabrik</span>'.
   ENDIF.
 
+  " Mesin tidak aktif (INAC): tidak dihitung di statistik, tampil di tab "Tidak Aktif"
+  DATA: lv_is_inac TYPE abap_bool.
+  lv_is_inac = abap_false.
+  READ TABLE lt_inac_objnr TRANSPORTING NO FIELDS WITH KEY objnr = ls_eq-objnr.
+  IF sy-subrc = 0.
+    lv_is_inac = abap_true.
+    IF ls_asset-cat_code = 'FORKLIFT'.
+      lv_c_forklift = lv_c_forklift - 1.
+    ELSEIF ls_asset-cat_code = 'PROD' OR ls_asset-cat_code = 'UTILITY'.
+      lv_c_prod = lv_c_prod - 1.
+    ENDIF.
+    ls_asset-cat_code = 'INACTIVE'.
+  ENDIF.
+
   " Lokasi Fungsional
   IF ls_eq-tplnr IS NOT INITIAL.
     ls_asset-floc_code = ls_eq-tplnr.
@@ -232,6 +262,17 @@ LOOP AT lt_equi_db INTO DATA(ls_eq).
   ELSE.
     ls_asset-floc_code = '-'.
     ls_asset-floc_name = 'Area Pabrik ' && lv_active_plant.
+  ENDIF.
+
+  IF lv_is_inac = abap_true.
+    ls_asset-has_repair = abap_false.
+    ls_asset-status_html =
+      |<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold | &&
+      |bg-slate-100 text-slate-500 border border-slate-300 whitespace-nowrap">| &&
+      |  <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Tidak Aktif (INAC)| &&
+      |</span>|.
+    APPEND ls_asset TO lt_asset_items.
+    CONTINUE.
   ENDIF.
 
   " Cek Status WO Aktif
@@ -317,4 +358,4 @@ LOOP AT lt_asset_items INTO ls_asset.
     |    </div>| &&
     |  </td>| &&
     |</tr>|.
-ENDLOOP.
+ENDLOOP.

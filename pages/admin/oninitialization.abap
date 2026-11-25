@@ -469,6 +469,8 @@ IF lv_action = 'get_counters'.
       ELSEIF ( lv_sys_status CS 'CNF' AND NOT lv_sys_status CS 'PCNF' )
              OR lv_is_sub_dash = abap_true.
         lv_wo_wait = lv_wo_wait + 1.
+      ELSEIF lv_asub_note CS 'RESUMED' OR lv_asub_note CS 'STARTED'.
+        lv_wo_prog = lv_wo_prog + 1.
       ELSEIF lv_user_status CS 'HOLD' OR lv_sys_status CS 'MSPT' OR lv_has_part = 'X'.
         lv_wo_hold = lv_wo_hold + 1.
       ELSEIF lv_sys_status CS 'PCNF' OR lv_user_status CS 'PROG'.
@@ -534,4 +536,4 @@ IF lv_action = 'get_counters'.
   response->set_cdata( data = lv_json ).
 
   RETURN.
-ENDIF.
+ENDIF.

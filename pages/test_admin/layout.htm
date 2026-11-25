@@ -1,0 +1,408 @@
+<%@page language="abap"%>
+<% IF gv_is_ajax IS INITIAL. %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance - Dashboard</title>
+
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="lib/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="lib/sweetalert2.min.css">
+    <script src="lib/sweetalert2.min.js"></script>
+    <script src="lib/tailwind.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' }
+                    },
+                    fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .arrow-flow { animation: pulseArrow 2s infinite; }
+        @keyframes pulseArrow { 0% { opacity: 0.3; transform: translateX(0); } 50% { opacity: 1; transform: translateX(3px); } 100% { opacity: 0.3; transform: translateX(0); } }
+
+        .skeleton-loader { display: inline-block; width: 48px; height: 32px; background-color: #e2e8f0; border-radius: 6px; animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <% IF gv_message IS NOT INITIAL. %>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                var msg = '<%= gv_message %>';
+                var isError = msg.includes("FAILED");
+
+                Swal.fire({
+                    icon: isError ? 'error' : 'success',
+                    title: isError ? 'Processing Failed' : 'Success!',
+                    text: msg,
+                    confirmButtonColor: '#059669',
+                    customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg px-6 py-2' }
+                });
+            });
+        </script>
+    <% ENDIF. %>
+
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-6 md:p-10 pb-24 max-w-7xl mx-auto w-full">
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 md:p-8 flex flex-col md:flex-row items-center gap-6 mb-8 relative overflow-hidden">
+                <div class="absolute -right-10 -top-10 w-40 h-40 bg-brand-50 rounded-full opacity-50"></div>
+                <div class="w-16 h-16 rounded-xl bg-brand-600 text-white flex items-center justify-center text-2xl font-extrabold shadow-lg shadow-brand-500/30 z-10 shrink-0">
+                    PW
+                </div>
+                <div class="z-10 text-center md:text-left flex-1">
+                    <h2 class="text-2xl font-extrabold text-slate-800 mb-1">PWID Data Center</h2>
+                    <p class="text-slate-500 text-sm font-medium">Summary of maintenance operational activities & flow</p>
+                </div>
+
+                <% IF lv_user_role = 'ADMINISTRATOR'. %>
+                <div class="z-10 shrink-0">
+                    <button onclick="initializeWebPush()" class="bg-blue-50 hover:bg-blue-100 text-blue-600 px-4 py-2.5 rounded-lg text-sm font-bold transition-colors flex items-center gap-2 border border-blue-200 shadow-sm w-full md:w-max">
+                        <i class="fas fa-bell animate-pulse"></i> Enable Device Notifications
+                    </button>
+                </div>
+                <% ENDIF. %>
+            </div>
+
+            <div class="mb-8">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <h3 class="text-sm font-extrabold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                        <i class="fas fa-project-diagram"></i> Job Status Workflow
+                    </h3>
+                    <!-- Pilihan tampilan: semua angka & link dashboard ikut berubah -->
+                    <div id="objekSwitch" class="inline-flex bg-white border border-slate-200 rounded-xl p-1 shadow-sm self-start">
+                        <button type="button" data-objek="ALL"
+                            class="obj-btn px-4 py-1.5 rounded-lg text-xs font-bold transition-colors">
+                            <i class="fas fa-layer-group mr-1"></i> Semua
+                        </button>
+                        <button type="button" data-objek="MESIN"
+                            class="obj-btn px-4 py-1.5 rounded-lg text-xs font-bold transition-colors">
+                            <i class="fas fa-industry mr-1"></i> Mesin
+                        </button>
+                        <button type="button" data-objek="GEDUNG"
+                            class="obj-btn px-4 py-1.5 rounded-lg text-xs font-bold transition-colors">
+                            <i class="fas fa-building mr-1"></i> Gedung
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+                    <!-- 1. Report Queue -->
+                    <a href="test_admin_req_list.htm?autoFilter=OPEN" class="flex-1 group">
+                        <div class="bg-white rounded-xl p-5 border-l-4 border-l-rose-500 border-y border-r border-slate-200 shadow-sm hover:shadow-md hover:border-y-rose-200 hover:border-r-rose-200 transition-all duration-300 relative overflow-hidden">
+                            <div class="absolute -right-4 -bottom-4 text-rose-50 opacity-50 group-hover:scale-110 transition-transform"><i class="fas fa-exclamation-circle text-6xl"></i></div>
+                            <div class="relative z-10 flex flex-col h-full">
+                                <div class="text-rose-500 text-xs font-bold mb-1 uppercase tracking-wide">1. Report Queue</div>
+                                <h3 class="text-3xl font-extrabold text-slate-800 my-2"><span id="count_req_open" class="skeleton-loader"></span></h3>
+                                <div class="split-line text-[10px] font-bold text-slate-400 -mt-1 mb-1" id="split_req_open"></div>
+                                <div class="mt-auto text-[11px] font-semibold text-slate-500 flex items-center gap-1"><i class="fas fa-clock text-rose-400"></i> Unprocessed Reports</div>
+                            </div>
+                        </div>
+                    </a>
+
+                    <i class="fas fa-chevron-right text-slate-300 text-xl hidden lg:block arrow-flow"></i>
+
+                    <!-- 2. Released -->
+                    <a href="test_admin_wo_list.htm?autoFilter=RELEASED" class="flex-1 group">
+                        <div class="bg-white rounded-xl p-5 border-l-4 border-l-slate-400 border-y border-r border-slate-200 shadow-sm hover:shadow-md hover:border-y-slate-300 hover:border-r-slate-300 transition-all duration-300 relative overflow-hidden">
+                            <div class="absolute -right-4 -bottom-4 text-slate-50 opacity-50 group-hover:scale-110 transition-transform"><i class="fas fa-file-contract text-6xl"></i></div>
+                            <div class="relative z-10 flex flex-col h-full">
+                                <div class="text-slate-500 text-xs font-bold mb-1 uppercase tracking-wide">2. Released</div>
+                                <h3 class="text-3xl font-extrabold text-slate-800 my-2"><span id="count_wo_rel" class="skeleton-loader"></span></h3>
+                                <div class="split-line text-[10px] font-bold text-slate-400 -mt-1 mb-1" id="split_wo_rel"></div>
+                                <div class="mt-auto text-[11px] font-semibold text-slate-500 flex items-center gap-1"><i class="fas fa-ticket-alt text-slate-400"></i> Released (New)</div>
+                            </div>
+                        </div>
+                    </a>
+
+                    <i class="fas fa-chevron-right text-slate-300 text-xl hidden lg:block arrow-flow"></i>
+
+                    <!-- 3. In Progress -->
+                    <a href="test_admin_wo_list.htm?autoFilter=PROGRESS" class="flex-1 group">
+                        <div class="bg-white rounded-xl p-5 border-l-4 border-l-blue-500 border-y border-r border-slate-200 shadow-sm hover:shadow-md hover:border-y-blue-200 hover:border-r-blue-200 transition-all duration-300 relative overflow-hidden">
+                            <div class="absolute -right-4 -bottom-4 text-blue-50 opacity-50 group-hover:scale-110 transition-transform"><i class="fas fa-tools text-6xl"></i></div>
+                            <div class="relative z-10 flex flex-col h-full">
+                                <div class="text-blue-500 text-xs font-bold mb-1 uppercase tracking-wide">3. In Progress</div>
+                                <h3 class="text-3xl font-extrabold text-slate-800 my-2"><span id="count_wo_prog" class="skeleton-loader"></span></h3>
+                                <div class="split-line text-[10px] font-bold text-slate-400 -mt-1 mb-1" id="split_wo_prog"></div>
+                                <div class="mt-auto text-[11px] font-semibold text-slate-500 flex items-center gap-1"><i class="fas fa-cogs text-blue-400"></i> In Progress</div>
+                            </div>
+                        </div>
+                    </a>
+
+                    <i class="fas fa-chevron-right text-slate-300 text-xl hidden lg:block arrow-flow"></i>
+
+                    <!-- 4. On Hold -->
+                    <a href="test_admin_wo_list.htm?autoFilter=HOLD" class="flex-1 group">
+                        <div class="bg-white rounded-xl p-5 border-l-4 border-l-amber-500 border-y border-r border-slate-200 shadow-sm hover:shadow-md hover:border-y-amber-200 hover:border-r-amber-200 transition-all duration-300 relative overflow-hidden">
+                            <div class="absolute -right-4 -bottom-4 text-amber-50 opacity-50 group-hover:scale-110 transition-transform"><i class="fas fa-pause-circle text-6xl"></i></div>
+                            <div class="relative z-10 flex flex-col h-full">
+                                <div class="text-amber-500 text-xs font-bold mb-1 uppercase tracking-wide">4. On Hold</div>
+                                <h3 class="text-3xl font-extrabold text-slate-800 my-2"><span id="count_wo_hold" class="skeleton-loader"></span></h3>
+                                <div class="split-line text-[10px] font-bold text-slate-400 -mt-1 mb-1" id="split_wo_hold"></div>
+                                <div class="mt-auto text-[11px] font-semibold text-slate-500 flex items-center gap-1"><i class="fas fa-hand-paper text-amber-400"></i> On Hold / Missing Part</div>
+                            </div>
+                        </div>
+                    </a>
+
+                    <i class="fas fa-chevron-right text-slate-300 text-xl hidden lg:block arrow-flow"></i>
+
+                    <!-- 5. Confirmation -->
+                    <a href="test_admin_wo_list.htm?autoFilter=MENUNGGU_TECO" class="flex-1 group">
+                        <div class="bg-white rounded-xl p-5 border-l-4 border-l-emerald-500 border-y border-r border-slate-200 shadow-sm hover:shadow-md hover:border-y-emerald-200 hover:border-r-emerald-200 transition-all duration-300 relative
+overflow-hidden">
+                            <div class="absolute -right-4 -bottom-4 text-emerald-50 opacity-50 group-hover:scale-110 transition-transform"><i class="fas fa-check-double text-6xl"></i></div>
+                            <div class="relative z-10 flex flex-col h-full">
+                                <div class="text-emerald-500 text-xs font-bold mb-1 uppercase tracking-wide">5. Confirmation</div>
+                                <h3 class="text-3xl font-extrabold text-slate-800 my-2"><span id="count_wo_wait" class="skeleton-loader"></span></h3>
+                                <div class="split-line text-[10px] font-bold text-slate-400 -mt-1 mb-1" id="split_wo_wait"></div>
+                                <div class="mt-auto text-[11px] font-semibold text-slate-500 flex items-center gap-1"><i class="fas fa-clipboard-check text-emerald-400"></i> Waiting for TECO</div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+                <a href="test_admin_wo_list.htm?autoFilter=TECO" class="block group">
+                    <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 relative overflow-hidden text-center group-hover:border-emerald-500 group-hover:shadow-md transition-all duration-300">
+                        <div class="absolute -top-6 -right-6 w-24 h-24 bg-emerald-50 rounded-full opacity-70 group-hover:scale-110 transition-transform duration-500"></div>
+                        <div class="relative z-10">
+                            <div class="text-emerald-500 text-sm font-bold mb-2 flex items-center justify-center gap-2"><i class="fas fa-check-circle"></i> Work Completed</div>
+                            <h3 class="text-4xl font-extrabold text-slate-800 mb-1"><span id="count_wo_teco" class="skeleton-loader"></span></h3>
+                            <div class="split-line text-[10px] font-bold text-slate-400 mb-2" id="split_wo_teco"></div>
+                            <p class="text-xs text-slate-500 font-medium mb-3">Total TECO WOs</p>
+                            <div class="bg-emerald-50 text-emerald-600 py-1.5 rounded-lg text-[10px] uppercase font-bold tracking-wide">View Data</div>
+                        </div>
+                    </div>
+                </a>
+
+                <a href="test_admin_req_list.htm?autoFilter=PROCESSED" class="block group">
+                    <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 relative overflow-hidden text-center group-hover:border-blue-500 group-hover:shadow-md transition-all duration-300">
+                        <div class="absolute -top-6 -right-6 w-24 h-24 bg-blue-50 rounded-full opacity-70 group-hover:scale-110 transition-transform duration-500"></div>
+                        <div class="relative z-10">
+                            <div class="text-blue-500 text-sm font-bold mb-2 flex items-center justify-center gap-2"><i class="fas fa-magic"></i> Processed</div>
+                            <h3 class="text-4xl font-extrabold text-slate-800 mb-1"><span id="count_req_wo" class="skeleton-loader"></span></h3>
+                            <div class="split-line text-[10px] font-bold text-slate-400 mb-2" id="split_req_wo"></div>
+                            <p class="text-xs text-slate-500 font-medium mb-3">Notification -> Converted to WO</p>
+                            <div class="bg-blue-50 text-blue-600 py-1.5 rounded-lg text-[10px] uppercase font-bold tracking-wide">View Data</div>
+                        </div>
+                    </div>
+                </a>
+
+                <a href="test_admin_req_list.htm?autoFilter=TECO" class="block group">
+                    <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 relative overflow-hidden text-center group-hover:border-purple-500 group-hover:shadow-md transition-all duration-300">
+                        <div class="absolute -top-6 -right-6 w-24 h-24 bg-purple-50 rounded-full opacity-70 group-hover:scale-110 transition-transform duration-500"></div>
+                        <div class="relative z-10">
+                            <div class="text-purple-500 text-sm font-bold mb-2 flex items-center justify-center gap-2"><i class="fas fa-flag-checkered"></i> Completed Reports</div>
+                            <h3 class="text-4xl font-extrabold text-slate-800 mb-1"><span id="count_req_noco" class="skeleton-loader"></span></h3>
+                            <div class="split-line text-[10px] font-bold text-slate-400 mb-2" id="split_req_noco"></div>
+                            <p class="text-xs text-slate-500 font-medium mb-3">Total TECO / NOCO Notifs</p>
+                            <div class="bg-purple-50 text-purple-600 py-1.5 rounded-lg text-[10px] uppercase font-bold tracking-wide">View Data</div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <% IF lv_user_role = 'ADMINISTRATOR'. %>
+                    <a href="admin_user_list.htm" class="block group">
+                        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 relative overflow-hidden flex items-center gap-6 group-hover:border-blue-300 transition-all">
+                            <div class="w-16 h-16 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform"><i class="fas fa-users"></i></div>
+                            <div>
+                                <h3 class="text-2xl font-extrabold text-slate-800"><span id="count_user" class="skeleton-loader" style="width:36px; height:24px;"></span> Active Accounts</h3>
+                                <p class="text-sm text-slate-500">Access and plant authorization management</p>
+                            </div>
+                            <div class="ml-auto text-blue-400 group-hover:text-blue-600"><i class="fas fa-arrow-right"></i></div>
+                        </div>
+                    </a>
+                <% ELSE. %>
+                    <div class="bg-slate-100 rounded-xl p-6 border border-slate-200 relative overflow-hidden flex items-center gap-6 opacity-70 cursor-not-allowed">
+                        <div class="w-16 h-16 rounded-full bg-slate-200 text-slate-400 flex items-center justify-center text-2xl"><i class="fas fa-lock"></i></div>
+                        <div>
+                            <h3 class="text-2xl font-extrabold text-slate-800"><span id="count_user" class="skeleton-loader" style="width:36px; height:24px;"></span> Active Accounts</h3>
+                            <p class="text-sm text-slate-500">Access restricted to Administrators only</p>
+                        </div>
+                    </div>
+                <% ENDIF. %>
+
+                <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 relative overflow-hidden flex items-center gap-6">
+                    <div class="w-16 h-16 rounded-full bg-indigo-50 text-indigo-500 flex items-center justify-center text-2xl"><i class="fas fa-boxes"></i></div>
+                    <div>
+                        <h3 class="text-2xl font-extrabold text-slate-800"><span id="count_asset" class="skeleton-loader" style="width:36px; height:24px;"></span> Registered Parts</h3>
+                        <p class="text-sm text-slate-500">Equipment, Functional Location & BOM Data</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        function getCookie(name) {
+            var value = "; " + document.cookie;
+            var parts = value.split("; " + name + "=");
+            if (parts.length == 2) return parts.pop().split(";").shift();
+            return "";
+        }
+
+        // =========================================================
+        // TAMPILAN SEMUA / MESIN / GEDUNG
+        // =========================================================
+        var COUNTER_KEYS = ['req_open', 'wo_rel', 'wo_prog', 'wo_hold', 'wo_wait', 'wo_teco', 'req_wo', 'req_noco'];
+
+        function num(v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
+
+        function getSavedObjek() {
+            try { return localStorage.getItem('dash_objek') || 'ALL'; } catch (e) { return 'ALL'; }
+        }
+
+        function renderObjek(mode) {
+            try { localStorage.setItem('dash_objek', mode); } catch (e) {}
+
+            document.querySelectorAll('#objekSwitch .obj-btn').forEach(function (btn) {
+                var on = btn.getAttribute('data-objek') === mode;
+                btn.classList.toggle('bg-brand-600', on);
+                btn.classList.toggle('text-white', on);
+                btn.classList.toggle('text-slate-500', !on);
+                btn.classList.toggle('hover:bg-slate-100', !on);
+            });
+
+            var d = window.dashData;
+            if (d) {
+                COUNTER_KEYS.forEach(function (key) {
+                    var total = num(d[key]), g = num(d[key + '_g']), m = Math.max(total - g, 0);
+                    var val = mode === 'GEDUNG' ? g : (mode === 'MESIN' ? m : total);
+                    var el = document.getElementById('count_' + key);
+                    if (el) el.textContent = val;
+
+                    var sp = document.getElementById('split_' + key);
+                    if (sp) {
+                        sp.innerHTML = mode === 'ALL'
+                            ? '<i class="fas fa-industry"></i> Mesin ' + m +
+                              ' &middot; <i class="fas fa-building"></i> Gedung ' + g
+                            : '';
+                    }
+                });
+            }
+
+            // Link ke daftar WO ikut membawa filter Mesin / Gedung
+            document.querySelectorAll('a[href*="test_admin_wo_list.htm"]').forEach(function (a) {
+                var base = a.getAttribute('data-base-href');
+                if (!base) { base = a.getAttribute('href'); a.setAttribute('data-base-href', base); }
+                a.setAttribute('href', mode === 'ALL' ? base : base + '&objek=' + mode);
+            });
+        }
+
+        document.addEventListener("click", function (e) {
+            var btn = e.target.closest ? e.target.closest('#objekSwitch .obj-btn') : null;
+            if (btn) renderObjek(btn.getAttribute('data-objek'));
+        });
+
+        document.addEventListener("DOMContentLoaded", function() {
+            renderObjek(getSavedObjek());
+            var plantVal = getCookie('ACTIVE_PLANT') || '';
+            fetch(`test_admin.htm?action=get_counters&plant=${plantVal}`)
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('count_req_open').textContent  = data.req_open;
+                    document.getElementById('count_wo_rel').textContent    = data.wo_rel;
+                    document.getElementById('count_wo_prog').textContent   = data.wo_prog;
+                    document.getElementById('count_wo_hold').textContent   = data.wo_hold;
+                    document.getElementById('count_wo_wait').textContent   = data.wo_wait;
+                    document.getElementById('count_wo_teco').textContent   = data.wo_teco;
+                    document.getElementById('count_req_wo').textContent    = data.req_wo;
+                    document.getElementById('count_req_noco').textContent  = data.req_noco;
+
+                    const userContainers = document.querySelectorAll('#count_user');
+                    userContainers.forEach(el => el.textContent = data.user_count);
+
+                    document.getElementById('count_asset').textContent     = data.asset_count;
+
+                    window.dashData = data;
+                    renderObjek(getSavedObjek());
+
+                    const loaders = document.querySelectorAll('.skeleton-loader');
+                    loaders.forEach(loader => loader.classList.remove('skeleton-loader'));
+                })
+                .catch(err => {
+                    console.error("Gagal load counter data:", err);
+                });
+        });
+
+        const publicVapidKey = 'BE2hR-_PQfsdBVI1jG__Xr_CVUJOgBurMQOjVF0LTdLwis93CSURNLjQogEmedx2ltQpEm0BVwWQ3PNLQXpytMo';
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) {
+                outputArray[i] = rawData.charCodeAt(i);
+            }
+            return outputArray;
+        }
+
+        async function initializeWebPush() {
+            if ('serviceWorker' in navigator && 'PushManager' in window) {
+                try {
+                    const register = await navigator.serviceWorker.register('sw.js');
+                    const subscription = await register.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(publicVapidKey)
+                    });
+
+                    const formData = new URLSearchParams();
+                    formData.append('endpoint', subscription.endpoint);
+                    formData.append('p256dh', btoa(String.fromCharCode.apply(null, new Uint8Array(subscription.getKey('p256dh')))));
+                    formData.append('auth', btoa(String.fromCharCode.apply(null, new Uint8Array(subscription.getKey('auth')))));
+
+                    await fetch('api_save_sub.htm', { method: 'POST', body: formData });
+
+                    Swal.fire({
+                        icon: 'success', title: 'Notifications Enabled!', text: 'This device is connected to the SAP Maintenance system.',
+                        confirmButtonColor: '#10b981', customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                    });
+                } catch (error) {
+                    Swal.fire({
+                        icon: 'error', title: 'Access Denied', text: 'Please allow pop-up notifications in your browser settings.',
+                        confirmButtonColor: '#3b82f6', customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                    });
+                }
+            } else {
+                Swal.fire({
+                    icon: 'info', title: 'Not Supported', text: 'Device or browser does not support automatic notifications.',
+                    confirmButtonColor: '#3b82f6', customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                });
+            }
+        }
+    </script>
+</body>
+</html>
+<% ENDIF. %>

@@ -325,6 +325,13 @@ border border-transparent">
 border border-transparent">
                                     <i class="fas fa-cube mr-1.5"></i> Lainnya
                                 </button>
+                                <button type="button" onclick="filterCategory('INACTIVE', this)"
+                                    class="cat-btn px-4 py-2 text-xs font-extrabold rounded-lg transition-all flex items-center
+                                           whitespace-nowrap text-slate-500 hover:text-slate-700 hover:bg-slate-200/75 border border-transparent">
+                                    <i class="fas fa-power-off mr-1.5"></i> Tidak Aktif
+                                    <span id="inactiveCount"
+                                        class="ml-1.5 px-1.5 py-0.5 rounded-md bg-slate-300/70 text-slate-600 text-[10px]">0</span>
+                                </button>
                             </div>
 
                             <div class="relative w-full lg:w-72">
@@ -577,11 +584,23 @@ translate-y-24 opacity-0 pointer-events-none">
                 }
 
                 var activeCategory = 'ALL';
+                $(function () {
+                    var nInac = 0;
+                    if (typeof dataTable !== 'undefined' && dataTable) {
+                        dataTable.rows().nodes().each(function (r) {
+                            if (r.getAttribute('data-cat') === 'INACTIVE') nInac++;
+                        });
+                    }
+                    $('#inactiveCount').text(nInac);
+                });
                 $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
                     if (settings.nTable.id !== 'assetTable') return true;
-                    if (activeCategory === 'ALL') return true;
                     var row = settings.aoData[dataIndex] ? settings.aoData[dataIndex].nTr : null;
-                    return row ? row.getAttribute('data-cat') === activeCategory : true;
+                    if (!row) return true;
+                    var rowCat = row.getAttribute('data-cat');
+                    // "Semua Aset" hanya menampilkan mesin aktif; mesin tidak aktif ada di tab sendiri
+                    if (activeCategory === 'ALL') return rowCat !== 'INACTIVE';
+                    return rowCat === activeCategory;
                 });
 
                 // =================================================================
@@ -912,4 +931,4 @@ translate-y-24 opacity-0 pointer-events-none">
             </script>
     </body>
 
-    </html>
+    </html>

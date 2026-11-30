@@ -1,0 +1,673 @@
+<%@page language="abap"%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PWID Maintenance - Mechanic</title>
+    <link rel="icon" type="image/png" href="logo_pm.png">
+    <link rel="shortcut icon" type="image/png" href="logo_pm.png">
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#059669">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Maintenance">
+    <link rel="apple-touch-icon" href="logo_pm.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="lib/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="lib/sweetalert2.min.css">
+    <script src="lib/sweetalert2.min.js"></script>
+    <script src="lib/tailwind.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' }
+                    },
+                    fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden antialiased">
+
+    <%@include file="sidebar.htm" %>
+
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-50">
+        <%@include file="header.htm" %>
+
+        <div class="p-3.5 sm:p-6 md:p-8 pb-24">
+
+            <!-- PWA INSTALL BANNER UNTUK HP / SMARTPHONE -->
+            <div id="pwa-install-banner"
+                 class="hidden bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700
+                        rounded-xl sm:rounded-2xl p-3.5 sm:p-5 mb-4 sm:mb-6 text-white
+                        shadow-md flex flex-col sm:flex-row justify-between items-center gap-3">
+                <div class="flex items-center gap-3.5 w-full sm:w-auto">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-white/20
+                         flex items-center justify-center text-white text-xl sm:text-2xl shrink-0 backdrop-blur-xs">
+                        <i class="fas fa-mobile-screen-button"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-sm sm:text-base leading-tight">Install Aplikasi Maintenance (PWA)</h3>
+                        <p class="text-xs sm:text-sm text-emerald-100 mt-0.5">
+                            Pasang di layar utama HP Anda: buka lebih cepat, full screen tanpa bar URL!
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                    <button type="button" onclick="triggerPwaInstall()"
+                            class="flex-1 sm:flex-initial bg-white text-emerald-700 hover:bg-emerald-50
+                                   active:scale-95 font-extrabold text-xs sm:text-sm px-4 py-2 sm:py-2.5
+                                   rounded-xl shadow-xs transition-all flex items-center justify-center
+                                   gap-1.5 cursor-pointer">
+                        <i class="fas fa-download"></i> Install Sekarang
+                    </button>
+                    <button type="button" onclick="dismissPwaBanner()"
+                            class="text-white/80 hover:text-white p-2 text-sm rounded-lg hover:bg-white/10 cursor-pointer" title="Tutup">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-xs sm:shadow-sm border border-slate-200
+                 p-4 sm:p-5 mb-4 sm:mb-6 flex flex-col md:flex-row justify-between items-center gap-3 sm:gap-4">
+                <div class="text-center md:text-left">
+                    <h2 class="text-base sm:text-lg font-bold text-slate-800"><i class="fas fa-wrench text-amber-500 mr-2"></i>New Task Notification</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5 sm:mt-1">
+                        Turn on notifications so your phone rings when a new Work Order arrives.
+                    </p>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2 w-full md:w-auto shrink-0">
+                    <button type="button" onclick="testNotifikasiGetar()"
+                            class="bg-amber-50 hover:bg-amber-100 text-amber-700 px-3.5 py-2
+                                   sm:px-4 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold
+                                   transition-colors flex items-center justify-center gap-1.5
+                                   border border-amber-300 shadow-xs w-full sm:w-auto cursor-pointer">
+                        <i class="fas fa-bell"></i> Test Getar & Notif
+                    </button>
+                    <button type="button" id="btnNotifStatus"
+                            onclick="handleNotificationButtonClick()"
+                            class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 sm:px-5
+                                   sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all
+                                   flex items-center justify-center gap-2 shadow-xs w-full sm:w-auto cursor-pointer">
+                        <i class="fas fa-bell"></i> Aktifkan Notifikasi
+                    </button>
+                </div>
+            </div>
+
+            <!-- PILIHAN JENIS OBJEK: SEMUA / MESIN / GEDUNG -->
+            <div class="flex items-center justify-between flex-wrap gap-2 mb-3 sm:mb-4">
+                <p class="text-xs sm:text-sm font-bold text-slate-500"><i class="fas fa-filter mr-1.5 text-slate-400"></i>Tampilkan Tugas</p>
+                <div id="objekSwitch" class="inline-flex bg-white border border-slate-200 rounded-xl p-1 shadow-xs gap-1">
+                    <button type="button" data-objek="all" onclick="applyObjek('all')"
+                            class="objek-btn px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">Semua</button>
+                    <button type="button" data-objek="mesin" onclick="applyObjek('mesin')"
+                            class="objek-btn px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">
+                        <i class="fas fa-cogs mr-1"></i>Mesin</button>
+                    <button type="button" data-objek="gedung" onclick="applyObjek('gedung')"
+                            class="objek-btn px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">
+                        <i class="fas fa-building mr-1"></i>Gedung</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 mb-3 sm:mb-6">
+
+                <a href="test_mekanik_task_list.htm?nik=<%= gv_pernr %>&status=RELEASED" class="block group">
+                    <div class="bg-white rounded-xl sm:rounded-2xl p-3.5 sm:p-6 shadow-xs
+                                sm:shadow-sm border border-slate-200 relative overflow-hidden
+                                flex flex-col justify-between text-center group-hover:border-amber-500
+                                group-hover:shadow-md transition-all duration-300 h-full">
+                        <div class="absolute -top-6 -right-6 w-20 h-20 sm:w-24 sm:h-24 amber-50
+                                    rounded-full opacity-60 group-hover:scale-125 transition-transform
+                                    duration-500 pointer-events-none"></div>
+                        <div class="relative z-10 w-full">
+                            <div class="amber-500 text-xs sm:text-base font-bold mb-1 sm:mb-3
+                                        flex items-center justify-center gap-1.5">
+                                <i class="fas fa-inbox text-sm sm:text-base"></i> <span>New Tasks</span></div>
+                            <h3 class="text-2xl sm:text-4xl font-extrabold text-slate-800 mb-0.5 sm:mb-1 tracking-tight"><span class="objek-num" data-all="<%= gv_count %>" data-g="<%= gv_count_g %>"><%= gv_count %></span></h3>
+                            <p class="text-[11px] sm:text-sm text-slate-400 font-medium mb-2.5 sm:mb-4">Pending execution</p>
+                            <div class="bg-amber-50 group-hover:bg-amber-100 text-amber-600
+                                        py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold
+                                        flex items-center justify-center gap-1.5 transition-colors">
+                                <i class="fas fa-arrow-right text-[10px] sm:text-xs"></i> View Tasks
+                            </div>
+                        </div>
+                    </div>
+                </a>
+
+                <a href="test_mekanik_task_list.htm?nik=<%= gv_pernr %>&status=PROGRESS" class="block group">
+                    <div class="bg-white rounded-xl sm:rounded-2xl p-3.5 sm:p-6 shadow-xs
+                                sm:shadow-sm border border-slate-200 relative overflow-hidden
+                                flex flex-col justify-between text-center group-hover:border-blue-500
+                                group-hover:shadow-md transition-all duration-300 h-full">
+                        <div class="absolute -top-6 -right-6 w-20 h-20 sm:w-24 sm:h-24 blue-50
+                                    rounded-full opacity-60 group-hover:scale-125 transition-transform
+                                    duration-500 pointer-events-none"></div>
+                        <div class="relative z-10 w-full">
+                            <div class="blue-500 text-xs sm:text-base font-bold mb-1 sm:mb-3
+                                        flex items-center justify-center gap-1.5">
+                                <i class="fas fa-cogs text-sm sm:text-base"></i> <span>In Progress</span></div>
+                            <h3 class="text-2xl sm:text-4xl font-extrabold text-slate-800 mb-0.5 sm:mb-1 tracking-tight"><span class="objek-num" data-all="<%= gv_progress %>" data-g="<%= gv_progress_g %>"><%= gv_progress %></span></h3>
+                            <p class="text-[11px] sm:text-sm text-slate-400 font-medium mb-2.5 sm:mb-4">Repair process</p>
+                            <div class="bg-blue-50 group-hover:bg-blue-100 text-blue-600
+                                        py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold
+                                        flex items-center justify-center gap-1.5 transition-colors">
+                                <i class="fas fa-sync-alt text-[10px] sm:text-xs"></i> Workspace
+                            </div>
+                        </div>
+                    </div>
+                </a>
+
+                <a href="test_mekanik_task_list.htm?nik=<%= gv_pernr %>&status=ALL" class="block group col-span-2 lg:col-span-1">
+                    <div class="bg-white rounded-xl sm:rounded-2xl p-3.5 sm:p-6 shadow-xs
+                                sm:shadow-sm border border-slate-200 relative overflow-hidden
+                                flex flex-col justify-between text-center group-hover:border-purple-500
+                                group-hover:shadow-md transition-all duration-300 h-full">
+                        <div class="absolute -top-6 -right-6 w-20 h-20 sm:w-24 sm:h-24 purple-50
+                                    rounded-full opacity-60 group-hover:scale-125 transition-transform
+                                    duration-500 pointer-events-none"></div>
+                        <div class="relative z-10 w-full">
+                            <div class="purple-500 text-xs sm:text-base font-bold mb-1 sm:mb-3
+                                        flex items-center justify-center gap-1.5">
+                                <i class="fas fa-user-clock text-sm sm:text-base"></i> <span>Working Hours</span></div>
+                            <h3 class="text-2xl sm:text-4xl font-extrabold text-slate-800 mb-0.5 sm:mb-1 tracking-tight"><span class="objek-num" data-all="<%= gv_hours %>" data-g="<%= gv_hours_g %>"><%= gv_hours %></span></h3>
+                            <p class="text-[11px] sm:text-sm text-slate-400 font-medium mb-2.5 sm:mb-4">Recorded this week</p>
+                            <div class="bg-purple-50 group-hover:bg-purple-100 text-purple-600
+                                        py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold
+                                        flex items-center justify-center gap-1.5 transition-colors">
+                                <i class="fas fa-list-ul text-[10px] sm:text-xs"></i> View Log
+                            </div>
+                        </div>
+                    </div>
+                </a>
+
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-2 gap-3 sm:gap-6">
+
+                <a href="test_mekanik_task_list.htm?nik=<%= gv_pernr %>&status=SELESAI" class="block group">
+                    <div class="bg-white rounded-xl sm:rounded-2xl p-3.5 sm:p-6 shadow-xs
+                                sm:shadow-sm border border-slate-200 relative overflow-hidden
+                                flex flex-col justify-between text-center group-hover:border-emerald-500
+                                group-hover:shadow-md transition-all duration-300 h-full">
+                        <div class="absolute -top-6 -right-6 w-20 h-20 sm:w-24 sm:h-24 emerald-50
+                                    rounded-full opacity-60 group-hover:scale-125 transition-transform
+                                    duration-500 pointer-events-none"></div>
+                        <div class="relative z-10 w-full">
+                            <div class="emerald-500 text-xs sm:text-base font-bold mb-1 sm:mb-3
+                                        flex items-center justify-center gap-1.5">
+                                <i class="fas fa-calendar-check text-sm sm:text-base"></i> <span>Done Today</span></div>
+                            <h3 class="text-2xl sm:text-4xl font-extrabold text-slate-800 mb-0.5 sm:mb-1 tracking-tight"><span class="objek-num" data-all="<%= gv_done %>" data-g="<%= gv_done_g %>"><%= gv_done %></span></h3>
+                            <p class="text-[11px] sm:text-sm text-slate-400 font-medium mb-2.5 sm:mb-4">Daily completed</p>
+                            <div class="bg-emerald-50 group-hover:bg-emerald-100 text-emerald-600
+                                        py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold
+                                        flex items-center justify-center gap-1.5 transition-colors">
+                                <i class="fas fa-thumbs-up text-[10px] sm:text-xs"></i> Finished
+                            </div>
+                        </div>
+                    </div>
+                </a>
+
+                <a href="test_mekanik_task_list.htm?nik=<%= gv_pernr %>&status=SELESAI" class="block group">
+                    <div class="bg-white rounded-xl sm:rounded-2xl p-3.5 sm:p-6 shadow-xs
+                                sm:shadow-sm border border-slate-200 relative overflow-hidden
+                                flex flex-col justify-between text-center group-hover:border-teal-500
+                                group-hover:shadow-md transition-all duration-300 h-full">
+                        <div class="absolute -top-6 -right-6 w-20 h-20 sm:w-24 sm:h-24 teal-50
+                                    rounded-full opacity-60 group-hover:scale-125 transition-transform
+                                    duration-500 pointer-events-none"></div>
+                        <div class="relative z-10 w-full">
+                            <div class="teal-500 text-xs sm:text-base font-bold mb-1 sm:mb-3
+                                        flex items-center justify-center gap-1.5">
+                                <i class="fas fa-check-double text-sm sm:text-base"></i> <span>All Completed</span></div>
+                            <h3 class="text-2xl sm:text-4xl font-extrabold text-slate-800 mb-0.5 sm:mb-1 tracking-tight"><span class="objek-num" data-all="<%= gv_done_all %>" data-g="<%= gv_done_all_g %>"><%= gv_done_all %></span></h3>
+                            <p class="text-[11px] sm:text-sm text-slate-400 font-medium mb-2.5 sm:mb-4">Total tasks done</p>
+                            <div class="bg-teal-50 group-hover:bg-teal-100 text-teal-600
+                                        py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold
+                                        flex items-center justify-center gap-1.5 transition-colors">
+                                <i class="fas fa-history text-[10px] sm:text-xs"></i> Task History
+                            </div>
+                        </div>
+                    </div>
+                </a>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const publicVapidKey = 'BE2hR-_PQfsdBVI1jG__Xr_CVUJOgBurMQOjVF0LTdLwis93CSURNLjQogEmedx2ltQpEm0BVwWQ3PNLQXpytMo';
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) {
+                outputArray[i] = rawData.charCodeAt(i);
+            }
+            return outputArray;
+        }
+
+        async function inisialisasiWebPush(isMandatory) {
+            if (isMandatory === undefined) isMandatory = false;
+            if ('serviceWorker' in navigator && 'PushManager' in window) {
+                try {
+                    const register = await navigator.serviceWorker.register('sw.js?v=20260910v4', { updateViaCache: 'none' });
+                    await register.update();
+                    const subscription = await register.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(publicVapidKey)
+                    });
+
+                    const formData = new URLSearchParams();
+                    formData.append('endpoint', subscription.endpoint);
+                    formData.append('p256dh', btoa(String.fromCharCode.apply(null, new Uint8Array(subscription.getKey('p256dh')))));
+                    formData.append('auth', btoa(String.fromCharCode.apply(null, new Uint8Array(subscription.getKey('auth')))));
+
+                    await fetch('api_save_sub.htm', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Notifikasi Berhasil Aktif!',
+                        text: 'HP Anda sekarang terhubung. Panggilan darurat breakdown mesin akan otomatis berdering & bergetar.',
+                        confirmButtonColor: '#10b981',
+                        confirmButtonText: 'Mulai Bekerja',
+                        customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-xl font-bold px-6 py-2.5' }
+                    });
+                    updateNotificationButtonState();
+                } catch (error) {
+                    console.error('Failed to register Web Push:', error);
+                    updateNotificationButtonState();
+                    if (isMandatory) {
+                        showMandatoryNotifPopup();
+                    } else {
+                        if (Notification.permission === 'denied') {
+                            showUnblockNotificationGuide();
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Izin Notifikasi Ditolak',
+                                text: 'Pastikan Anda mengizinkan izin notifikasi pada pengaturan browser Anda.',
+                                confirmButtonColor: '#3b82f6',
+                                customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                            });
+                        }
+                    }
+                }
+            } else {
+                var isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+                if (isIos && !isStandalone) {
+                    Swal.fire({
+                        title: 'Tambahkan ke Layar Utama',
+                        html: '<div style="text-align:left; font-size:0.85rem; line-height:1.6; color:#334155;">' +
+                              '<div class="p-3 bg-blue-50 border border-blue-200 rounded-xl mb-3 text-blue-900 text-xs">' +
+                              '<i class="fab fa-apple text-sm mr-1"></i> <b>Aturan Resmi Apple iPhone:</b><br>' +
+                              'Apple mewajibkan aplikasi di-install ke Layar Utama terlebih dahulu agar fitur Notifikasi & Getaran bisa diaktifkan.' +
+                              '</div>' +
+                              '<p class="font-bold text-slate-700 mb-1.5">Ikuti 3 Langkah Mudah Ini:</p>' +
+                              '<ol class="space-y-2 text-xs sm:text-sm pl-4 list-decimal text-slate-600 font-medium">' +
+                              '<li>Tekan tombol <b>Bagikan (Share)</b> ' +
+                              '<i class="fas fa-arrow-up-from-bracket text-blue-600"></i> ' +
+                              'di bar bawah Safari (atau kanan atas Chrome).</li>' +
+                              '<li>Geser menu ke bawah, pilih <b>"Tambahkan ke Layar Utama" (Add to Home Screen)</b>.</li>' +
+                              '<li>Tekan tombol <b>"Tambah" (Add)</b> di pojok kanan atas.</li>' +
+                              '<li>Tutup browser ini, lalu <b>buka aplikasi Maintenance dari ikon di Layar Utama iPhone</b> Anda. ' +
+                              'Notifikasi akan langsung siap aktif!</li>' +
+                              '</ol>' +
+                              '</div>',
+                        icon: 'info',
+                        confirmButtonColor: '#10b981',
+                        confirmButtonText: 'Siap, Saya Pasang Dulu',
+                        customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-xl font-bold px-6 py-2.5' }
+                    });
+                } else if (isIos && isStandalone) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Periksa Versi iOS',
+                        html: '<p class="text-xs sm:text-sm text-slate-600">' +
+                              'Web Push di iPhone membutuhkan minimal <b>iOS versi 16.4 ke atas</b>. ' +
+                              'Silakan periksa pembaharuan perangkat lunak pada menu Pengaturan iPhone Anda.</p>',
+                        confirmButtonColor: '#3b82f6',
+                        customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-xl font-bold px-6 py-2.5' }
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Tidak Didukung',
+                        text: 'Browser ini belum mendukung fitur Web Push Notification.',
+                        confirmButtonColor: '#3b82f6',
+                        customClass: { popup: 'rounded-xl', confirmButton: 'rounded-lg font-bold' }
+                    });
+                }
+            }
+        }
+
+        function showMandatoryNotifPopup() {
+            if (Notification.permission === 'denied') {
+                showUnblockNotificationGuide();
+                return;
+            }
+
+            Swal.fire({
+                title: 'WAJIB AKTIFKAN NOTIFIKASI!',
+                html: '<div class="text-center text-xs sm:text-sm text-slate-600 mt-2 space-y-3">' +
+                      '<div class="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto text-2xl animate-bounce">' +
+                      '<i class="fas fa-bell"></i>' +
+                      '</div>' +
+                      '<p class="font-black text-slate-800 text-base">Perhatian Seluruh Teknisi:</p>' +
+                      '<p class="text-slate-600 leading-relaxed">' +
+                      'Anda <b>WAJIB</b> mengaktifkan notifikasi HP agar suara & getaran panggilan darurat ' +
+                      'breakdown mesin langsung masuk saat ada kerusakan.' +
+                      '</p>' +
+                      '<p class="text-[11px] text-rose-600 font-bold bg-rose-50 p-2.5 rounded-xl border border-rose-200">' +
+                      'Aplikasi maintenance TIDAK DAPAT digunakan sebelum notifikasi diaktifkan.' +
+                      '</p>' +
+                      '</div>',
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                showCancelButton: false,
+                showConfirmButton: true,
+                confirmButtonText: '<i class="fas fa-bell mr-1.5 animate-pulse"></i> AKTIFKAN NOTIFIKASI SEKARANG',
+                confirmButtonColor: '#10b981',
+                customClass: {
+                    popup: 'rounded-2xl border-2 border-amber-400 shadow-2xl max-w-md',
+                    confirmButton: 'rounded-xl font-extrabold px-6 py-3.5 text-sm w-full shadow-lg shadow-emerald-500/30 tracking-wide'
+                }
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Menghubungkan Perangkat...',
+                        html: '<p class="text-xs text-slate-500">Silakan klik <b>"Izinkan / Allow"</b> pada kotak dialog browser Anda...</p>',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        showConfirmButton: false,
+                        didOpen: () => {
+                            Swal.showLoading();
+                        }
+                    });
+                    await inisialisasiWebPush(true);
+                }
+            });
+        }
+
+        async function checkMandatoryNotification() {
+            if (window.__mechanicSystemLocked) {
+                updateNotificationButtonState();
+                return;
+            }
+            var isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            var isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+                               window.navigator.standalone === true;
+
+            // Di iPhone: jika masih di browser tab biasa, tampilkan banner pasang PWA
+            if (isIos && !isStandalone) {
+                var banner = document.getElementById('pwa-install-banner');
+                if (banner) banner.classList.remove('hidden');
+            }
+
+            updateNotificationButtonState();
+        }
+
+        async function testNotifikasiGetar() {
+            var isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+            if (isIos && !isStandalone) {
+                Swal.fire({
+                    title: 'Khusus iPhone (iOS)',
+                    html: '<div class="text-left text-xs sm:text-sm text-slate-600 space-y-2 mt-2">' +
+                          '<p>Apple membatasi notifikasi di dalam tab browser biasa.</p>' +
+                          '<div class="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-900">' +
+                          '<p class="font-bold text-amber-800 mb-1">Agar notifikasi & getaran aktif:</p>' +
+                          '<ol class="list-decimal list-inside space-y-1 font-medium">' +
+                          '<li>Tekan tombol <b>Share</b> <i class="fas fa-arrow-up-from-bracket text-blue-600"></i> di Safari/Chrome.</li>' +
+                          '<li>Pilih <b>"Tambahkan ke Layar Utama" (Add to Home Screen)</b>.</li>' +
+                          '<li>Buka aplikasinya langsung dari icon di Layar Utama iPhone!</li>' +
+                          '</ol></div></div>',
+                    icon: 'info',
+                    confirmButtonColor: '#10b981',
+                    confirmButtonText: 'Siap, Saya Pasang Dulu',
+                    customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-xl font-bold px-6 py-2.5' }
+                });
+                return;
+            }
+
+            if ('vibrate' in navigator) {
+                navigator.vibrate([1000, 200, 1000, 200, 1000, 200, 1000, 200, 1000, 200, 1000]);
+            }
+            if ('serviceWorker' in navigator) {
+                try {
+                    const reg = await navigator.serviceWorker.ready;
+                    await reg.showNotification('TEST NOTIFIKASI & GETAR', {
+                        body: 'Jika HP bergetar dan muncul pop-up, notifikasi siap digunakan!',
+                        icon: 'logo_pm.png',
+                        badge: 'logo_pm.png',
+                        vibrate: [1000, 200, 1000, 200, 1000, 200, 1000, 200, 1000, 200, 1000],
+                        tag: 'test-vibrate-' + Date.now(),
+                        renotify: true,
+                        requireInteraction: true,
+                        data: { url: 'test_mekanik.htm' }
+                    });
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+
+            var tipBoxHtml = isIos ?
+                '<div class="p-3 bg-blue-50 rounded-xl border border-blue-200 text-blue-900">' +
+                '<p class="font-bold text-blue-800 mb-1"><i class="fab fa-apple mr-1"></i> Pengaturan Getar iPhone:</p>' +
+                '<p class="text-xs leading-relaxed">Getaran di iPhone mengikuti menu ' +
+                '<b>Bunyi & Haptik</b> di <b>Pengaturan iPhone &rarr; Pemberitahuan &rarr; Maintenance</b>. ' +
+                'Pastikan sakelar Haptik/Getar tidak dalam mode hening total.</p>' +
+                '</div>'
+                :
+                '<div class="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-900">' +
+                '<p class="font-bold text-amber-800 mb-1"><i class="fas fa-exclamation-triangle mr-1"></i> HP Masih Belum Bergetar?</p>' +
+                '<p class="text-xs leading-relaxed">Secara default, Android mematikan fitur getar pada notifikasi browser. ' +
+                'Cara mengaktifkannya (cukup 1x):</p>' +
+                '<ol class="list-decimal list-inside text-xs mt-1.5 space-y-1 font-medium text-amber-950">' +
+                '<li>Buka <b>Pengaturan HP</b> &rarr; <b>Aplikasi</b> &rarr; <b>Chrome</b>.</li>' +
+                '<li>Pilih <b>Notifikasi</b> &rarr; scroll ke bawah cari <b>Situs (fiori-maintenance.kayumebel.net)</b>.</li>' +
+                '<li>Klik nama situs &rarr; aktifkan tombol <b>Getar (Vibrate)</b> & <b>Pop-up di Layar (Pop on screen)</b>.</li>' +
+                '</ol>' +
+                '</div>';
+
+            Swal.fire({
+                title: 'Notifikasi Test Terkirim!',
+                html: '<div class="text-left text-xs sm:text-sm text-slate-600 space-y-2.5 mt-2">' +
+                      '<p>Notifikasi test sudah ditembakkan ke HP Anda.</p>' +
+                      tipBoxHtml +
+                      '</div>',
+                icon: 'info',
+                confirmButtonColor: '#10b981',
+                confirmButtonText: 'Saya Mengerti',
+                customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-xl font-bold px-6 py-2.5' }
+            });
+        }
+
+        function dismissPwaBanner() {
+            var banner = document.getElementById('pwa-install-banner');
+            if (banner) {
+                banner.style.display = 'none';
+                sessionStorage.setItem('dismiss_pwa_banner', '1');
+            }
+        }
+
+        function updateNotificationButtonState() {
+            var btn = document.getElementById('btnNotifStatus');
+            if (!btn) return;
+
+            if (!('Notification' in window)) {
+                btn.className = "bg-slate-100 text-slate-500 px-4 py-2 sm:px-5 sm:py-2.5 " +
+                                "rounded-lg text-xs sm:text-sm font-bold flex items-center " +
+                                "justify-center gap-2 border border-slate-200 cursor-not-allowed";
+                btn.innerHTML = '<i class="fas fa-info-circle"></i> Notifikasi Tidak Didukung';
+                return;
+            }
+
+            if (Notification.permission === 'granted') {
+                btn.className = "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 " +
+                                "px-4 py-2 sm:px-5 sm:py-2.5 rounded-lg text-xs sm:text-sm " +
+                                "font-bold transition-colors flex items-center justify-center " +
+                                "gap-2 border border-emerald-300 shadow-xs w-full sm:w-auto cursor-pointer";
+                btn.innerHTML = '<i class="fas fa-check-circle text-emerald-600"></i> Notifikasi Aktif';
+            } else if (Notification.permission === 'denied') {
+                btn.className = "bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 " +
+                                "sm:px-5 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold " +
+                                "transition-all flex items-center justify-center gap-2 " +
+                                "shadow-md shadow-rose-600/30 w-full sm:w-auto cursor-pointer animate-pulse";
+                btn.innerHTML = '<i class="fas fa-unlock-alt"></i> Buka Blokir Notifikasi';
+            } else {
+                btn.className = "bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 " +
+                                "sm:px-5 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold " +
+                                "transition-all flex items-center justify-center gap-2 " +
+                                "shadow-xs w-full sm:w-auto cursor-pointer";
+                btn.innerHTML = '<i class="fas fa-bell"></i> Aktifkan Notifikasi';
+            }
+        }
+
+        function handleNotificationButtonClick() {
+            if (!('Notification' in window)) {
+                inisialisasiWebPush(false);
+                return;
+            }
+
+            if (Notification.permission === 'denied') {
+                showUnblockNotificationGuide();
+            } else {
+                inisialisasiWebPush(false);
+            }
+        }
+
+        function showUnblockNotificationGuide() {
+            var isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+            var guideHtml = isIos ?
+                '<div class="text-left text-xs sm:text-sm text-slate-600 space-y-3 mt-2">' +
+                '<div class="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-900 text-xs font-medium">' +
+                '<i class="fas fa-exclamation-triangle text-rose-600 mr-1"></i> Izin notifikasi terblokir di iPhone Anda.' +
+                '</div>' +
+                '<p class="font-bold text-slate-800">Cara Mengaktifkan Kembali (Hanya 1x):</p>' +
+                '<ol class="list-decimal list-inside space-y-2 text-xs sm:text-sm text-slate-700 font-medium">' +
+                '<li>Buka menu <b>Pengaturan iPhone (Settings)</b>.</li>' +
+                '<li>Pilih <b>Pemberitahuan (Notifications)</b> &rarr; pilih <b>Maintenance</b>.</li>' +
+                '<li>Aktifkan sakelar <b>Izinkan Pemberitahuan (Allow Notifications)</b> dan <b>Bunyi (Sounds)</b>.</li>' +
+                '<li>Kembali ke aplikasi ini lalu klik tombol di bawah untuk verifikasi!</li>' +
+                '</ol>' +
+                '</div>'
+                :
+                '<div class="text-left text-xs sm:text-sm text-slate-600 space-y-3 mt-2">' +
+                '<div class="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-900 text-xs font-medium">' +
+                '<i class="fas fa-exclamation-triangle text-rose-600 mr-1"></i> Izin notifikasi sebelumnya dipilih <b>"Jangan Izinkan"</b>.' +
+                '</div>' +
+                '<p class="font-bold text-slate-800">Cara Buka Blokir (Hanya 5 Detik):</p>' +
+                '<div class="space-y-2.5 text-xs sm:text-sm text-slate-700">' +
+                '<div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-2.5">' +
+                '  <span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">1</span>' +
+                '  <p>Ketuk ikon <b>Gembok / Setelan Situs</b> (<i class="fas fa-sliders text-blue-600"></i>) ' +
+                'di sebelah kiri alamat web (URL) paling atas.</p>' +
+                '</div>' +
+                '<div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-2.5">' +
+                '  <span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">2</span>' +
+                '  <p>Pilih menu <b>Izin (Permissions)</b> &rarr; ketuk <b>Notifikasi (Notifications)</b>.</p>' +
+                '</div>' +
+                '<div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-2.5">' +
+                '  <span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">3</span>' +
+                '  <p>Ubah dari "Blokir" menjadi <b>"Izinkan" (Allow)</b> atau aktifkan sakelarnya.</p>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+
+            Swal.fire({
+                title: 'Buka Blokir Notifikasi',
+                html: guideHtml,
+                icon: 'warning',
+                showCancelButton: true,
+                cancelButtonText: 'Tutup',
+                confirmButtonText: '<i class="fas fa-check-circle mr-1"></i> Saya Sudah Izinkan, Cek Sekarang!',
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#94a3b8',
+                customClass: { popup: 'rounded-2xl', confirmButton: 'rounded-xl font-bold px-5 py-2.5', cancelButton: 'rounded-xl font-bold px-4 py-2.5' }
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    if (Notification.permission === 'granted') {
+                        await inisialisasiWebPush(false);
+                        updateNotificationButtonState();
+                    } else {
+                        Swal.fire({
+                            icon: 'info',
+                            title: 'Memuat Ulang Halaman...',
+                            text: 'Halaman akan direfresh untuk membaca izin baru dari browser.',
+                            timer: 1500,
+                            showConfirmButton: false
+                        }).then(() => {
+                            location.reload();
+                        });
+                    }
+                }
+            });
+        }
+
+        // =========================================================================
+        // FILTER JENIS OBJEK (SEMUA / MESIN / GEDUNG) UNTUK KARTU RINGKASAN
+        // =========================================================================
+        function applyObjek(mode) {
+            if (mode !== 'mesin' && mode !== 'gedung') mode = 'all';
+            document.querySelectorAll('.objek-num').forEach(function(el) {
+                var a = parseInt(el.getAttribute('data-all') || '0', 10) || 0;
+                var g = parseInt(el.getAttribute('data-g') || '0', 10) || 0;
+                var v = (mode === 'gedung') ? g : ((mode === 'mesin') ? Math.max(a - g, 0) : a);
+                el.textContent = v;
+            });
+            document.querySelectorAll('.objek-btn').forEach(function(b) {
+                var on = (b.getAttribute('data-objek') === mode);
+                var col = mode === 'gedung' ? 'bg-teal-600' : (mode === 'mesin' ? 'bg-blue-600' : 'bg-slate-800');
+                b.classList.remove('bg-slate-800', 'bg-blue-600', 'bg-teal-600', 'text-white', 'text-slate-500', 'hover:bg-slate-100');
+                if (on) { b.classList.add(col, 'text-white'); }
+                else { b.classList.add('text-slate-500', 'hover:bg-slate-100'); }
+            });
+            try { localStorage.setItem('mek_objek', mode); } catch (e) {}
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            var savedObjek = 'all';
+            try { savedObjek = localStorage.getItem('mek_objek') || 'all'; } catch (e) {}
+            applyObjek(savedObjek);
+            updateNotificationButtonState();
+            checkMandatoryNotification();
+
+            // Tampilkan PWA banner jika belum di-dismiss dan belum standalone mode
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+            const isDismissed = sessionStorage.getItem('dismiss_pwa_banner');
+            if (!isStandalone && !isDismissed) {
+                const banner = document.getElementById('pwa-install-banner');
+                if (banner) banner.classList.remove('hidden');
+            }
+        });
+    </script>
+</body>
+</html>

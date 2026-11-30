@@ -189,4 +189,4 @@ CASE gv_plant.
     CONCATENATE gv_kategori_opts
       '<option value="">-- Plant tidak dikenali --</option>'
     INTO gv_kategori_opts.
-ENDCASE.
+ENDCASE.

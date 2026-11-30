@@ -195,4 +195,4 @@ LOOP AT lt_db_pr INTO ls_db_pr.
 ENDLOOP.
 
 " Sort so the latest Work Order always appears at the top of the table
-SORT gt_pr_list BY aufnr DESCENDING rspos ASCENDING.
+SORT gt_pr_list BY aufnr DESCENDING rspos ASCENDING.

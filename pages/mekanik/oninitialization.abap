@@ -207,16 +207,21 @@ LOOP AT gt_tasks INTO ls_task.
   ENDIF.
 
   DATA(lv_sys_pad) = | { lv_sys_status } |.
-  IF lv_sys_pad CS ' TECO ' OR lv_sys_pad CS ' CNF '.
+  DATA(lv_last_text_u) = lv_last_text.
+  TRANSLATE lv_last_text_u TO UPPER CASE.
+  IF lv_sys_pad CS ' TECO ' OR lv_sys_pad CS ' CNF '
+     OR lv_last_text_u CS 'SELESAI' OR lv_last_text_u CS 'COMPLETED'.
     gv_done_all = gv_done_all + 1.
     IF lv_last_date = sy-datum.
       gv_done = gv_done + 1.
     ENDIF.
+  ELSEIF lv_last_text_u CS 'RESUMED' OR lv_last_text_u CS 'STARTED'.
+    gv_progress = gv_progress + 1.
   ELSEIF lv_sys_pad CS ' PCNF '.
-    IF lv_last_text = 'STARTED' OR lv_last_text = 'RESUMED'.
-      gv_progress = gv_progress + 1.
-    ELSE.
+    IF lv_last_text_u CS 'HOLD' OR lv_last_text_u CS 'TUNDA'.
       gv_count = gv_count + 1.
+    ELSE.
+      gv_progress = gv_progress + 1.
     ENDIF.
   ELSE.
     gv_count = gv_count + 1.
@@ -286,4 +291,4 @@ CONCATENATE 'ROWS=' lv_rows_str
             ' | CLASSIFY_LOOP=' lv_cls_str 'ms'
             ' | WORKING_HOURS=' lv_hrs_str 'ms'
             ' | TOTAL=' lv_tot_str 'ms'
-  INTO gv_debug_time.
+  INTO gv_debug_time.

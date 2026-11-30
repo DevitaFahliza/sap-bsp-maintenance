@@ -1792,6 +1792,11 @@ ELSEIF lv_event = 'ajukan_selesai'.
       ls_ustat_st-user_st_text = 'AJUKAN SELESAI'.
       ls_ustat_st-langu        = sy-langu.
       APPEND ls_ustat_st TO lt_ustat_st.
+      CLEAR ls_ustat_st.
+      ls_ustat_st-user_st_text = 'HOLD'.
+      ls_ustat_st-inactive     = 'X'.
+      ls_ustat_st-langu        = sy-langu.
+      APPEND ls_ustat_st TO lt_ustat_st.
 
       CALL FUNCTION 'BAPI_ALM_ORDER_MAINTAIN'
         TABLES
@@ -1851,4 +1856,4 @@ ELSEIF lv_event = 'ajukan_selesai'.
 
 ENDIF.
 
-FREE MEMORY ID 'Z_WEB_BYPASS'.
+FREE MEMORY ID 'Z_WEB_BYPASS'.

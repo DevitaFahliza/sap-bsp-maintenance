@@ -290,43 +290,6 @@ IF lv_event = 'claim_pool_task'.
     RETURN.
   ENDIF.
 
-  " AUTO-RELEASE: Pastikan WO hasil klaim langsung berstatus RELEASED (I0002)
-  DATA: lv_clm_objnr TYPE jsto-objnr,
-        lv_clm_rel   TYPE jest-stat.
-  lv_clm_objnr = 'OR' && lv_order_no.
-  SELECT SINGLE stat FROM jest INTO lv_clm_rel
-    WHERE objnr = lv_clm_objnr AND stat = 'I0002' AND inact = space.
-  IF sy-subrc <> 0 OR lv_clm_rel IS INITIAL.
-    DATA: lt_clm_rel_m TYPE TABLE OF bapi_alm_order_method,
-          ls_clm_rel_m TYPE bapi_alm_order_method,
-          lt_clm_rel_h TYPE TABLE OF bapi_alm_order_headers_i,
-          ls_clm_rel_h TYPE bapi_alm_order_headers_i,
-          lt_clm_rel_r TYPE TABLE OF bapiret2.
-
-    CLEAR: lt_clm_rel_m, lt_clm_rel_h, lt_clm_rel_r.
-    ls_clm_rel_m-refnumber  = '000001'.
-    ls_clm_rel_m-objecttype = 'HEADER'.
-    ls_clm_rel_m-method     = 'RELEASE'.
-    ls_clm_rel_m-objectkey  = lv_order_no.
-    APPEND ls_clm_rel_m TO lt_clm_rel_m.
-
-    ls_clm_rel_m-refnumber  = '000001'.
-    ls_clm_rel_m-objecttype = ''.
-    ls_clm_rel_m-method     = 'SAVE'.
-    ls_clm_rel_m-objectkey  = lv_order_no.
-    APPEND ls_clm_rel_m TO lt_clm_rel_m.
-
-    ls_clm_rel_h-orderid = lv_order_no.
-    APPEND ls_clm_rel_h TO lt_clm_rel_h.
-
-    CALL FUNCTION 'BAPI_ALM_ORDER_MAINTAIN'
-      TABLES
-        it_methods = lt_clm_rel_m
-        it_header  = lt_clm_rel_h
-        return     = lt_clm_rel_r.
-    CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = 'X'.
-  ENDIF.
-
   " 6. HITUNG DURASI LEAD TIME RESPON (T1 - T0)
   DATA: lv_n_date TYPE dats, lv_n_time TYPE uzeit.
   lv_n_date = ls_viqmel-erdat.
@@ -532,4 +495,4 @@ ELSEIF lv_event = 'reassign_task'.
       RETURN.
     ENDIF.
 
-  ENDIF.
+  ENDIF.

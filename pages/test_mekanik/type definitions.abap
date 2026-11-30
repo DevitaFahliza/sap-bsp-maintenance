@@ -1,0 +1,1 @@
+TYPES: tt_viauf_afvc TYPE STANDARD TABLE OF viauf_afvc.

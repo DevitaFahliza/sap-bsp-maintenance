@@ -411,6 +411,12 @@ not-allowed !important; background: white !important; color: #475569 !important;
         const urlParams = new URLSearchParams(window.location.search);
         const paramStatus = urlParams.get('status');
 
+        // Kategori dari tautan dashboard (?kategori=Mesin / ?kategori=Gedung)
+        const paramKategori = urlParams.get('kategori');
+        if (paramKategori === 'Mesin' || paramKategori === 'Gedung') {
+            $('#filterKategori').val(paramKategori).trigger('change');
+        }
+
         if (paramStatus) {
             if (paramStatus === 'pending') {
                 $('#filterStatus').val('Menunggu').trigger('change');

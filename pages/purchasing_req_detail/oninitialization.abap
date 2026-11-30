@@ -179,4 +179,4 @@ LOOP AT lt_chat_db INTO ls_chat_db.
   ENDIF.
 
   APPEND ls_chat_ui TO gt_chat.
-ENDLOOP.
+ENDLOOP.

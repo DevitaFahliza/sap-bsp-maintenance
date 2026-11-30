@@ -448,43 +448,6 @@ LOOP AT lt_raw_pool INTO ls_raw_pool.
       IF lv_esc_aufnr IS NOT INITIAL AND lv_esc_aufnr(1) <> '%'.
         lv_esc_cnt = lv_esc_cnt + 1.
 
-        " AUTO-RELEASE: Pastikan WO eskalasi langsung berstatus RELEASED (I0002)
-        DATA: lv_esc_objnr TYPE jsto-objnr,
-              lv_esc_rel   TYPE jest-stat.
-        lv_esc_objnr = 'OR' && lv_esc_aufnr.
-        SELECT SINGLE stat FROM jest INTO lv_esc_rel
-          WHERE objnr = lv_esc_objnr AND stat = 'I0002' AND inact = space.
-        IF sy-subrc <> 0 OR lv_esc_rel IS INITIAL.
-          DATA: lt_escr_rel_m TYPE TABLE OF bapi_alm_order_method,
-                ls_escr_rel_m TYPE bapi_alm_order_method,
-                lt_escr_rel_h TYPE TABLE OF bapi_alm_order_headers_i,
-                ls_escr_rel_h TYPE bapi_alm_order_headers_i,
-                lt_escr_rel_r TYPE TABLE OF bapiret2.
-
-          CLEAR: lt_escr_rel_m, lt_escr_rel_h, lt_escr_rel_r.
-          ls_escr_rel_m-refnumber  = '000001'.
-          ls_escr_rel_m-objecttype = 'HEADER'.
-          ls_escr_rel_m-method     = 'RELEASE'.
-          ls_escr_rel_m-objectkey  = lv_esc_aufnr.
-          APPEND ls_escr_rel_m TO lt_escr_rel_m.
-
-          ls_escr_rel_m-refnumber  = '000001'.
-          ls_escr_rel_m-objecttype = ''.
-          ls_escr_rel_m-method     = 'SAVE'.
-          ls_escr_rel_m-objectkey  = lv_esc_aufnr.
-          APPEND ls_escr_rel_m TO lt_escr_rel_m.
-
-          ls_escr_rel_h-orderid = lv_esc_aufnr.
-          APPEND ls_escr_rel_h TO lt_escr_rel_h.
-
-          CALL FUNCTION 'BAPI_ALM_ORDER_MAINTAIN'
-            TABLES
-              it_methods = lt_escr_rel_m
-              it_header  = lt_escr_rel_h
-              return     = lt_escr_rel_r.
-          CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = 'X'.
-        ENDIF.
-
         ls_chat_esc-mandt     = sy-mandt.
         ls_chat_esc-aufnr     = lv_esc_aufnr.
         ls_chat_esc-timestamp = sy-datum && sy-uzeit.
@@ -766,4 +729,4 @@ IF gv_cand_other IS NOT INITIAL.
   gv_candidate_opts = gv_candidate_opts &&
     |<optgroup label="Teknisi Unit Lain">| &&
     gv_cand_other && |</optgroup>|.
-ENDIF.
+ENDIF.

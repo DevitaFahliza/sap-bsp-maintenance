@@ -62,3 +62,6 @@ gv_wc_worst_count	TYPE	I
 gv_wc_scatter_json	TYPE	STRING	
 gv_wc_dist_html		TYPE	STRING	
 gv_wc_table_html	TYPE	STRING
+GV_IS_AJAX		TYPE	STRING	
+GV_MESSAGE		TYPE	STRING	
+GV_USER_ROLE		TYPE	STRING	
